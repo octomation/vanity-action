@@ -1,0 +1,310 @@
+/*
+ * The landing page (content/index.mdx) and its illustrations (components/release.jsx).
+ *
+ * The page keeps the paper and the violet of brand.css. The illustrations are
+ * consoles, dark in either theme, on their own --c-* tokens: text on them is
+ * 6:1 or more (muted #9d93b3 on #1b1624 is 6.1:1, gold 10.2:1, violet 8.2:1).
+ */
+.va-home {
+  --c-bg: #17131f; --c-pane: #1b1624; --c-line: #2f2840; --c-text: #ece6f6; --c-second: #cfc6e0;
+  --c-muted: #9d93b3; --c-violet: #c3a5f7; --c-gold: #e2c178; --c-green: #8fd6a6; --c-red: #f2a3a3;
+  --grid: rgba(30, 24, 48, 0.05); --glow: rgba(108, 63, 180, 0.16);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  max-width: 1180px; margin: 0 auto; padding: 28px 12px 40px; overflow-x: clip;
+}
+.dark .va-home { --grid: rgba(255, 255, 255, 0.045); --glow: rgba(195, 165, 247, 0.14); }
+.va-home a { text-decoration: none; }
+.va-home figure { margin: 0; }
+.va-home :is(h1, h2, h3) { margin: 0; padding: 0; border: 0; color: var(--ink); }
+.va-home :is(p, li, h3) code {
+  padding: 0.1em 0.35em; border-radius: 5px; background: var(--wash); font: 0.88em var(--mono); overflow-wrap: anywhere;
+}
+.va-home .eyebrow { margin: 0; font-family: var(--mono); }
+/* Inside the consoles, code is plain console text. */
+.va-home :is(.va-stage, .va-tile) code { padding: 0; border-radius: 0; background: none; font: inherit; }
+
+/* ——— Hero ——— */
+
+.va-hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; padding: 34px 0 40px; isolation: isolate; }
+.va-hero::before {
+  content: ''; position: absolute; inset: -80px 0 -60px; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 56px 56px; background-position: center top;
+  -webkit-mask-image: radial-gradient(60% 75% at 50% 30%, #000 20%, transparent 75%); mask-image: radial-gradient(60% 75% at 50% 30%, #000 20%, transparent 75%);
+}
+.va-hero::after {
+  content: ''; position: absolute; left: 50%; top: 40%; z-index: -1; width: min(760px, 90vw); height: 320px; translate: -50% -50%;
+  background: radial-gradient(closest-side, var(--glow), transparent); pointer-events: none;
+}
+.va-hero .release-pill { gap: 14px; }
+.va-hero h1 {
+  max-width: 940px; margin: 26px 0 0; font-size: clamp(36px, 5.8vw, 76px); line-height: 1.05; letter-spacing: -0.04em; font-weight: 650;
+  text-wrap: balance;
+}
+.va-hero h1 em { font-style: normal; color: var(--accent); }
+.va-lead { max-width: 660px; margin: 22px 0 0; color: var(--muted); font-size: clamp(16px, 1.5vw, 19px); line-height: 1.6 !important; text-wrap: pretty; }
+.va-hero-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px 26px; max-width: 100%; margin-top: 28px; }
+.va-hero .hero-note { margin-top: 18px; font-size: 12px; }
+.va-hero > * { max-width: 100%; animation: va-rise 0.8s var(--ease-out) both; }
+.va-hero > :nth-child(2) { animation-delay: 0.05s; }
+.va-hero > :nth-child(3) { animation-delay: 0.12s; }
+.va-hero > :nth-child(4) { animation-delay: 0.18s; }
+.va-hero > :nth-child(5) { animation-delay: 0.24s; }
+@keyframes va-rise { from { opacity: 0; transform: translateY(14px); } }
+
+/* ——— Commands ——— */
+
+.va-command {
+  display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; padding: 5px 5px 5px 16px; border-radius: 10px;
+  background: var(--c-bg); color: var(--c-text); box-shadow: 0 0 0 1px var(--c-line), 0 12px 30px -14px rgba(20, 10, 40, 0.55);
+  font: 13.5px/1.4 var(--mono); text-align: left;
+}
+.va-command code:focus-visible, .va-yaml:focus-visible, .va-json:focus-visible { outline: 2px solid var(--c-gold); outline-offset: 2px; }
+.va-command code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 6px 0; scrollbar-width: none; }
+.va-command code > span { color: var(--c-gold); }
+.va-command button {
+  flex: none; padding: 7px 12px; border-radius: 7px; background: rgba(255, 255, 255, 0.09); color: var(--c-text);
+  font: 500 12px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; cursor: pointer; transition: background 0.15s;
+}
+.va-command button:hover { background: rgba(255, 255, 255, 0.17); }
+.va-command button:focus-visible { outline: 2px solid var(--c-gold); outline-offset: 2px; }
+
+/* ——— The stage: one release, three panes ——— */
+
+.va-stage { margin: 8px 0 0; animation: va-rise 1s var(--ease-out) 0.3s both; }
+.va-stage-grid { display: grid; grid-template-columns: 1fr 1.12fr 1fr; gap: 14px; position: relative; }
+/* The thread that carries the release from pane to pane. */
+.va-stage-grid::before {
+  content: ''; position: absolute; left: 6%; right: 6%; top: 50%; height: 1px; z-index: 0;
+  background: linear-gradient(90deg, transparent, var(--accent) 20%, var(--accent) 80%, transparent); opacity: 0.35;
+}
+.va-pane {
+  position: relative; z-index: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  border-radius: 12px; background: var(--c-pane); color: var(--c-text);
+  box-shadow: 0 0 0 1px var(--c-line), 0 24px 50px -28px rgba(20, 10, 40, 0.6);
+  font: 12px/1.7 var(--mono);
+}
+.va-pane.is-action { box-shadow: 0 0 0 1px #4a3b6b, 0 0 0 5px rgba(195, 165, 247, 0.08), 0 28px 60px -26px rgba(60, 30, 110, 0.7); }
+.va-pane header {
+  display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid var(--c-line);
+  color: var(--c-muted); font-size: 11px;
+}
+.va-dots { display: inline-flex; gap: 5px; }
+.va-dots i { width: 8px; height: 8px; border-radius: 50%; background: #3a3249; }
+.va-crown { font-size: 14px; line-height: 1; }
+.va-term { padding: 14px 14px 4px; }
+.va-term p, .va-goget p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.va-term b, .va-goget b { color: var(--c-gold); font-weight: 500; }
+.va-term-out { color: var(--c-muted); }
+.va-job {
+  display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: center; margin: auto 14px 14px; padding: 10px 12px;
+  border-radius: 8px; background: #221b2e; box-shadow: inset 0 0 0 1px var(--c-line);
+}
+.va-job b { color: var(--c-text); font-weight: 600; }
+.va-job small { grid-column: 2; color: var(--c-muted); font-size: 10.5px; overflow-wrap: anywhere; }
+.va-job-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c-gold); box-shadow: 0 0 0 4px rgba(226, 193, 120, 0.16); }
+.va-checks { display: grid; gap: 7px; margin: 0; padding: 14px; list-style: none; }
+.va-checks li { display: grid; grid-template-columns: 18px auto 1fr; align-items: baseline; gap: 8px; color: var(--c-second); }
+.va-checks code { color: var(--c-violet); font: inherit; white-space: nowrap; }
+.va-checks span:last-child { color: var(--c-muted); }
+.va-tick { color: var(--c-green); font-weight: 700; }
+.va-decision { margin: auto 14px 14px; padding: 9px 12px; border-radius: 8px; background: rgba(143, 214, 166, 0.08); color: var(--c-second); box-shadow: inset 0 0 0 1px rgba(143, 214, 166, 0.25); }
+.va-decision b { color: var(--c-green); }
+.va-commit { margin: 14px 14px 0; padding: 10px 12px; border-radius: 8px; background: #221b2e; box-shadow: inset 0 0 0 1px var(--c-line); }
+.va-commit p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; }
+.va-commit b { color: var(--c-text); font-weight: 600; }
+.va-commit small { color: var(--c-muted); font-size: 10.5px; }
+.va-verified { padding: 0 7px; border-radius: 99px; border: 1px solid rgba(143, 214, 166, 0.5); color: var(--c-green); font-size: 10px; line-height: 1.7; }
+.va-diff { margin: 10px 14px 12px; border-radius: 8px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--c-line); }
+.va-diff p { margin: 0; padding: 0 10px; white-space: pre; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.va-diff-file { padding: 6px 10px !important; margin: 0; border-bottom: 1px solid var(--c-line); color: var(--c-muted); font: 10.5px/1.6 var(--mono); overflow-wrap: anywhere; white-space: normal !important; }
+.va-diff .is-del { background: rgba(242, 163, 163, 0.08); color: var(--c-red); }
+.va-diff .is-add { background: rgba(143, 214, 166, 0.09); color: var(--c-green); }
+.va-tag {
+  align-self: flex-start; margin: auto 14px 14px; padding: 5px 11px; border-radius: 99px; color: var(--c-gold);
+  background: rgba(226, 193, 120, 0.09); box-shadow: inset 0 0 0 1px rgba(226, 193, 120, 0.35);
+}
+.va-tag span { margin-right: 4px; }
+.va-goget {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 22px; margin-top: 14px; padding: 13px 16px; border-radius: 12px;
+  background: var(--c-bg); color: var(--c-text); box-shadow: 0 0 0 1px var(--c-line); font: 12.5px/1.6 var(--mono);
+}
+.va-goget .va-term-out { flex: 1; }
+.va-replay {
+  margin-left: auto; padding: 5px 11px; border-radius: 7px; background: rgba(255, 255, 255, 0.08); color: var(--c-second);
+  font: 500 12px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; cursor: pointer;
+}
+.va-replay:hover { background: rgba(255, 255, 255, 0.15); }
+.va-replay:focus-visible { outline: 2px solid var(--c-gold); outline-offset: 2px; }
+.va-stage figcaption { margin-top: 12px; color: var(--muted); font-size: 12px; text-align: center; }
+
+/* Each beat enters in turn: --d is its place in the run, 0.62s apart. */
+.va-beat { animation: va-beat 0.5s var(--ease-out) both; animation-delay: calc(0.5s + var(--d, 0) * 0.62s); }
+@keyframes va-beat { from { opacity: 0; transform: translateY(6px); } }
+.va-checks .va-tick { animation: va-tick 0.45s var(--ease-out) both; animation-delay: inherit; }
+@keyframes va-tick { from { opacity: 0; transform: scale(0.4); } }
+.va-job-dot { animation: va-pulse 1.6s ease-in-out infinite; }
+@keyframes va-pulse { 50% { box-shadow: 0 0 0 7px rgba(226, 193, 120, 0); } }
+
+/* ——— Features ——— */
+
+.va-principles { margin: 88px 0 24px; }
+.va-principles-head { max-width: 860px; }
+.va-principles-head h2 { font-size: clamp(27px, 3.2vw, 40px); line-height: 1.15; letter-spacing: -0.035em; font-weight: 620; text-wrap: balance; }
+.va-principles-head h2 span { color: var(--muted); font-weight: 500; }
+.va-principles-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 34px; border-top: 1px solid var(--line); }
+.va-principles-grid > div { padding: 22px 26px 4px 0; }
+.va-principles-grid > div + div { padding-left: 26px; border-left: 1px solid var(--line); }
+.va-principles-grid h3 { margin: 10px 0 8px; font-size: 18px; letter-spacing: -0.02em; font-weight: 620; }
+.va-principles-grid p:not(.eyebrow) { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.7; }
+
+.va-feature { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 56px; align-items: center; margin: 96px 0; }
+.va-feature.is-flipped > :first-child { order: 2; }
+.va-feature-copy h2 { margin: 12px 0 16px; font-size: clamp(26px, 2.8vw, 36px); line-height: 1.15; letter-spacing: -0.035em; font-weight: 620; text-wrap: balance; }
+.va-feature-copy p:not(.eyebrow) { color: var(--muted); font-size: 15.5px; line-height: 1.75; margin: 0 0 14px; }
+.va-feature-copy .eyebrow { color: var(--accent); }
+.va-more { display: inline-flex; gap: 8px; margin-top: 6px; color: var(--ink); font-size: 14px; font-weight: 600; }
+.va-more:hover { color: var(--accent); }
+/* Without script, or with reduced motion, every block is simply there. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .reveal { transition: opacity 0.7s var(--ease-out), transform 0.7s var(--ease-out); }
+  .reveal:not(.is-in) { opacity: 0; transform: translateY(16px); }
+}
+
+/* A console tile on paper. */
+.va-tile {
+  min-width: 0; border-radius: 14px; background: var(--c-pane); color: var(--c-text); padding: 18px;
+  box-shadow: 0 0 0 1px var(--c-line), 0 28px 60px -34px rgba(20, 10, 40, 0.7); font: 12px/1.65 var(--mono);
+}
+.va-tile button { cursor: pointer; font: inherit; }
+.va-tile button:focus-visible { outline: 2px solid var(--c-gold); outline-offset: 2px; }
+
+/* The job, as YAML. */
+.va-tile:has(> .va-yaml) { padding: 18px 0; }
+.va-yaml { margin: 0; padding: 0 18px; overflow-x: auto; white-space: pre; color: var(--c-second); font: 12px/1.75 var(--mono); }
+.va-yaml .k { color: var(--c-violet); }
+.va-yaml .s { color: var(--c-gold); }
+.va-yaml .c { color: var(--c-muted); }
+.va-yaml .hl { display: inline-block; min-width: 100%; margin: 0 -18px; padding: 0 18px; background: rgba(195, 165, 247, 0.1); box-shadow: inset 2px 0 0 var(--c-violet); }
+
+/* The decision. */
+.va-decide { display: grid; gap: 14px; }
+.va-decide-cases { display: flex; flex-wrap: wrap; gap: 6px; }
+.va-decide-cases button {
+  display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 99px; color: var(--c-second); text-align: left;
+  box-shadow: inset 0 0 0 1px var(--c-line); font-size: 11.5px;
+  transition: background 0.15s, color 0.15s;
+}
+.va-decide-cases button:hover { background: rgba(255, 255, 255, 0.05); }
+.va-decide-cases button[aria-pressed=true] { background: #2a2238; color: var(--c-text); box-shadow: inset 0 0 0 1px #6a578c; }
+.va-decide-cases i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--c-green); }
+.va-decide-cases .is-note i { background: var(--c-gold); }
+.va-decide-cases .is-fail i { background: var(--c-red); }
+.va-decide-run { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border-radius: 10px; background: var(--c-bg); box-shadow: inset 0 0 0 1px var(--c-line); }
+.va-decide-state { margin: 0; color: var(--c-second); font-size: 12px; }
+.va-annotation { display: grid; gap: 4px; padding: 9px 11px; border-radius: 7px; font-size: 11px; }
+.va-annotation code { font: inherit; overflow-wrap: anywhere; white-space: normal; }
+.va-annotation.is-note { background: rgba(195, 165, 247, 0.08); color: var(--c-violet); box-shadow: inset 2px 0 0 var(--c-violet); }
+.va-annotation.is-warn { background: rgba(226, 193, 120, 0.08); color: var(--c-gold); box-shadow: inset 2px 0 0 var(--c-gold); }
+.va-annotation.is-fail { background: rgba(242, 163, 163, 0.08); color: var(--c-red); box-shadow: inset 2px 0 0 var(--c-red); }
+.va-annotation b { font-weight: 600; }
+.va-summary { padding: 11px 12px; border-radius: 8px; background: var(--c-pane); box-shadow: inset 0 0 0 1px var(--c-line); }
+.va-summary-head { margin: 0 0 8px; color: var(--c-text); font: 600 14px/1.3 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.va-summary-table { display: grid; font-size: 11px; }
+.va-summary-table > div { display: grid; grid-template-columns: 1.7fr 0.8fr 1.1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--c-line); }
+.va-summary-table > div:first-child { color: var(--c-muted); }
+.va-summary-table span { min-width: 0; overflow-wrap: anywhere; }
+.va-summary-table code { font: inherit; color: var(--c-violet); }
+.va-chip { padding: 1px 7px; border-radius: 99px; font-weight: 500; }
+.va-chip.is-ok { background: rgba(143, 214, 166, 0.12); color: var(--c-green); }
+.va-chip.is-note { background: rgba(226, 193, 120, 0.12); color: var(--c-gold); }
+.va-outputs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.va-home .va-outputs code { padding: 1px 7px; border-radius: 5px; background: rgba(255, 255, 255, 0.06); color: var(--c-second); font: 11px/1.6 var(--mono); }
+.va-decide-result { margin: 0; color: var(--c-text); font: 13px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+/* The packages. */
+.va-pkgs { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); gap: 14px 16px; }
+.va-pkgs-controls { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.va-tree { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.va-tree li { display: grid; grid-template-columns: 14px minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 8px; align-items: baseline; padding: 4px 6px; border-radius: 5px; transition: background 0.2s, color 0.2s; }
+.va-tree-mark { color: var(--c-muted); }
+.va-tree-path { color: var(--c-second); overflow-wrap: anywhere; }
+.va-tree-path small { display: block; color: var(--c-muted); font-size: 10.5px; }
+.va-tree-why { color: var(--c-muted); font-size: 11px; line-height: 1.5; }
+.va-tree .is-on { background: rgba(195, 165, 247, 0.08); }
+.va-tree .is-on .va-tree-mark, .va-tree .is-on .va-tree-path { color: var(--c-violet); }
+.va-tree .is-off .va-tree-mark { color: var(--c-violet); opacity: 0.7; }
+.va-tree .is-skipped .va-tree-path { color: var(--c-muted); text-decoration: line-through; text-decoration-color: rgba(157, 147, 179, 0.5); }
+.va-pkgs-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.va-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border-radius: 8px; background: var(--c-bg); box-shadow: inset 0 0 0 1px var(--c-line); }
+.va-switch > span { padding: 0 6px; color: var(--c-muted); font-size: 11px; }
+.va-switch button { padding: 4px 9px; border-radius: 5px; color: var(--c-second); font-size: 11.5px; }
+.va-switch button[aria-pressed=true] { background: #2f2640; color: var(--c-gold); box-shadow: inset 0 0 0 1px #4a3d63; }
+.va-json { flex: 1; margin: 0; padding: 12px; border-radius: 8px; background: var(--c-bg); box-shadow: inset 0 0 0 1px var(--c-line); color: var(--c-gold); font: 11.5px/1.7 var(--mono); white-space: pre; overflow-x: auto; }
+.va-pkgs-note { margin: 0; color: var(--c-second); font: 12.5px/1.55 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+/* The entry. */
+.va-entry { display: grid; gap: 12px; }
+.va-entry-file { border-radius: 10px; background: var(--c-bg); box-shadow: inset 0 0 0 1px var(--c-line); overflow: hidden; }
+.va-entry-lines { display: grid; padding: 10px 12px 12px; }
+.va-entry-lines button { display: block; padding: 1px 8px 1px 20px; border-radius: 4px; color: var(--c-second); text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; }
+.va-entry-lines button[aria-pressed=true] { background: rgba(195, 165, 247, 0.12); box-shadow: inset 2px 0 0 var(--c-violet); }
+.va-brace { padding-left: 8px; color: var(--c-muted); }
+.va-k { color: var(--c-violet); }
+.va-v { color: var(--c-gold); }
+.va-entry-rule { min-height: 3.2em; margin: 0; padding: 0 4px; color: var(--c-text); font: 13px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+.va-home .va-entry-rule code { margin-right: 6px; color: var(--c-violet); font: 12px var(--mono); }
+
+/* Safe to run again. */
+.va-safe { margin: 96px 0; }
+.va-safe-head { max-width: 760px; }
+.va-safe-head h2 { margin: 12px 0 12px; font-size: clamp(26px, 2.8vw, 36px); line-height: 1.15; letter-spacing: -0.035em; font-weight: 620; }
+.va-safe-head p:not(.eyebrow) { color: var(--muted); font-size: 15.5px; line-height: 1.75; margin: 0; }
+.va-safe-head .eyebrow { color: var(--accent); }
+.va-safe-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 30px; }
+.va-safe-grid > div { display: flex; flex-direction: column; gap: 8px; padding: 22px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+.va-safe-grid svg { color: var(--accent); }
+.va-safe-grid b { margin-top: 6px; font-size: 16px; letter-spacing: -0.02em; }
+.va-safe-grid span { color: var(--muted); font-size: 13.5px; line-height: 1.65; }
+
+/* Get it. */
+.va-install { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 20px 48px; align-items: center; margin: 64px 0 0; padding: 40px; border-radius: 14px; background: var(--wash); }
+.va-install h2 { margin: 10px 0 12px; font-size: 28px; letter-spacing: -0.035em; font-weight: 620; }
+.va-install p:not(.eyebrow) { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.7; }
+.va-install .install { display: grid; gap: 8px; min-width: 0; }
+.va-install-note { grid-column: 1 / -1; font-size: 13px !important; }
+.va-install-note a, .scope-note a { color: var(--accent); }
+.va-home .release-band { margin-top: 64px; }
+
+@media (max-width: 1000px) {
+  .va-stage-grid { grid-template-columns: 1fr 1fr; }
+  .va-stage-grid > .is-action { grid-column: 1 / -1; order: 2; }
+  .va-stage-grid > :last-child { order: 1; }
+  .va-stage-grid::before { display: none; }
+  .va-safe-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 860px) {
+  .va-feature, .va-feature.is-flipped { grid-template-columns: 1fr; gap: 26px; margin: 64px 0; }
+  .va-feature.is-flipped > :first-child { order: 0; }
+  .va-pkgs { grid-template-columns: 1fr; }
+  .va-principles-grid { grid-template-columns: 1fr; }
+  .va-principles-grid > div, .va-principles-grid > div + div { padding: 18px 0 6px; border-left: 0; border-top: 1px solid var(--line); }
+  .va-principles-grid > div:first-child { border-top: 0; }
+  .va-install { grid-template-columns: 1fr; padding: 26px; }
+}
+@media (max-width: 640px) {
+  .va-home { padding: 8px 0 24px; }
+  .va-stage-grid { grid-template-columns: 1fr; }
+  .va-stage-grid > :last-child { order: 3; }
+  .va-safe-grid { grid-template-columns: 1fr; }
+  .va-tree li { grid-template-columns: 14px minmax(0, 1fr); }
+  .va-tree-why { grid-column: 2; }
+  .va-tile { padding: 14px; }
+  .va-goget { font-size: 11.5px; }
+  .va-replay { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .va-hero > *, .va-stage, .va-beat, .va-checks .va-tick, .va-job-dot { animation: none !important; }
+  .va-replay { display: none; }
+}

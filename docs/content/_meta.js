@@ -1,0 +1,21 @@
+export default {
+  '*': { theme: { timestamp: false } },
+  index: {
+    title: 'Home', type: 'page', display: 'hidden',
+    theme: { layout: 'full', sidebar: false, toc: false, breadcrumb: false, pagination: false, copyPage: false },
+  },
+  documentation: { title: 'Documentation', type: 'page', href: '/quick-start/' },
+  releases: { title: 'Changelog', type: 'page', href: '/changelog/' },
+  'quick-start': 'Get started',
+  publish: 'Publish from a module',
+  rules: 'What a module promises',
+  decisions: 'What the action decides',
+  packages: 'Which packages are listed',
+  referenceGroup: { title: 'Reference', type: 'separator' },
+  entry: 'The entry and the catalog',
+  reference: 'Inputs and outputs',
+  'entry-command': 'Print an entry',
+  troubleshooting: 'Troubleshooting',
+  releaseHistory: { title: 'Changelog', type: 'separator' },
+  changelog: { title: 'Changelog', display: 'children', theme: { pagination: false } },
+}

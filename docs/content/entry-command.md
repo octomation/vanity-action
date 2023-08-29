@@ -1,0 +1,97 @@
+---
+title: Print an entry
+description: The entry command for catalog maintainers and module authors. Print the canonical entry of a checkout or a plain directory with npx, without a release; its flags, where the metadata comes from, and command entry in a workflow.
+---
+
+# Print an entry
+
+The `entry` command prints the canonical entry of a module, the way a
+publication would write it, and writes nothing. Catalog maintainers seed the
+catalog with it; module authors check their packages before a release.
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.1.0 \
+  entry --path . --repository OWNER/NAME --packages all
+```
+
+It needs Node.js 22 or later, Go 1.21 or later and `git`, and no install:
+`npx` runs the release from GitHub. Outside GitHub Actions, `--repository` is
+required.
+
+## Flags
+
+```bash
+npx --yes github:octomation/vanity-action#v0.1.0 entry --path . \
+  [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] \
+  [--branch B] [--visibility V] [--topics a,b] [--commit SHA] [--version vX.Y.Z]
+```
+
+| Flag | Default | |
+|:--|:--|:--|
+| `--path` | `.` | the module: the root of a git checkout, or a plain directory with `--commit` |
+| `--name` | repository name | short name in the catalog |
+| `--packages` | `auto` | `auto`, `all` or `root`, as [the input](/packages/#auto-all-and-root) |
+| `--repository` | `GITHUB_REPOSITORY` | `OWNER/NAME`; required outside GitHub Actions |
+| `--branch` | from GitHub | the default branch |
+| `--visibility` | from GitHub | `public`, `private` or `internal` |
+| `--topics` | from GitHub | comma-separated topics; `''` for none |
+| `--commit` | `HEAD` | the full commit hash to list the packages at |
+| `--version` | `null` | `vX.Y.Z`, checked against the module path’s major version |
+
+Flags take a value as `--flag value` or `--flag=value`, once each.
+
+## Where the metadata comes from
+
+Branch, visibility and topics not given on flags come from the repository on
+GitHub, read with `GITHUB_TOKEN` or `GH_TOKEN`:
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.1.0 \
+  entry --path . --repository octopot/indexit
+```
+
+Give all three to work offline:
+
+```bash
+npx --yes github:octomation/vanity-action#v0.1.0 entry --path . \
+  --repository octopot/indexit --branch main --visibility public --topics go,telegram
+```
+
+## A checkout or a directory
+
+In a git checkout, `--path` must be the root of the repository. The packages
+are listed at `--commit`, `HEAD` by default, from a fresh copy of the
+commit’s tracked files: the state of the working directory doesn’t matter.
+
+A plain directory, such as a release archive unpacked, is read as it is and
+needs `--commit`: the hash of the commit it holds, recorded in the entry.
+
+## In a workflow
+
+`command: entry` prints the entry of the checked out module in a job, with
+the workflow’s token for the metadata:
+
+```yaml
+- name: Print the entry
+  id: entry
+  uses: octomation/vanity-action@v0.1.0
+  with:
+    command: entry
+    packages: all
+- run: echo "${ENTRY_PATH}"
+  env:
+    ENTRY_PATH: ${{ steps.entry.outputs.entry-path }}
+```
+
+It sets the outputs `decision` (`entry`), `module`, `name` and `entry-path`,
+and writes the step summary.
+
+## Exit codes
+
+`0` printed, `1` refused (an invalid entry, a major version that doesn’t fit,
+a checkout whose `go.mod` is not at the root), `2` usage (an unknown flag, a
+missing `--repository`, `go` or `git` not on `PATH`).
+
+`--path` inside a checkout but not at its root fails with
+`<dir> is not the root of its repository <top>: only a module with go.mod at the repository root can be published`:
+point it at the root of the repository.

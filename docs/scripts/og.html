@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- The source of public/og.png: render it with scripts/og.mjs. The panes on
+     the right are the ones of the landing page (components/release.jsx,
+     ReleaseStage), with the styles of app/brand.css and app/landing.css, held
+     at the end of the run. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="../app/brand.css">
+<link rel="stylesheet" href="../app/landing.css">
+<style>
+  html, body { margin: 0; width: 1733px; height: 908px; overflow: hidden; }
+  body {
+    position: relative; display: grid; grid-template-columns: 830px 1fr; align-items: center; padding: 0 0 0 96px; box-sizing: border-box;
+    background: radial-gradient(110% 90% at 8% 0%, #ffffff 0%, #faf8f5 45%, #f1edf3 100%); color: #1e1830;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+  body::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(30, 24, 48, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(30, 24, 48, 0.05) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(70% 80% at 30% 40%, #000 10%, transparent 75%);
+  }
+  .copy { position: relative; }
+  .mark { display: flex; align-items: center; gap: 18px; font: 750 58px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -2.4px; }
+  .mark span { font-size: 56px; letter-spacing: 0; }
+  h1 { margin: 74px 0 0; font: 650 84px/1.02 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -3.6px; }
+  h1 em { font-style: normal; color: #6c3fb4; }
+  .line { margin: 36px 0 0; font: 26px/1.4 ui-monospace, Menlo, monospace; color: #605a6e; }
+  .version { position: absolute; left: 96px; bottom: 64px; font: 600 26px/1 ui-monospace, Menlo, monospace; color: #6c3fb4; }
+  .panes { position: relative; display: grid; gap: 22px; width: 640px; margin-left: 40px; }
+  .va-home { padding: 0; max-width: none; overflow: visible; }
+  .va-stage { margin: 0; }
+  .va-pane { font-size: 17px; line-height: 1.7; }
+  .va-pane header { font-size: 15px; padding: 15px 20px; }
+  .va-checks { padding: 20px; gap: 9px; }
+  .va-checks li { grid-template-columns: 22px auto 1fr; }
+  .va-decision, .va-tag { margin: 0 20px 20px; }
+  .va-commit { margin: 20px 20px 0; padding: 14px 16px; }
+  .va-commit small { font-size: 14px; }
+  .va-verified { font-size: 13px; }
+  .va-diff { margin: 14px 20px 18px; }
+  .va-diff p { font-size: 15px; }
+  .va-diff-file { font-size: 14px !important; }
+  .va-home * { animation: none !important; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="mark"><span>🤴</span>vanity-action</div>
+    <h1>Tag the release.<br><em>go.octolab.org follows.</em></h1>
+    <p class="line">One signed tag in. One signed commit out.</p>
+  </div>
+  <div class="va-home"><div class="panes va-stage">
+    <section class="va-pane is-action">
+      <header><span class="va-crown">🤴</span><span>vanity-action · publish</span></header>
+      <ol class="va-checks">
+        <li><span class="va-tick">✓</span><code>go.mod</code><span>go.octolab.org/toolset/indexit</span></li>
+        <li><span class="va-tick">✓</span><code>3 packages</code><span>from the tracked files</span></li>
+        <li><span class="va-tick">✓</span><code>v0.4.2</code><span>annotated, signed, verified</span></li>
+        <li><span class="va-tick">✓</span><code>catalog</code><span>every rule holds</span></li>
+      </ol>
+      <p class="va-decision">decision: <b>publish</b></p>
+    </section>
+    <section class="va-pane">
+      <header><span class="va-dots"><i></i><i></i><i></i></span><span>octolab/vanity · main</span></header>
+      <div class="va-commit">
+        <p><b>chore(indexit): publish v0.4.2</b><span class="va-verified">Verified</span></p>
+        <small>octolab-releaser[bot] committed</small>
+      </div>
+      <div class="va-diff">
+        <p class="va-diff-file">modules/go.octolab.org/toolset/indexit.json</p>
+        <p class="is-del">-  "version": "v0.4.1",</p>
+        <p class="is-add">+  "version": "v0.4.2",</p>
+      </div>
+      <p class="va-tag"><span>⌁</span> indexit--v0.4.2</p>
+    </section>
+  </div></div>
+  <div class="version">v0.1.0</div>
+</body>
+</html>

@@ -1,0 +1,18 @@
+---
+title: Changelog
+description: What changes with each vanity-action release for the workflows that call it.
+---
+
+import Link from 'next/link'
+
+# One job. Steady releases.
+
+What each release changes for the workflows that call the action. Before 1.0 every `0.Y.*` release is compatible; a change that asks callers to edit their workflow is the next minor.
+
+<Link href="/changelog/v0.1.0/" className="release-entry">
+  <span className="release-label">v0.1.0 · LATEST</span>
+  <h2>Publish the module with its release.</h2>
+  <p>A Go module’s release workflow publishes the module to octolab/vanity, the catalog behind go.octolab.org: one entry instead of a submodule and a hand-edited manifest.</p>
+  <p>A signed tag in, a signed commit and a catalog tag out, with every catalog rule checked first, and a rerun that is always safe.</p>
+  <span className="card-link">Explore the release <span aria-hidden="true">→</span></span>
+</Link>

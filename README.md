@@ -8,6 +8,9 @@ lists the module's packages at the released commit and writes one entry,
 `modules/<module path>.json`, into the catalog in one GitHub-signed commit,
 tagged `<name>--vX.Y.Z`. The catalog renders the `go get` and `godoc` pages
 from the entries.
+
+📚 The documentation is at <https://vanity-action.octolab.org/>: a quick
+start, the guides, the reference and the changelog.
 <!-- 🤴 Publish Go modules to go.octolab.org through octolab/vanity. -->
 
 ## 🚀 Publish from a module
@@ -146,8 +149,8 @@ jobs:
 ```
 
 The action runs on the runner's own Node.js and needs `go` and `git` on
-`PATH`: any Go version works, the module's `go` directive doesn't matter and
-nothing is downloaded. Pin the action to a release tag; Dependabot proposes
+`PATH`: Go 1.21 or later works, the module's `go` directive doesn't matter
+and nothing is downloaded. Pin the action to a release tag; Dependabot proposes
 the next one. Credentials that exist but can't write to the catalog fail the
 job loudly.
 
@@ -189,7 +192,7 @@ first three on every release:
 
 1. Its module path is its `go.octolab.org` URL, declared by the `go.mod` at
    the root of its repository; no other project or template declares it.
-   v0.1.0 publishes root modules only.
+   Only root modules are published.
 2. A release is an annotated tag `vX.Y.Z` signed by a key of the tagger's
    GitHub account, so GitHub verifies it, on the released commit. Its major
    version follows Go's rule: v0 and v1 for a path without a suffix, vN for
@@ -220,7 +223,7 @@ first three on every release:
    catalog gives it to the template. So a project generated from
    go-module, go-service or go-tool keeps a green release until it declares
    a module of its own; then it publishes like any other.
-4. Reads the catalog's `main` and decides, retrying up to five times when
+4. Reads the catalog's `main` and decides, in up to five attempts when
    `main` moves meanwhile:
 
 | State of the catalog | Result |

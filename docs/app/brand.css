@@ -1,0 +1,21 @@
+/*
+ * vanity-action brand, loaded after globals.css, which is kept byte-identical
+ * to octopot/indexit. Only the tokens differ: ivory paper, a deep plum ink and
+ * a royal violet accent, with a little gold for the crown.
+ *
+ * Both blocks restate every token they change: :root and .dark have the same
+ * specificity, so a :root rule here would also win over the dark theme.
+ * Contrast (WCAG): accent 6.6:1 on paper, 6.0:1 on wash; muted 6.2:1 on paper,
+ * 5.7:1 on wash; gold 5.1:1 on paper. In the dark: accent 9.0:1 on paper,
+ * 8.2:1 on wash; muted 7.9:1 and 7.2:1.
+ */
+:root {
+  --paper: #faf8f5; --ink: #1e1830; --muted: #605a6e; --line: #e4dfe6;
+  --accent: #6c3fb4; --wash: #f1edf3; --card: #fffdfa; --gold: #8a6420;
+}
+.dark {
+  --paper: #131118; --ink: #ede9f4; --muted: #aca5ba; --line: #332e3d;
+  --accent: #c3a5f7; --wash: #1e1a26; --card: #18151e; --gold: #e2c178;
+}
+::selection { background: #dccdf5; color: #1e1830; }
+.terminal-body pre > span { color: #e2c178; }
