@@ -1,0 +1,7 @@
+{
+  "pages": {
+    "cname": "vanity-action.octolab.org",
+    "https_enforced": true,
+    "build_type": "workflow"
+  }
+}

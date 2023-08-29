@@ -1,0 +1,65 @@
+name: Repository doctor
+
+# A change in Settings → Pages triggers nothing: compare the Pages settings
+# with .github/settings.json daily, Enforce HTTPS and the certificate
+# included, and check the live site.
+
+on:
+  schedule:
+    - cron: 30 6 * * * # at 06:30 every day, UTC
+
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: The reason for dispatching it manually.
+        type: string
+        default: manual healthcheck
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    name: Diagnosing
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: read
+
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with: { node-version: 24.22.3 }
+
+      - name: Compare the Pages settings with GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/pages.mjs settings
+      - name: Check the live site
+        if: success() || failure()
+        shell: bash # with pipefail: an empty URL must not reach the smoke test
+        run: |
+          site="$(node .github/scripts/pages.mjs site-env | sed -n 's/^SITE_URL=//p')"
+          node .github/scripts/pages.mjs smoke "${site}" --retries 2
+
+  notify:
+    name: Notifying
+    needs: [ pages ]
+    runs-on: ubuntu-24.04
+    if: failure() || success()
+
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+
+      - name: Send notification
+        uses: ./.github/actions/notify
+        with:
+          emoji: 🩺
+          channel: ${{ secrets.SLACK_WEBHOOK }}
+          success: ${{ ! contains(needs.*.result, 'failure') }}

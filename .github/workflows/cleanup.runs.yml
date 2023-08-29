@@ -16,6 +16,8 @@ on:
           - All
           - cd
           - ci
+          - Documentation delivery
+          - Repository doctor
           - Stale issues cleanup
           - Workflow runs cleanup
         default: All

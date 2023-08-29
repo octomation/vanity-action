@@ -1,0 +1,141 @@
+name: Documentation delivery
+
+# Builds the site in docs/ on every change to it, and deploys it from main to
+# GitHub Pages at the domain of .github/settings.json, served over HTTPS only.
+# A pull request only builds, for the URL the site will have.
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - '.github/actions/**'
+      - '.github/scripts/pages.mjs'
+      - '.github/settings.json'
+      - '.github/workflows/cd.docs.yml'
+      - 'docs/**'
+
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/actions/**'
+      - '.github/scripts/pages.mjs'
+      - '.github/settings.json'
+      - '.github/workflows/cd.docs.yml'
+      - 'docs/**'
+
+  schedule:
+    - cron: 0 7 1 * * # at 07:00 on day-of-month 1, UTC
+
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: The reason for dispatching it manually.
+        type: string
+        default: manual healthcheck
+        required: true
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Building
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: read
+
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24.22.3
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - name: Set up GitHub Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: pages
+        uses: actions/configure-pages@v6.0.0
+      # the build bakes the base path and the origin in: refuse a domain that
+      # .github/settings.json does not expect, and a site served over plain HTTP
+      - name: Check the Pages settings
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node .github/scripts/pages.mjs settings
+          node .github/scripts/pages.mjs pages "${BASE_URL}"
+      - name: Resolve the site URL of a preview
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        run: node .github/scripts/pages.mjs site-env >> "${GITHUB_ENV}"
+
+      - name: Install dependencies
+        working-directory: docs
+        run: npm ci
+      - name: Build the documentation
+        working-directory: docs
+        env:
+          TARGET: static
+          BASE_PATH: ${{ steps.pages.outputs.base_path || env.BASE_PATH }}
+          SITE_URL: ${{ steps.pages.outputs.base_url || env.SITE_URL }}
+        run: npm run build
+      - name: Upload the documentation
+        uses: actions/upload-pages-artifact@v5.0.0
+        with: { path: docs/dist }
+
+  deploy:
+    name: Deploying
+    needs: [ build ]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      id-token: write
+      pages: write
+
+    steps:
+      - name: Deploy it to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
+      - name: Checkout the repository
+        uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.1.0
+        with: { node-version: 24.22.3 }
+      # Pages may serve the previous deployment for a few minutes: retries 20×15s;
+      # it also requires http:// to redirect to https://
+      - name: Smoke-test the site
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: node .github/scripts/pages.mjs smoke "${PAGE_URL}"
+
+  notify:
+    name: Notifying
+    needs: [ build, deploy ]
+    runs-on: ubuntu-24.04
+    if: github.event_name != 'pull_request'
+      && (failure() || success())
+
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v7.0.1
+        with: { persist-credentials: false }
+
+      - name: Send notification
+        uses: ./.github/actions/notify
+        with:
+          emoji: 📚
+          channel: ${{ secrets.SLACK_WEBHOOK }}
+          success: ${{ ! contains(needs.*.result, 'failure') }}
