@@ -21,10 +21,15 @@ scripts/github.mjs       REST and GraphQL on fetch
 scripts/publish.mjs      the publication through the GitHub API
 tests/                   unit and end-to-end tests on a fake GitHub
 tests/fixtures/module/   a module with every kind of directory the lister meets
+docs/                    the site at vanity-action.octolab.org: Nextra, see docs/README.md
+docs/content/changelog/  the release notes, also the bodies of the GitHub releases
+.github/scripts/pages.mjs  the Pages guardrails of cd.docs and doctor
+.github/settings.json    the Pages domain, with HTTPS enforced
 ```
 
 No npm dependencies and no build: the runner runs the sources on its own
-Node.js 24, so there is no `dist/` to keep in step. Node 22 or later and Go
+Node.js 24, so there is no `dist/` to keep in step. The site in `docs/` has
+dependencies of its own, in `docs/package.json`; the action never loads them. Node 22 or later and Go
 1.21 or later locally. `scripts/packages.go` imports the standard library
 only and runs in GOPATH mode, so it needs no `go.mod`.
 
@@ -37,20 +42,28 @@ a change of both, and must keep reading the entries already published.
 ```sh
 npm test
 actionlint
+(cd docs && npm ci && TARGET=static SITE_URL=https://vanity-action.octolab.org/ npm run build)
 ```
 
 The tests need `go` and `git` on `PATH`; they run git with no user
 configuration and the action against a fake GitHub, in process and over
 HTTP. `ci` runs actionlint, the tests and the action itself (`command:
 entry` on the fixture) on every push and pull request, and monthly. `cd`
-publishes the release of a version tag; see Releasing.
+publishes the release of a version tag; see Releasing. `cd.docs` builds the
+site on every change to `docs/`, and on `main` deploys it to GitHub Pages at
+`vanity-action.octolab.org`: before the build it checks that Pages serves the
+domain of `.github/settings.json` with Enforce HTTPS on, after the deploy that
+the site serves its pages and assets and that `http://` and the default
+`octomation.github.io/vanity-action/` redirect to it. `doctor` repeats both
+checks daily, since a change in Settings → Pages triggers nothing.
 
 Maintenance runs on schedule: `cleanup.stale` marks and closes inactive
 issues and pull requests daily (`status: pending` exempts one), and
 `cleanup.runs` deletes completed workflow runs monthly. Every workflow
 reports to Slack through `.github/actions/notify` with the organization
-secret `SLACK_WEBHOOK`, except `ci` on pull requests; an empty secret skips
-the message.
+secret `SLACK_WEBHOOK`, except `ci` and `cd.docs` on pull requests; an empty
+secret skips the message. Dependabot proposes updates of the actions daily,
+and of the site's npm packages in `docs/`.
 
 Workflow rules: `permissions: contents: read` at the top, wider only on the
 job that needs it; actions pinned to exact patch versions, Node.js and Go
@@ -86,20 +99,35 @@ used again; our own rule is stricter: releases and tags stay.
 
 1. `ci` is green on `main`.
 2. Write `docs/content/changelog/vX.Y.Z.md`: a heading `# vX.Y.Z — Slogan.`
-   and what changes for the workflows that call the action. It becomes the
-   release body, and Dependabot quotes it in its pull requests. Commit it.
+   and what changes for the workflows that call the action, with no front
+   matter: `cd` reads its first line. It becomes the release body, and
+   Dependabot quotes it in its pull requests. Bring the site along: the note's
+   label in `docs/content/changelog/_meta.js`, a card on top of
+   `docs/content/changelog/index.mdx` (the previous one becomes `STABLE`), the
+   label of `docs/public/og.png` (see `docs/README.md`), and every pin of the
+   previous version; only old notes and changelog cards may keep it:
+
+   ```sh
+   grep -rn 'vX\.Y\.W' README.md docs/README.md docs/content docs/components docs/scripts
+   ```
+
+   Pages that describe a changed input, output, decision or message change
+   with it. Commit it, run the Checks above on this commit, the docs build
+   included, and keep the commit local until step 4: on `main`,
+   `cd.docs` deploys the site, which would advertise a tag that doesn't exist.
 3. Write the tag annotation to a file outside the repository, following the
    previous tag (`git tag -l --format='%(contents)' vX.Y.W`): the heading,
    one or two sentences, lowercase imperative bullets, and
    `Release notes: docs/content/changelog/vX.Y.Z.md`.
-4. Tag and push; `cd` checks the tag (signed and verified by GitHub, on
-   `main`, with its note), runs the tests and publishes the release, with
-   the note's heading as the title and the rest as the body:
+4. Tag, and push the note's commit together with the tag; `cd` checks the
+   tag (signed and verified by GitHub, on `main`, with its note), runs the
+   tests and publishes the release, with the note's heading as the title and
+   the rest as the body:
 
    ```sh
    git tag -s vX.Y.Z -F "$annotation"
    git tag -v vX.Y.Z
-   git push origin vX.Y.Z
+   git push --atomic origin main vX.Y.Z
    ```
 
    For a tag pushed before `cd` existed, or after it failed:
