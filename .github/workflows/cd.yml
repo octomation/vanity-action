@@ -100,7 +100,13 @@ jobs:
       - name: Verify the release
         run: |
           gh release view "${TAG}" --json isImmutable,isDraft -q 'if .isImmutable and (.isDraft | not) then "immutable" else error("not an immutable published release") end'
-          gh release verify "${TAG}"
+          # the release attestation appears a few seconds after the release
+          for attempt in {1..5}; do
+            gh release verify "${TAG}" && exit 0
+            echo "::notice::no attestation of ${TAG} yet, attempt ${attempt}"
+            sleep 10
+          done
+          exit 1
 
   notify:
     name: Notifying
