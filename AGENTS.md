@@ -135,25 +135,6 @@ used again; our own rule is stricter: releases and tags stay.
 5. `cd` is green: its last step checks that the release is immutable and
    `gh release verify vX.Y.Z` passes.
 6. Update the pin in the modules' workflows, or let Dependabot do it.
-7. Add a row for "Latest contributions" in the
-   [kamilsk/kamilsk](https://github.com/kamilsk/kamilsk) profile README, in
-   the checkout `~/Development/public/kamilsk/kamilsk`, as octopot/indexit's
-   AGENTS.md shows: newest first, one row per release day, the reference
-   label `ova` + version digits (`ova010` for v0.1.0), and a short phrase on what
-   the projects get. Another project released the same day keeps its row
-   under the date's first one, with `↳` in place of the date. Stage it and
-   hand over its `git contrib` with a message that tells the release:
-
-   ```text
-   chore: add vanity-action vX.Y.Z to contribution log
-
-   Announce vX.Y.Z, "Slogan.": what the user gets from the release, in one
-   or two sentences of the note's scope, wrapped at 72 columns.
-
-   Other changes of the table, if any, such as a row grouped under its date.
-
-   Release notes: https://github.com/octomation/vanity-action/releases/tag/vX.Y.Z
-   ```
 
 Until `cd` publishes the release, the tag is not locked: if `cd` fails, fix
 the cause and dispatch it again, or delete the tag before anyone pins it.
