@@ -1,7 +1,7 @@
 {
   "name": "octomation-vanity-action",
   "private": true,
-  "description": "Publish a Go module's release to the go.octolab.org catalog, octolab/vanity",
+  "description": "Publishes the Go module of a release",
   "license": "MIT",
   "type": "module",
   "engines": {

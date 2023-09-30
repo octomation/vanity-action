@@ -1,9 +1,9 @@
 name: OctoLab vanity
 description: >-
-  Publishes a Go module's stable release to the octolab/vanity catalog behind
-  go.octolab.org: one entry modules/<module path>.json and one catalog tag
-  <name>--vX.Y.Z. Run publish from the module's release workflow on the
-  checked out release tag, with go on PATH.
+  Publishes a Go module's stable release to a catalog, by default
+  octolab/vanity behind go.octolab.org: one entry modules/<module path>.json
+  and one catalog tag <name>--vX.Y.Z. Run publish from the module's release
+  workflow on the checked out release tag, with go on PATH.
 author: OctoLab
 
 branding:
