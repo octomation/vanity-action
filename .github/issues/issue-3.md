@@ -4,7 +4,7 @@ id: I_kwDOVr8nCc8AAAABkJTd9Q
 databaseId: 6720642549
 number: 3
 url: https://github.com/octomation/vanity-action/issues/3
-title: "publish: gate by organization variables and write the catalog record"
+title: "publish: admit by PUB_VANITY, write the module's card, name the catalog in the call"
 issueType: Feature
 labels:
   - "type: feature"
@@ -26,50 +26,48 @@ lastEditedAt: null
 closedAt: null
 ---
 
-# publish: gate by organization variables and write the catalog record
+# publish: admit by PUB_VANITY, write the module's card, name the catalog in the call
 
 ## Motivation
 
-Who may publish into octolab/vanity is decided today only by who holds the Releaser App key and by the ownership checks of the entry, and what go.octolab.org says about a module (title, tagline, summary, icon, site, changelog) is a card the maintainer writes by hand in the catalog's `docs/catalog.json`. A new module therefore needs a commit in the catalog besides its release, and a new description is edited twice.
+Who may publish into octolab/vanity is decided today only by who holds the Releaser App key and by the ownership checks of the entry, and what go.octolab.org says about a module (emoji, tagline, site, release notes) is a card the maintainer writes by hand in the catalog's `docs/catalog.json`. A new module needs a commit in the catalog besides its release, and a new description is edited twice.
 
-The OctoLab hubs move to one contract, hub-kit: an Actions variable of the octolab organization per publisher, `PUB_<NAME>` = `<name>=<owner>/<repo>`, shared with the hubs that admit it, and a record `catalog/<name>/` that comes with the publication from the project's `.github/card.json`. For vanity the name is the entry's `name` (`reminders` for go.octolab.org/tact/reminders, `pkg` for the root module), which already names the catalog tags. The catalog side is the octolab/vanity issue "catalog: build the page from catalog/ records and show what publishers bring": the catalog reads `catalog/`, and `cd.urls.yml` opens `catalog/<name>/` to publishers. It lands first.
+octomation/changelog-action v0.1.0 proved a model on the changelog hub in octopot/kamil.samigullin.info: one organization variable of the hub's owner as the gate (`PUB_CHANGELOG`, a JSON object of project name to repository id, fail-closed), a record built from what the project already provides (the repository's description `<emoji> <what it is>`, its homepage, `docs/public/thumb.png`), a schema the action owns and the hub pins with an npm dependency on a tag and checks with `cue vet`, and the hub named in the call. vanity takes the same model, adapted: one card per module, replaced by each release, not a record per release; `changelog/<date>-<project>-<tag>/` is the changelog hub's history and has no place here. It replaces the hub-kit design (a variable `PUB_<NAME>` per publisher, `.github/card.json`, `catalog/<name>/`), which never shipped.
 
 ## PoC
 
 ```text
-$ # a release of a repository the catalog does not admit, before anything is written
-::error::octolab/vanity does not admit indexit=octopot/indexit. The owner of octolab admits it: create the variable PUB_INDEXIT = "indexit=octopot/indexit" … Then run the failed job again.
+$ # a release of a module the catalog does not admit, before anything is written
+::error::octolab/vanity does not admit indexit from octopot/indexit. The owner admits it: id="$(gh api repos/octopot/indexit -q .id)" && v="$(gh variable get PUB_VANITY --org octolab)" && … && gh variable set PUB_VANITY --org octolab --visibility selected --repos vanity --body "$v" && gh variable get PUB_VANITY --org octolab | jq -e … Then run the job again.
 
-$ # an admitted release with .github/card.json: one commit in octolab/vanity
+$ # an admitted release: one commit in octolab/vanity
 chore(indexit): publish v0.4.2
   modules/go.octolab.org/toolset/indexit.json
-  catalog/indexit/index.json
-  catalog/indexit/icon.svg
-  catalog/indexit/og.png
+  cards/indexit/index.json
+  cards/indexit/thumb.png
 
+Source: octopot/indexit@9f41c0e8d2f4… (v0.4.2)
 Module: go.octolab.org/toolset/indexit
 Scope: all (3 packages)
-Source: octopot/indexit@9f41c0e8d2f4…
+Card: cards/indexit/index.json with cards/indexit/thumb.png
 Publisher: octomation/vanity-action@v0.2.0
 ```
 
 ## Acceptance criteria
 
-- [ ] `scripts/hub-kit.mjs` and `tests/fixtures/hub-kit/*` are byte-for-byte copies of the hub-kit master (sha256), and `tests/hub-kit.test.mjs` differs from the master's test only in its import path.
-- [ ] Before any write (the publication commit, or the repair of a lost catalog tag), dry runs included, `publish` calls `admitted({ rest, hub: <catalog repository>, name: <entry name>, repository: <caller> })` with the catalog token; `refused` fails the run with `refusal()` as the error, `forbidden` (401, 403) fails it with its reason, `unverified` is a warning and the run goes on. A run that writes nothing (`published`, `backport`) does not read the gate.
-- [ ] Every existing ownership check stays and comes first: a module claimed by another repository, or published under another name, is refused as before.
-- [ ] `modules/<module path>.json` stays entry schema 1, byte for byte as v0.1.0 writes it.
-- [ ] The same commit writes `catalog/<name>/index.json` (`canonical(recordFor(…))`, hub `vanity`, from `.github/card.json` at the source tag, `hubs.vanity` section), and `icon.svg` and `og.png` when they pass `checkSvg` and `checkPng`; a file that fails is left out with a warning, and a file the record no longer names is removed.
-- [ ] No manifest, or one `checkManifest` refuses: the entry is published alone, with a warning; a record the catalog holds stays.
-- [ ] `checkCatalog` and the action's catalog validation read `modules/` only: files under `catalog/`, binary ones included, never fail a publication.
-- [ ] The commit body ends with `trailers()`: `Source: <owner>/<repo>@<sha>` and `Publisher: octomation/vanity-action@vX.Y.Z`.
-- [ ] `Publisher` and the record's `publisher` take the version from `package.json`, not from the pinned ref, so a pin by commit writes a valid record; `cd` refuses a tag that differs from `package.json`'s version.
-- [ ] The record changes only with the next release: a retry, a tag repair or a backport writes nothing; README says so.
-- [ ] The documented job mints the catalog token without `permission-*` inputs, so it keeps the App's Variables: read; the docs say the App needs it.
-- [ ] README, AGENTS.md (section "A hub refused the publication") and the site describe the gate, the record and the commit, and say that nothing checks an unverified admission again until the hub's provenance check is on; `npm test`, actionlint and the docs build pass.
+- [ ] `catalog-repository` has no default and is required for `publish`; a run without it is a usage error (exit 2).
+- [ ] Before any write and any decision, dry runs and retries included, `publish` reads the catalog's organization variable `PUB_VANITY` (a JSON object of the entry's `name` to repository id) with the catalog token and goes on only when it maps the name to the id of the caller's repository. An unknown name refuses with the command that admits it (read, add, write, read back); a name of another id, a missing or malformed variable, 401/403, 404 and other read errors refuse with their fix. Messages are fixed strings and never carry the registry.
+- [ ] The repository id the API reports must equal `GITHUB_REPOSITORY_ID`.
+- [ ] Every existing ownership check of the entry stays; `modules/<module path>.json` stays entry schema 1, byte for byte as v0.1.0 writes it, and `checkCatalog` reads `modules/` only.
+- [ ] The commit that writes the entry writes `cards/<name>/index.json` in canonical bytes (two-space JSON, fixed key order, every character from U+007F escaped), built from the repository's description, its https homepage, the `kind` and `notes-url` inputs, the tag and its commit, and the publisher; and `cards/<name>/thumb.png` from the `thumb` input (`docs/public/thumb.png`) when it is a PNG of 2400×1260 or 1200×630 of at most 2 MiB. No picture is a notice, a picture that fails or an emoji the schema doesn't take a warning; a picture the release no longer has is removed; unchanged bytes are not sent again.
+- [ ] A retry, a tag repair and a backport write no card.
+- [ ] `schema/vanity.cue` defines `#Card`; the action checks every card with `cue vet -c -d '#Card'` (cue v0.18.0, the runner's or a download checked by sha256) before it writes anything, and a failure writes nothing. `package.json` ships `bin/`, `schema/` and `scripts/`, so a catalog pins the schema with `github:octomation/vanity-action#vX.Y.Z`.
+- [ ] The publisher of the commit and the card is `octomation/vanity-action@v<version>` from `package.json`, whatever ref pins the action; `cd` refuses a tag that differs from it.
+- [ ] New inputs `kind`, `thumb`, `notes-url`, a new output `card-path`, and a `Card:` line in the commit body and the step summary.
+- [ ] README ("The card", "The gate", "What a catalog repository provides"), AGENTS.md ("The card and the gate", "A catalog refused the publication") and the site (a page "The card and the gate", upgrade notes) describe it; `npm test`, actionlint and the docs build pass.
 
 ## Out of scope
 
-- Seeding the variables (`seed-publishers.mjs`, the owner runs it) and reading `catalog/` in octolab/vanity.
-- The provenance check of the hub builds.
-- `release.mjs hubs` and the CI preflight in the projects.
+- Seeding `PUB_VANITY` for the modules of the catalog, and the App's Variables: read: the owner of octolab does them before the release.
+- octolab/vanity's side: pinning the schema, vetting `cards/`, opening `cards/<name>/(index.json|thumb.png)` to publishers in `cd.urls`, and building the page from the cards next to the curated `docs/catalog.json`.
+- The modules' workflows: Dependabot proposes the pin; `catalog-repository` and a token without `permission-*` are edited by hand with it.
