@@ -26,10 +26,10 @@ jobs:
 
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Run actionlint
-        uses: docker://rhysd/actionlint:1.7.12
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
         with:
           args: -color
 
@@ -39,33 +39,33 @@ jobs:
 
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: Set up Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24.22.3 }
       - name: Set up Go environment
-        uses: actions/setup-go@v7.0.0
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with: { go-version: 1.27.4, cache: false }
 
       - name: Run tests
         run: npm test
 
   # the action as a module's workflow runs it, on the fixture module checked
-  # out at the workspace root; command entry reads the API, writes nothing
+  # out at the workspace root; command check reads the API, writes nothing
   action:
     name: Running the action
     runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout the action
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { path: action, persist-credentials: false }
       - name: Set up Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24.22.3 }
       - name: Set up Go environment
-        uses: actions/setup-go@v7.0.0
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with: { go-version: 1.27.4, cache: false }
       - name: Make the fixture the workspace checkout
         run: |
@@ -75,20 +75,26 @@ jobs:
           git -c user.name=ci -c user.email=ci@example.com commit --quiet --message fixture
           printf 'untracked\n' > untracked.go
 
-      - name: Print the entry
-        id: entry
+      - name: Check the working copy
+        id: check
         uses: ./action
         with:
-          command: entry
+          command: check
+          catalog-repository: octolab/vanity
+          source-tag: v1.0.0
           packages: all
           name: fixture
       - name: Compare the entry
         env:
-          MODULE: ${{ steps.entry.outputs.module }}
-          ENTRY_PATH: ${{ steps.entry.outputs.entry-path }}
+          DECISION: ${{ steps.check.outputs.decision }}
+          MODULE: ${{ steps.check.outputs.module }}
+          ENTRY_PATH: ${{ steps.check.outputs.entry-path }}
+          CARD_PATH: ${{ steps.check.outputs.card-path }}
         run: |
+          [ "${DECISION}" = pass ] || { echo "::error::decision ${DECISION}"; exit 1; }
           [ "${MODULE}" = go.octolab.org/toolset/fixture ] || { echo "::error::module ${MODULE}"; exit 1; }
           [ "${ENTRY_PATH}" = modules/go.octolab.org/toolset/fixture.json ] || { echo "::error::entry-path ${ENTRY_PATH}"; exit 1; }
+          [ "${CARD_PATH}" = cards/fixture/index.json ] || { echo "::error::card-path ${CARD_PATH}"; exit 1; }
           node action/bin/vanity-action.mjs entry --path . --repository "${GITHUB_REPOSITORY}" \
             --branch main --visibility public --topics '' --packages all >"${RUNNER_TEMP}/entry.json"
           jq -e --slurpfile want action/tests/fixtures/module.packages.json --arg sha "$(git rev-parse HEAD)" \
@@ -104,7 +110,7 @@ jobs:
 
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
 
       - name: Send notification
@@ -113,3 +119,21 @@ jobs:
           emoji: ⚙️
           channel: ${{ secrets.SLACK_WEBHOOK }}
           success: ${{ ! contains(needs.*.result, 'failure') }}
+
+  hub-check:
+    name: Hubs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # hub:check begin
+      # hub:check:skills v1
+      - name: Check skills
+        if: ${{ !cancelled() }}
+        uses: octomation/skills-action@b42f9d8ddf2570fd624a9f534004c5679cf9e7f3 # v0.3.2
+        with:
+          command: check
+          tool: vanity-action
+      # /hub:check:skills
+      # hub:check end

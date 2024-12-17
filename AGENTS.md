@@ -3,26 +3,47 @@
 This repository is the publisher of the
 [octolab/vanity](https://github.com/octolab/vanity) catalog behind
 `go.octolab.org`: the action that a module's release workflow calls to write
-its entry, and the `entry` command that prints an entry for maintainers. The
-catalog holds only data and renders the pages. Read this before changing
-anything.
+its entry and its card into the catalog the workflow names (`check` before
+the tag, `publish` on it, `describe` in the catalog on a schedule), and the
+command line that prints an entry or a card's preview for maintainers. The catalog holds only data and
+renders the pages. The action owns the card format, `schema/vanity.cue`, and
+follows the model of
+[octomation/changelog-action](https://github.com/octomation/changelog-action):
+one organization variable as the gate, a schema the catalog pins, the hub
+passed in the call. Read this before changing anything.
 
 ## Layout
 
 ```text
-action.yml               node24 action: command publish or entry
+action.yml               node24 action: command check, publish or describe
 scripts/action.mjs       the action's entry point: inputs, outputs, step summary
-bin/vanity-action.mjs    the entry command for maintainers (npx)
+bin/vanity-action.mjs    the command line for maintainers (npx): check, core, entry
 scripts/cli.mjs          the entry command: flags and repository metadata
 scripts/entry.mjs        the entry: canonical bytes, rules, catalog invariants, versions
 scripts/go.mjs           git and go: the commit's tree, the module path, the packages
 scripts/packages.go      the package lister, run with the runner's go
 scripts/github.mjs       REST and GraphQL on fetch
-scripts/publish.mjs      the publication through the GitHub API
+scripts/publish.mjs      the publication through the GitHub API: gate, entry, card, commit, tag
+scripts/gate.mjs         PUB_VANITY: parsing, decisions, the command that admits a module
+scripts/core.mjs         the core of a card: pure functions of a snapshot, the hubs' shared rules (tests/spec/)
+scripts/snapshot.mjs     the snapshot: the repository, the release and the files, by API, working copy or clone
+scripts/card.mjs         the card: its path, its profiles, the preview, its canonical bytes
+scripts/check.mjs        check: the entry and the card's preview of a working copy, before the tag
+scripts/describe.mjs     describe: the cards of the catalog rewritten from GitHub, one commit
+scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card (vet)
+scripts/vet-bundle.mjs   builds vet.mjs, the byte check in one file for a catalog
+scripts/note.mjs         what a project provides, a port of changelog-action's note.mjs
+scripts/cue.mjs          cue v0.18.0, downloaded and checked by sha256; the vet of a card and of a catalog
+scripts/release-note.mjs cd's check of this repository's own note and picture
+schema/vanity.cue        the contract: the entry, the card and the catalog as a whole
+skills/vanity-action/    the connection skill: AGENTS.md blocks, the workflow, check
 tests/                   unit and end-to-end tests on a fake GitHub
 tests/fixtures/module/   a module with every kind of directory the lister meets
+tests/spec/              data of the shared specification (REVISION); VANITY_SPEC points elsewhere
+tests/e2e/               offline end to end: catalog stubs (VANITY_HUB), artifacts, run.mjs
 docs/                    the site at vanity-action.octolab.org: Nextra, see docs/README.md
-docs/content/changelog/  the release notes, also the bodies of the GitHub releases
+docs/content/changelog/  the release notes, also the bodies of the GitHub releases and the announcements
+docs/public/thumb.png    the picture of the project, rendered from docs/scripts/thumb.html
 .github/scripts/pages.mjs  the Pages guardrails of cd.docs and doctor
 .github/settings.json    the Pages domain, with HTTPS enforced
 ```
@@ -30,12 +51,40 @@ docs/content/changelog/  the release notes, also the bodies of the GitHub releas
 No npm dependencies and no build: the runner runs the sources on its own
 Node.js 24, so there is no `dist/` to keep in step. The site in `docs/` has
 dependencies of its own, in `docs/package.json`; the action never loads them. Node 22 or later and Go
-1.21 or later locally. `scripts/packages.go` imports the standard library
-only and runs in GOPATH mode, so it needs no `go.mod`.
+1.21 or later locally, with cue v0.18.0 on `PATH`; if it is missing, the
+tests download it like the action does. `scripts/packages.go` imports the
+standard library only and runs in GOPATH mode, so it needs no `go.mod`.
+`package.json` ships `bin/`, `schema/` and `scripts/`: `npx` runs the entry
+command from them, and a catalog pins `schema/` with an npm dependency on a
+tag.
 
 The entry format and the catalog invariants are defined twice, here in
 `scripts/entry.mjs` and in the catalog's `bin/catalog.py`; a change of one is
 a change of both, and must keep reading the entries already published.
+
+## The card and the gate
+
+`schema/vanity.cue` is the contract with every catalog and every module: a
+change a catalog must follow (a new required field, a narrower rule) is a
+new minor version before 1.0. README's "The card", "The gate" and "What a
+catalog repository provides" describe both sides; change them together with
+the schema and the code. The card's bytes are canonical: two runs of one
+release write the same bytes, which a test keeps.
+
+`scripts/note.mjs` is a port of changelog-action's `scripts/note.mjs`: a
+module gives one description and one picture to both actions, and this
+repository's own note and picture pass the announcement's rules. Keep it in
+step with the version of changelog-action that `cd` pins.
+
+The gate's messages are fixed strings: the log of the caller's job never
+carries the registry, only the decision and the command that admits.
+
+## A catalog refused the publication
+
+The message ends with the command that admits the module to `PUB_VANITY`.
+It needs an owner of the catalog's organization, using their own `gh`.
+Print it, and run it only with the owner's OK in the conversation. Then
+rerun the failed job and nothing else: `gh run rerun <run-id> --failed`.
 
 ## Checks
 
@@ -49,7 +98,10 @@ The tests need `go` and `git` on `PATH`; they run git with no user
 configuration and the action against a fake GitHub, in process and over
 HTTP. `ci` runs actionlint, the tests and the action itself (`command:
 entry` on the fixture) on every push and pull request, and monthly. `cd`
-publishes the release of a version tag; see Releasing. `cd.docs` builds the
+publishes the release of a version tag and announces it with
+changelog-action; see Releasing. Its job `hub` then calls
+`cd.hub.yml`, which publishes this repository's own skill to the skills hub
+(block `hub:skills` below); `ci` checks it in the job `hub-check`. `cd.docs` builds the
 site on every change to `docs/`, and on `main` deploys it to GitHub Pages at
 `vanity-action.octolab.org`: before the build it checks that Pages serves the
 domain of `.github/settings.json` with Enforce HTTPS on, after the deploy that
@@ -92,6 +144,45 @@ breaking change is the next minor.
 
 ## Releasing
 
+<!-- hub:presentation v2 -->
+### How the hubs present this project
+
+The OctoLab hubs (Go modules, skills, the Homebrew tap, install scripts) build this project's card from what this repository publishes. Nothing is written by hand in the hubs, so keep these in order.
+
+Once:
+
+- **Repository description** — one line, `<emoji> <what it is>.` Every hub shows it.
+- **Website** — the https address of the project's site, if it has one.
+- **Topics** — declare the axes with topics of the form `<axis>--<value>`: one `kind--<kind>` (a template repository needs none: the Template flag says it), one `theme--<theme>`, at most one `family--<family>`, and `status--<status>` when the project is not active. An archived project is declared by the Archived flag. The prefixes `kind--`, `theme--`, `family--`, `status--` are reserved. Values are open; the ones in use today are:
+  - kinds: `cli`, `app`, `action`, `service`, `library`, `research`, `catalog`, `template`, `site`
+  - themes: `agents`, `dev-workflow`, `knowledge`, `productivity`, `go-toolkit`, `platform`
+  - families: `octolab`, `tact`, `sparkle`, `hugs`, `lifeos`
+  - statuses: `experimental`, `legacy`
+- **README** — open it with `# Name` and a paragraph about the project before the first subheading. The hubs take the title from that heading and the description from that paragraph. For them to get both: the heading is a `#` line, not `<h1>` and not an underlined title, and not a generic word (`Tool`, `Service`, `Module`, `Library`, `Template`, `Project`); the paragraph stands outside a quote, is not set wholly in bold or italics, and is at most 400 characters. A quote, badges and a bold line in the header are fine, but none of them becomes the description.
+- **`docs/public/thumb.png`** — PNG, 2400×1260 or 1200×630, at most 2 MiB. Use the same file as the site's `og:image`.
+- **`docs/public/icon.svg`** — a square mark, at most 64 KiB, no scripts and no external references.
+
+For every release:
+
+- If the project publishes a GitHub release, title it `<tag> — Slogan.` with a slogan of at most 48 characters, the same as the heading of the release note. The hubs show the slogan as "what is new". A project released by a tag alone needs nothing here.
+- Before creating the tag, run `command: check` of every hub action this repository uses and fix what it refuses; read its warnings.
+- The release publishes to every hub this repository uses in one run: `cd.yml` calls `.github/workflows/cd.hub.yml` after the release is built. The `check` steps run in CI on every pull request and push to `main`.
+
+Between releases the hubs do not follow this repository: a change of the description, website or topics reaches them only when the project publishes again. To update the cards without a new release, run the `Hubs` workflow (`.github/workflows/cd.hub.yml`) by hand; an empty tag means the latest stable release.
+<!-- /hub:presentation -->
+
+<!-- hub:skills v2 -->
+### Agent skills
+
+This project's agent skills are published to the skills hub with `octomation/skills-action`: the `skills` job of `.github/workflows/cd.hub.yml` publishes the released tag, the step `Link skills` there gives the other hubs the link to the tool's card, and the `Check skills` step of the CI job `hub-check` checks every pull request. The hub serves the skills as a Claude Code plugin marketplace and shows a card per tool.
+
+- Keep the skill in `skills/<tool>/SKILL.md`, extra skills in `skills/<name>/`; `metadata.version` equals the release tag without `v`, and `metadata.tool-version-range` names the tool versions the skill works with.
+- Give every skill `metadata.summary`: one line of at most 160 characters for people, next to the description for agents; and `metadata.platforms` (`macos linux windows`, separated by spaces): the tool's platforms for the main skill, the same or fewer for an extra skill.
+- The inputs of the channel (`extra-skills`, `platforms`, `embedded` with `binary`, `mcp`, `guide`) are the same in `Check skills`, `Link skills` and the `skills` job; change them in all three.
+- A release that was published keeps its skills: to change them, release a new version. Running `Hubs` by hand with the tag of the current release writes the card again from the repository; with an older tag it adds that version to the history of the hub.
+- When `publish` is refused because the hub does not admit the name, its message carries the command for an owner of the hub's organization (`PUB_SKILLS`). Once it has run, rerun the failed job.
+<!-- /hub:skills -->
+
 Immutable releases are on for the repository: while a published release
 exists its tag can't be moved or deleted, and it gets a release attestation
 from GitHub. Deleting the release unlocks the tag, but its name can never be
@@ -99,13 +190,16 @@ used again; our own rule is stricter: releases and tags stay.
 
 1. `ci` is green on `main`.
 2. Write `docs/content/changelog/vX.Y.Z.md`: a heading `# vX.Y.Z — Slogan.`
-   and what changes for the workflows that call the action, with no front
-   matter: `cd` reads its first line. It becomes the release body, and
-   Dependabot quotes it in its pull requests. Bring the site along: the note's
-   label in `docs/content/changelog/_meta.js`, a card on top of
+   with a slogan of at most 48 characters, and what changes for the
+   workflows that call the action. Front matter is optional; a
+   `description` there is one line of at most 400 characters and becomes the
+   description of the announcement. The body after the heading becomes the
+   release body, and Dependabot quotes it in its pull requests. Set `version`
+   in `package.json` to `X.Y.Z`. Bring the site along: the note's label in
+   `docs/content/changelog/_meta.js`, a card on top of
    `docs/content/changelog/index.mdx` (the previous one becomes `STABLE`), the
-   label of `docs/public/og.png` (see `docs/README.md`), and every pin of the
-   previous version; only old notes and changelog cards may keep it:
+   label of `docs/public/thumb.png` (see `docs/README.md`), and every pin of
+   the previous version; only old notes and changelog cards may keep it:
 
    ```sh
    grep -rn 'vX\.Y\.W' README.md docs/README.md docs/content docs/components docs/scripts
@@ -120,9 +214,10 @@ used again; our own rule is stricter: releases and tags stay.
    one or two sentences, lowercase imperative bullets, and
    `Release notes: docs/content/changelog/vX.Y.Z.md`.
 4. Tag, and push the note's commit together with the tag; `cd` checks the
-   tag (signed and verified by GitHub, on `main`, with its note), runs the
-   tests and publishes the release, with the note's heading as the title and
-   the rest as the body:
+   tag (signed and verified by GitHub, on `main`, `package.json` at its
+   version, the note and the picture passing changelog-action's rules with
+   `scripts/release-note.mjs`), runs the tests and publishes the release,
+   with the note's heading as the title and the rest as the body:
 
    ```sh
    git tag -s vX.Y.Z -F "$annotation"
@@ -130,10 +225,18 @@ used again; our own rule is stricter: releases and tags stay.
    git push --atomic origin main vX.Y.Z
    ```
 
-   For a tag pushed before `cd` existed, or after it failed:
-   `gh workflow run cd.yml -f tag=vX.Y.Z`.
-5. `cd` is green: its last step checks that the release is immutable and
-   `gh release verify vX.Y.Z` passes.
+   After a failed run: `gh workflow run cd.yml -f tag=vX.Y.Z`. It takes
+   tags from v0.2.0 on: `cd` checks a tag with its own `package.json` and
+   `scripts/release-note.mjs`.
+5. `cd` is green: the release job checks that the release is immutable and
+   `gh release verify vX.Y.Z` passes, and the `changelog` job announces it
+   with octomation/changelog-action: a record of the release, with
+   `docs/public/thumb.png`, in the changelog repository. If the announcement
+   fails after the release is out, rerun that job alone
+   (`gh run rerun <run-id> --failed`), or dispatch `cd` from `main` with the
+   tag; `-f dry-run=true` builds and checks the record without writing it.
+   Read changelog-action's "A changelog repository refused the
+   announcement" for a refusal.
 6. Update the pin in the modules' workflows, or let Dependabot do it.
 
 Until `cd` publishes the release, the tag is not locked: if `cd` fails, fix

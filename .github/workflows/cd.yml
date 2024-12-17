@@ -1,8 +1,11 @@
 name: cd
 
 # Publishes the GitHub release of a version tag, with the release note from
-# docs/content/changelog/ as its body. Immutable releases lock the tag once
-# the release exists. Dispatch it for a tag pushed before this workflow.
+# docs/content/changelog/ as its body, then announces it with
+# octomation/changelog-action. Immutable releases lock the tag once the
+# release exists. Dispatch it from main to release a tag whose run failed,
+# or to announce a released tag again; it checks the tag with the files at
+# the tag, so it takes tags from v0.2.0 on.
 
 on:
   push:
@@ -10,9 +13,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The version tag to release, e.g. v0.1.0.
+        description: The version tag to release and announce, e.g. v0.2.0.
         type: string
         required: true
+      dry-run:
+        description: Build and check the announcement without writing it; the release itself is published as usual.
+        type: boolean
+        default: false
 
 concurrency:
   group: cd-${{ inputs.tag || github.ref_name }}
@@ -33,16 +40,16 @@ jobs:
 
     steps:
       - name: Checkout the tag
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with: { node-version: 24.22.3 }
       - name: Set up Go environment
-        uses: actions/setup-go@v7.0.0
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with: { go-version: 1.27.4, cache: false }
 
       # a release locks its tag for good: check everything before it exists
@@ -73,17 +80,17 @@ jobs:
             echo "::error::${TAG}: the tagged commit is not on main"
             exit 1
           fi
-          note="docs/content/changelog/${TAG}.md"
-          if [ ! -f "${note}" ]; then
-            echo "::error::${note}: no release note at the tag"
+          # the action signs its commits and cards as
+          # octomation/vanity-action@v<version>
+          version="$(jq -r .version package.json)"
+          if [ "v${version}" != "${TAG}" ]; then
+            echo "::error::${TAG}: package.json says version ${version}; bump it to ${TAG#v} in the release commit"
             exit 1
           fi
-          title="$(sed -n '1s/^# //p' "${note}")"
-          if [[ "${title}" != "${TAG} — "* ]]; then
-            echo "::error::${note}: the first line must be '# ${TAG} — Slogan.'"
-            exit 1
-          fi
-          tail -n +3 "${note}" >"${RUNNER_TEMP}/notes.md"
+          # the note and the picture pass what changelog-action asks of every
+          # project: an announcement that would be refused never gets a
+          # release; the title and the body are read with the same parser
+          title="$(node scripts/release-note.mjs "${TAG}" "${RUNNER_TEMP}/notes.md")"
           echo "title=${title}" >>"${GITHUB_OUTPUT}"
       - name: Run tests
         run: npm test
@@ -108,15 +115,64 @@ jobs:
           done
           exit 1
 
+  # a job of its own: if the announcement fails after the release is out,
+  # rerun this job alone, or dispatch cd from main with the tag. The token it
+  # mints carries every permission the App has on the changelog repository.
+  # The condition keeps a dispatch from another branch from running it by
+  # mistake; it is no boundary, since a dispatch reads the workflow of the
+  # dispatched ref.
+  changelog:
+    name: Announcing the release
+    needs: [ release ]
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+
+    steps:
+      # without the Releaser credentials warn and end successfully
+      - name: Check the Releaser credentials
+        id: preflight
+        env:
+          OCTOLAB_RELEASER_CLIENT_ID: ${{ secrets.OCTOLAB_RELEASER_CLIENT_ID }}
+          OCTOLAB_RELEASER_KEY: ${{ secrets.OCTOLAB_RELEASER_KEY }}
+        run: |
+          if [ -n "${OCTOLAB_RELEASER_CLIENT_ID}" ] && [ -n "${OCTOLAB_RELEASER_KEY}" ]; then
+            echo 'ready=true' >> "${GITHUB_OUTPUT}"
+          else
+            echo '::warning title=Changelog::OCTOLAB_RELEASER_CLIENT_ID and OCTOLAB_RELEASER_KEY are not available to this repository; nothing was announced.'
+            echo 'ready=false' >> "${GITHUB_OUTPUT}"
+          fi
+      # no permission-* inputs: the token inherits Variables: read, which
+      # the gate needs to read PUB_CHANGELOG
+      - name: Mint the changelog token
+        if: steps.preflight.outputs.ready == 'true'
+        id: changelog
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.OCTOLAB_RELEASER_CLIENT_ID }}
+          private-key: ${{ secrets.OCTOLAB_RELEASER_KEY }}
+          owner: octopot
+          repositories: kamil.samigullin.info
+      - name: Announce the release
+        if: steps.preflight.outputs.ready == 'true'
+        uses: octomation/changelog-action@caf2f3b171d9517b8d4cfdfc749d859c2c2f3d9e # v0.2.0
+        with:
+          token: ${{ steps.changelog.outputs.token }}
+          catalog-repository: octopot/kamil.samigullin.info
+          source-tag: ${{ inputs.tag || github.ref_name }}
+          notes-url: https://vanity-action.octolab.org/changelog/{tag}/
+          dry-run: ${{ inputs.dry-run || false }}
+
   notify:
     name: Notifying
-    needs: [ release ]
+    needs: [ release, changelog ]
     runs-on: ubuntu-24.04
     if: failure() || success()
 
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
 
       - name: Send notification
@@ -125,3 +181,11 @@ jobs:
           emoji: 🚀
           channel: ${{ secrets.SLACK_WEBHOOK }}
           success: ${{ ! contains(needs.*.result, 'failure') }}
+
+  hub:
+    needs: [ release ]
+    if: ${{ !cancelled() && needs.release.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
+    uses: ./.github/workflows/cd.hub.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit
