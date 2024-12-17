@@ -21,8 +21,8 @@ state: OPEN
 stateReason: null
 duplicateOf: null
 createdAt: 2026-12-01T12:45:37Z
-updatedAt: 2026-12-01T12:45:38Z
-lastEditedAt: null
+updatedAt: 2026-12-07T11:25:06Z
+lastEditedAt: 2026-12-07T11:25:06Z
 closedAt: null
 ---
 

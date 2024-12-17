@@ -7,6 +7,23 @@ is proven or moved into an issue.
 
 ## Watch
 
+### The release v0.2.0
+
+- [ ] **On the tag v0.2.0**: `cd` is green, the release is immutable and
+  `gh release verify v0.2.0` passes; its `changelog` job announces the
+  release, and it appears on the changelog site with its picture, slogan
+  and a link to its note (the last criterion of #4). If the job fails,
+  rerun it, or dispatch `cd` with the tag.
+- [ ] **On the tag v0.2.0**: the job `skills` of `cd.hub.yml` publishes the
+  skill `vanity-action` to `octolab/skills`, and the hub shows it. If it is
+  refused, its message names what to fix; then run `Hubs` by hand with the
+  tag.
+- [ ] **Before a module takes v0.2.0** (by hand or from Dependabot):
+  `octolab/vanity` accepts `cards/<name>/` and `history/<name>/` from a
+  publisher and checks them with the `schema/vanity.cue` it pins. Proven
+  when the first module publishes with v0.2.0 and the catalog's checks of
+  that commit are green; until then a module stays on v0.1.0.
+
 ### Dependencies of the site
 
 - [ ] **On the first Nextra release after 4.6.1** (shuding/nextra#4990): move
