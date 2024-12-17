@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "profile": "derived",
+  "repository_id": 653571204,
+  "repository": "octomation/pulse",
+  "tag": "v0.2.0",
+  "sha": "e9a3102441c945e6e9355bbb445e852df8cf24f5",
+  "published_at": "2026-11-23T14:09:49Z",
+  "slogan": "Catch up",
+  "links": {
+    "release": "https://github.com/octomation/pulse/releases/tag/v0.2.0"
+  },
+  "publisher": "octomation/vanity-action@v0.2.0",
+  "project": {
+    "name": "pulse",
+    "title": "pulse",
+    "about": "The one point of view to all external activities.",
+    "description": "pulse folds the daily, weekly and monthly GitHub trends of trendshift.io and github.com/trending into one page on your computer that shows only the repositories you have not seen yet. Read a repository without leaving the page, keep what matters with a comment, and export your bookmarks with pulsectl.",
+    "emoji": "\ud83d\udcf0",
+    "url": "https://pulse.octolab.org/",
+    "kind": "service",
+    "theme": "dev-workflow",
+    "family": "octolab",
+    "status": "active",
+    "archived": false,
+    "fork": false,
+    "upstream": null,
+    "license": "MIT"
+  },
+  "thumb": "thumb.png",
+  "module": "go.octolab.org/toolset/pulse",
+  "main_packages": [
+    "go.octolab.org/toolset/pulse/cmd/pulse",
+    "go.octolab.org/toolset/pulse/cmd/pulsectl"
+  ]
+}

@@ -3,15 +3,15 @@
 
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { escape } from '../scripts/action.mjs'
-import { format } from '../scripts/entry.mjs'
-import { CATALOG, FIXTURE_PACKAGES, FakeGitHub, MODULE, SOURCE, entry, makeRepo } from './fake.mjs'
+import { escape, VERSION } from '../scripts/action.mjs'
+import { compareStable, format } from '../scripts/entry.mjs'
+import { CATALOG, FIXTURE_PACKAGES, FakeGitHub, MODULE, SOURCE, SOURCE_ID, entry, makeRepo } from './fake.mjs'
 
 const ACTION = fileURLToPath(new URL('../scripts/action.mjs', import.meta.url))
 const repo = makeRepo()
@@ -36,9 +36,11 @@ function action(inputs, { workspace = repo.dir, env = {} } = {}) {
     GITHUB_API_URL: api,
     GITHUB_GRAPHQL_URL: `${api}/graphql`,
     GITHUB_REPOSITORY: SOURCE,
+    GITHUB_REPOSITORY_ID: String(SOURCE_ID),
     GITHUB_WORKSPACE: workspace,
     GITHUB_ACTION_REPOSITORY: 'octomation/vanity-action',
-    GITHUB_ACTION_REF: 'v0.1.0',
+    // a pin by commit: the version comes from the action's package.json
+    GITHUB_ACTION_REF: 'a'.repeat(40),
     RUNNER_TEMP: tmp,
     'INPUT_SOURCE-TAG': 'v1.0.0',
     'INPUT_CATALOG-REPOSITORY': CATALOG,
@@ -76,6 +78,10 @@ test('end to end: dry run, publish, retry, frozen conflict', async () => {
   assert.equal(gh.calls.graphql, 0)
   assert.match(dry.summary, /\| publish \(dry run\) \| all \| 12 \|/)
   assert.match(dry.summary, /^Self-published: 1 of 2 modules; on seeds: 1 \(pkg\) \(with this release\)$/m)
+  assert.match(dry.summary, /^Card: `cards\/fixture\/index\.json` \(with this release\)$/m)
+  assert.match(dry.stdout, /octolab\/vanity admits fixture from octopot\/fixture/)
+  assert.match(dry.stdout, /::warning title=Vanity::fixture: thumb: warning no-file/)
+  assert.match(dry.stdout, /::warning title=Vanity::fixture: published_at: warning no-release/)
 
   const first = await action({ token: 'catalog-token' })
   assert.equal(first.status, 0, first.stdout + first.stderr)
@@ -84,12 +90,16 @@ test('end to end: dry run, publish, retry, frozen conflict', async () => {
     changed: 'true',
     'catalog-commit': gh.head().oid,
     'catalog-tag': 'fixture--v1.0.0',
+    'card-path': 'cards/fixture/index.json',
+    'history-path': 'history/fixture/v1.0.0.json',
     module: MODULE,
     name: 'fixture',
     'entry-path': `modules/${MODULE}.json`,
   })
   assert.equal(gh.head().files[`modules/${MODULE}.json`], format(entry({ version: 'v1.0.0', commit: repo.sha })))
-  assert.match(gh.head().message, /Publisher: octomation\/vanity-action@v0\.1\.0/)
+  assert.match(gh.head().message, new RegExp(`^Publisher: octomation/vanity-action@v${VERSION.replaceAll('.', '\\.')}$`, 'm'))
+  assert.equal(JSON.parse(gh.head().files['cards/fixture/index.json']).publisher, `octomation/vanity-action@v${VERSION}`)
+  assert.match(first.summary, /^Card: `cards\/fixture\/index\.json`$/m)
   assert.deepEqual(JSON.parse(gh.head().files[`modules/${MODULE}.json`]).packages, FIXTURE_PACKAGES)
 
   const again = await action({ token: 'catalog-token' })
@@ -113,7 +123,15 @@ test('end to end: prerelease skip, usage and refusals', async () => {
   assert.equal(pre.outputs.decision, 'skip')
 
   assert.equal((await action({})).status, 2) // no token
-  assert.equal((await action({ token: 't', command: 'check' })).status, 2)
+  const hubless = await action({ token: 't', 'catalog-repository': '' })
+  assert.equal(hubless.status, 2)
+  assert.match(hubless.stdout, /::error::publish needs the input\(s\): catalog-repository/)
+  // check without a tag takes the patch after the latest stable one (CI)
+  const next = await action({ command: 'check', 'source-tag': '' })
+  assert.equal(next.status, 0, next.stdout)
+  assert.match(next.stdout, /tag: v1\.0\.1, the patch after v1\.0\.0/)
+  // a branch name is no tag
+  assert.equal((await action({ command: 'check', 'source-tag': 'main' }, { env: { GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'main' } })).status, 1)
   assert.equal((await action({ token: 't', 'dry-run': 'yes' })).status, 2)
   assert.equal((await action({ token: 't', packages: 'some' })).status, 2)
 
@@ -137,18 +155,58 @@ test('end to end: prerelease skip, usage and refusals', async () => {
 
   const unknown = await action({ token: 't', 'catalog-repository': 'octolab/other' })
   assert.equal(unknown.status, 1)
-  assert.match(unknown.stdout, /::error::octolab\/other: no main branch/)
+  assert.match(unknown.stdout, /::error::octolab\/other: the organization variables are not readable \(404\)/)
+  const outside = await action({ token: 't' }, { env: { GITHUB_REPOSITORY_ID: '' } })
+  assert.equal(outside.status, 2)
+  assert.match(outside.stdout, /::error::GITHUB_REPOSITORY_ID is not set/)
+  const moved = await action({ token: 't' }, { env: { GITHUB_REPOSITORY_ID: '42' } })
+  assert.equal(moved.status, 1)
+  assert.match(moved.stdout, /::error::octopot\/fixture has id 1000001, but the workflow runs in repository 42/)
   // a message with newlines stays on one workflow command line
   assert.equal(escape('a\n::warning::b%\r'), 'a%0A::warning::b%25%0D')
 })
 
-test('end to end: command entry prints the entry of the workspace', async () => {
-  const res = await action({ command: 'entry', packages: 'all', name: 'fx' })
+test('end to end: check prints the entry and the preview of the working copy, and writes nothing', async () => {
+  const commits = gh.commits.length
+  const res = await action({ command: 'check', 'source-tag': 'v1.2.0', name: 'fixture' })
   assert.equal(res.status, 0, res.stdout + res.stderr)
-  const e = JSON.parse(res.stdout.slice(0, res.stdout.lastIndexOf('}\n') + 2))
-  assert.equal(e.name, 'fx')
-  assert.equal(e.version, null)
-  assert.equal(e.commit, repo.sha)
-  assert.deepEqual(e.packages, FIXTURE_PACKAGES)
+  assert.equal(res.outputs.decision, 'pass')
   assert.equal(res.outputs['entry-path'], `modules/${MODULE}.json`)
+  assert.equal(res.outputs['card-path'], 'cards/fixture/index.json')
+  assert.match(res.stdout, /"version": "v1\.2\.0"/)
+  const view = JSON.parse(res.stdout.slice(res.stdout.indexOf('{', res.stdout.indexOf("the card's preview")), res.stdout.indexOf('\n}\n', res.stdout.indexOf("the card's preview")) + 2))
+  assert.deepEqual(Object.keys(view), ['repository_id', 'repository', 'project', 'thumb', 'module', 'main_packages'])
+  assert.equal(view.project.name, 'fixture')
+  assert.deepEqual(view.main_packages, [`${MODULE}/cmd/tool`])
+  assert.match(res.stdout, /::warning title=Vanity::fixture: project\.title: warning no-file/)
+  assert.match(res.stdout, /admission: not checked: no token of the catalog/)
+  assert.equal(gh.commits.length, commits)
+
+  // with the catalog token the admission is checked
+  const admitted = await action({ command: 'check', 'source-tag': 'v1.2.0', token: 'catalog-token' })
+  assert.equal(admitted.status, 0, admitted.stdout)
+  assert.match(admitted.stdout, /admission: octolab\/vanity admits fixture/)
+
+  // a form error refuses, after the topics are counted
+  gh.metadata.topics = ['go', 'kind--cli', 'kind--app']
+  try {
+    const refused = await action({ command: 'check', 'source-tag': 'v1.2.0' })
+    assert.equal(refused.status, 1)
+    assert.equal(refused.outputs.decision, 'refuse')
+    assert.match(refused.stdout, /topics: 3 of 20 taken; the declarations need 1 more/)
+    assert.match(refused.stdout, /::error::check refuses v1\.2\.0:%0A- project\.kind: multiple-values \(cli, app\)/)
+  } finally {
+    gh.metadata.topics = ['go']
+  }
+  // the major version rule, before the tag exists
+  assert.equal((await action({ command: 'check', 'source-tag': 'v2.0.0' })).status, 1)
+  assert.equal((await action({ command: 'check', 'source-tag': 'v1.2.0-rc.1' })).status, 1)
 })
+
+test('the version of the action is its newest release, or the next one', () => {
+  assert.match(VERSION, /^\d+\.\d+\.\d+$/)
+  const notes = readdirSync(new URL('../docs/content/changelog/', import.meta.url)).map((f) => /^(v\d+\.\d+\.\d+)\.md$/.exec(f)?.[1]).filter(Boolean)
+  const newest = notes.sort(compareStable).at(-1)
+  assert.ok(compareStable(`v${VERSION}`, newest) >= 0, `package.json says ${VERSION}, behind the release note ${newest}: bump it`)
+})
+

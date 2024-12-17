@@ -131,6 +131,20 @@ export function materialize(repo, commit) {
   return { dir: tree, cleanup: () => rmSync(base, { recursive: true, force: true }) }
 }
 
+// readBlob returns the bytes of a regular file of the commit, read as an
+// object like materialize does, or null when the commit holds no regular file
+// at path: none, a directory, a symbolic link or a submodule. The path is
+// literal, never a pattern.
+export function readBlob(repo, commit, path) {
+  const listing = exec('git', ['ls-tree', '-z', '--full-tree', commit, '--', path], { cwd: repo, env: { ...gitEnv(), GIT_LITERAL_PATHSPECS: '1' } })
+  const record = listing.split('\0').find(Boolean)
+  if (!record) return null
+  const tab = record.indexOf('\t')
+  const [mode, type, sha] = record.slice(0, tab).split(' ')
+  if (record.slice(tab + 1) !== path || type !== 'blob' || (mode !== '100644' && mode !== '100755')) return null
+  return exec('git', ['cat-file', 'blob', sha], { cwd: repo, env: gitEnv(), encoding: 'buffer' })
+}
+
 // modulePath reads the module path from go.mod with a pure parse: it works
 // with an empty module cache and a go directive newer than the runner's Go.
 export function modulePath(dir) {
@@ -145,12 +159,18 @@ export function modulePath(dir) {
 
 // listPackages runs the helper with the runner's go from a neutral directory,
 // so no go.mod on the way changes how go runs it.
-export function listPackages(dir) {
+export function listPackages(dir, { onlyMain = false } = {}) {
   const cwd = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'vanity-action-go-'))
   try {
-    const out = exec('go', ['run', HELPER, dir], { cwd, env: goEnv('off') })
+    const out = exec('go', ['run', HELPER, ...(onlyMain ? ['-main'] : []), dir], { cwd, env: goEnv('off') })
+    // every line ends with a newline, the root is an empty line
+    if (onlyMain) return out === '' ? [] : out.slice(0, -1).split('\n')
     return out.split('\n').filter((line, i) => line !== '' || i === 0)
   } finally {
     rmSync(cwd, { recursive: true, force: true })
   }
 }
+
+// listMainPackages lists the directories of the packages named main: "" for
+// the module root, "/a/b" for the rest.
+export const listMainPackages = (dir) => listPackages(dir, { onlyMain: true })

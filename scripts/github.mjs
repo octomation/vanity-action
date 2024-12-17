@@ -91,6 +91,11 @@ export async function repositoryMetadata(rest, repository) {
   if (!repo) throw new APIError(`${repository}: repository not found or not readable with the token`, 404)
   return {
     repository: repo.full_name || repository,
+    // the id survives a transfer or a rename: the gate admits it
+    id: repo.id,
+    // the card: "<emoji> <what it is>" and an https homepage
+    description: repo.description || '',
+    homepage: repo.homepage || '',
     branch: repo.default_branch,
     visibility: repo.visibility || (repo.private ? 'private' : 'public'),
     topics: repo.topics || [],

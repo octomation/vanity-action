@@ -1,15 +1,23 @@
 #!/usr/bin/env node
-// The action's entry point: maps the inputs from action.yml to publish or
-// entry, writes the outputs and the step summary. Exit codes: 0 success or
+// The action's entry point: maps the inputs from action.yml to check, link
+// or publish, writes the outputs and the step summary. Exit codes: 0 success or
 // nothing to do, 1 refused or an API failure, 2 usage.
 
-import { appendFileSync, realpathSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { entryCommand } from './cli.mjs'
-import { entryPath, format } from './entry.mjs'
+import { check } from './check.mjs'
+import { client } from './github.mjs'
+import { compareStable, isStable } from './entry.mjs'
 import { requireTools, UsageError } from './go.mjs'
+import { link, linkBytes } from './link.mjs'
 import { publish } from './publish.mjs'
+
+// VERSION is the action's own version, from package.json: the publisher of
+// its catalog commits and cards whatever ref the workflow pins (a tag, its
+// commit, a branch). cd refuses a tag that differs from it.
+export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
 // input reads an action input the way @actions/core does.
 const input = (name, env = process.env) => (env[`INPUT_${name.replace(/ /g, '_').toUpperCase()}`] || '').trim()
@@ -17,11 +25,17 @@ const input = (name, env = process.env) => (env[`INPUT_${name.replace(/ /g, '_')
 // escape keeps a message on one workflow command line.
 export const escape = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
 
-const OUTPUTS = ['decision', 'changed', 'catalog-commit', 'catalog-tag', 'module', 'name', 'entry-path']
+const OUTPUTS = ['decision', 'changed', 'catalog-commit', 'catalog-tag', 'card-path', 'history-path', 'module', 'name', 'entry-path', 'link']
 
 function writeOutputs(out, env) {
   if (!env.GITHUB_OUTPUT) return
-  const lines = OUTPUTS.filter((k) => out[k] !== undefined).map((k) => `${k}=${String(out[k]).replace(/[\r\n]/g, ' ')}\n`)
+  // a value of several lines goes as a heredoc
+  const lines = OUTPUTS.filter((k) => out[k] !== undefined).map((k) => {
+    const value = String(out[k])
+    if (!/[\r\n]/.test(value)) return `${k}=${value}\n`
+    const eof = `EOF_${Math.random().toString(36).slice(2)}`
+    return `${k}<<${eof}\n${value}\n${eof}\n`
+  })
   appendFileSync(env.GITHUB_OUTPUT, lines.join(''))
 }
 
@@ -34,7 +48,46 @@ function writeSummary(out, env, dryRun) {
     `| \`${cell(out.module)}\` ${cell(out.version)} | ${cell(out.decision)}${dryRun ? ' (dry run)' : ''} | ${cell(out.scope)} | ${cell(out.packageCount)} | ${cell(out['catalog-tag']) || '—'} |`,
   ]
   const progress = out.progress ? `\n${cell(out.progress)}${dryRun ? ' (with this release)' : ''}\n` : ''
-  appendFileSync(env.GITHUB_STEP_SUMMARY, `### go.octolab.org\n\n${rows.join('\n')}\n${progress}`)
+  const card = out['card-path'] ? `\nCard: \`${cell(out['card-path'])}\`${dryRun ? ' (with this release)' : ''}\n` : ''
+  appendFileSync(env.GITHUB_STEP_SUMMARY, `### go.octolab.org\n\n${rows.join('\n')}\n${progress}${card}`)
+}
+
+// latestStable is the newest stable vX.Y.Z tag of a repository, or null.
+export async function latestStable(rest, repository) {
+  let best = null
+  for (let page = 1; page <= 50; page++) {
+    const tags = await rest('GET', `/repos/${repository}/tags?per_page=100&page=${page}`)
+    for (const t of tags || []) if (isStable(t.name) && (!best || compareStable(t.name, best) > 0)) best = t.name
+    if (!tags || tags.length < 100) break
+  }
+  return best
+}
+
+// latestRelease is the tag of the newest stable GitHub release of a
+// repository, vX.Y.Z, neither a draft nor a prerelease; or null. A tag
+// without a release is not a release: publishing it again would fail.
+export async function latestRelease(rest, repository) {
+  let best = null
+  for (let page = 1; ; page++) {
+    const releases = await rest('GET', `/repos/${repository}/releases?per_page=100&page=${page}`)
+    for (const r of releases || []) {
+      if (r.draft || r.prerelease || !/^v\d+\.\d+\.\d+$/.test(r.tag_name || '') || !isStable(r.tag_name)) continue
+      if (!best || compareStable(r.tag_name, best) > 0) best = r.tag_name
+    }
+    if (!releases || releases.length < 100) break
+  }
+  return best
+}
+
+// nextPatch is the tag check assumes when none is given: the patch after
+// the latest stable tag, v0.1.0 (vN.0.0 on a /vN path) for the first one.
+export function nextPatch(latest, module = '') {
+  if (!latest) {
+    const major = /\/v([2-9]|[1-9][0-9]+)$/.exec(module)?.[1]
+    return major ? `v${major}.0.0` : 'v0.1.0'
+  }
+  const [maj, min, pat] = latest.slice(1).split('.').map(Number)
+  return `v${maj}.${min}.${pat + 1}`
 }
 
 export async function main(env = process.env, deps = {}) {
@@ -43,25 +96,35 @@ export async function main(env = process.env, deps = {}) {
     requireTools()
     switch (command) {
       case 'publish': {
-        const missing = ['token', 'source-tag'].filter((n) => !input(n, env))
+        const missing = ['token', 'catalog-repository'].filter((n) => !input(n, env))
         if (missing.length) throw new UsageError(`publish needs the input(s): ${missing.join(', ')}`)
+        // the tag: the input, else the tag the workflow runs on, else the
+        // tag of the latest stable release
+        let tag = input('tag', env) || input('source-tag', env) || (env.GITHUB_REF_TYPE === 'tag' ? env.GITHUB_REF_NAME : '')
+        if (!tag) {
+          tag = await latestRelease((deps.sourceClient || client(input('github-token', env))).rest, env.GITHUB_REPOSITORY)
+          if (!tag) throw new UsageError(`${env.GITHUB_REPOSITORY} has no stable vX.Y.Z release to publish`)
+          console.log(`tag: ${tag}, the latest stable release`)
+        }
+        // the gate admits a repository id: the one the workflow runs in
+        if (!/^[1-9]\d*$/.test(env.GITHUB_REPOSITORY_ID || '')) throw new UsageError('GITHUB_REPOSITORY_ID is not set; publish runs in GitHub Actions')
         const dry = input('dry-run', env) || 'false'
         if (!['true', 'false'].includes(dry)) throw new UsageError(`dry-run must be true or false, not ${dry}`)
-        const ref = env.GITHUB_ACTION_REF
-        const repository = env.GITHUB_ACTION_REPOSITORY || 'octomation/vanity-action'
         const out = await publish(
           {
             workspace: env.GITHUB_WORKSPACE || process.cwd(),
             token: input('token', env),
             githubToken: input('github-token', env),
-            sourceTag: input('source-tag', env),
+            sourceTag: tag,
+            links: input('links', env),
             sourceSha: input('source-sha', env),
             callerRepository: env.GITHUB_REPOSITORY,
-            catalog: input('catalog-repository', env) || 'octolab/vanity',
+            repositoryId: env.GITHUB_REPOSITORY_ID,
+            catalog: input('catalog-repository', env),
             name: input('name', env),
             packages: input('packages', env) || 'auto',
             dryRun: dry === 'true',
-            publisher: ref ? `${repository}@${ref}` : repository,
+            publisher: `${env.GITHUB_ACTION_REPOSITORY || 'octomation/vanity-action'}@v${VERSION}`,
           },
           deps,
         )
@@ -69,19 +132,68 @@ export async function main(env = process.env, deps = {}) {
         writeSummary(out, env, dry === 'true')
         break
       }
-      case 'entry': {
-        const entry = await entryCommand(
-          { path: env.GITHUB_WORKSPACE || process.cwd(), name: input('name', env) || undefined, packages: input('packages', env) || 'auto' },
-          { env: { ...env, GITHUB_TOKEN: input('github-token', env) } },
-        )
-        process.stdout.write(format(entry))
-        const out = { decision: 'entry', module: entry.module, name: entry.name, 'entry-path': entryPath(entry.module), scope: entry.scope, packageCount: entry.packages.length }
+      case 'check': {
+        const catalog = input('catalog-repository', env)
+        if (!catalog) throw new UsageError('check needs the input catalog-repository')
+        // the tag the release will get; in CI, the patch after the latest
+        // stable tag
+        let tag = input('tag', env) || input('source-tag', env)
+        if (!tag) {
+          const latest = await latestStable((deps.sourceClient || client(input('github-token', env))).rest, env.GITHUB_REPOSITORY)
+          // no stable tag yet: the first release, by the major version of the module path
+          let module = ''
+          try {
+            module = /^module\s+(\S+)/m.exec(readFileSync(join(env.GITHUB_WORKSPACE || process.cwd(), 'go.mod'), 'utf8'))?.[1] ?? ''
+          } catch {
+            module = ''
+          }
+          tag = nextPatch(latest, module)
+          console.log(latest ? `tag: ${tag}, the patch after ${latest}; before every tag run check with that tag` : `tag: ${tag}, the first release; name another one in the input tag`)
+        }
+        const token = input('token', env)
+        let out
+        try {
+          out = await check(
+            { path: env.GITHUB_WORKSPACE || process.cwd(), repository: env.GITHUB_REPOSITORY, name: input('name', env), packages: input('packages', env) || 'auto', tag, catalog },
+            { sourceClient: deps.sourceClient || client(input('github-token', env)), catalogClient: token ? deps.catalogClient || client(token) : null, ...deps },
+          )
+        } catch (err) {
+          if (err.out) writeOutputs(err.out, env)
+          throw err
+        }
         writeOutputs(out, env)
-        writeSummary(out, env, false)
+        writeSummary({ ...out, scope: out.entry.scope, packageCount: out.entry.packages.length, version: tag }, env, false)
+        break
+      }
+      case 'link': {
+        // the link never fails the publication: the step runs with
+        // continue-on-error, and "no link" is no file
+        const tag = input('tag', env) || input('source-tag', env) || (env.GITHUB_REF_TYPE === 'tag' ? env.GITHUB_REF_NAME : '')
+        if (!tag) throw new UsageError('link needs the input tag: the released tag checked out')
+        const file = input('link-file', env)
+        const workspace = env.GITHUB_WORKSPACE || process.cwd()
+        const target = file ? resolve(workspace, file) : ''
+        if (target) rmSync(target, { force: true })
+        const out = await link(
+          { path: workspace, repository: env.GITHUB_REPOSITORY, name: input('name', env), tag },
+          { sourceClient: deps.sourceClient || client(input('github-token', env)), ...deps },
+        )
+        if (!out.link) {
+          console.log(`::notice::no link for ${tag}: ${escape(out.reason)}`)
+          writeOutputs({ decision: 'none', link: '' }, env)
+          break
+        }
+        const bytes = linkBytes(out.link)
+        console.log(bytes.trimEnd())
+        if (target) {
+          mkdirSync(dirname(target), { recursive: true })
+          writeFileSync(target, bytes)
+        }
+        writeOutputs({ decision: 'link', link: JSON.stringify(out.link), module: out.module }, env)
         break
       }
       default:
-        throw new UsageError(`command must be publish or entry, not ${command}`)
+        throw new UsageError(`command must be check, link or publish, not ${command}`)
     }
     return 0
   } catch (err) {

@@ -2,7 +2,7 @@
 // Go's version rules, and the entry of a local module. The same rules hold in
 // octolab/vanity (bin/catalog.py); keep them in step.
 
-import { RefusedError, UsageError, checkoutRoot, git, listPackages, materialize, modulePath } from './go.mjs'
+import { RefusedError, UsageError, checkoutRoot, git, listMainPackages, listPackages, materialize, modulePath } from './go.mjs'
 
 export const SCHEMA = 1
 export const MODULES = 'modules'
@@ -268,7 +268,7 @@ export function checkName(name, repository) {
 // localModule lists the module at dir. A git checkout is read at commit (HEAD
 // by default) from a fresh copy of its tracked files; a plain directory, such
 // as a tree already materialized, is read as it is and needs commit.
-export function localModule(dir, { commit, scope }) {
+export function localModule(dir, { commit, scope, main = false }) {
   const root = checkoutRoot(dir)
   let tree
   if (root) {
@@ -283,7 +283,7 @@ export function localModule(dir, { commit, scope }) {
   try {
     const module = modulePath(tree.dir)
     const packages = scope === 'root' ? [''] : normalizePackages(listPackages(tree.dir))
-    return { module, packages, commit }
+    return main ? { module, packages, commit, mains: listMainPackages(tree.dir) } : { module, packages, commit }
   } finally {
     tree.cleanup()
   }

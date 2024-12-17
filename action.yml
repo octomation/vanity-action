@@ -1,9 +1,14 @@
 name: OctoLab vanity
 description: >-
-  Publishes a Go module's stable release to a catalog, by default
-  octolab/vanity behind go.octolab.org: one entry modules/<module path>.json
-  and one catalog tag <name>--vX.Y.Z. Run publish from the module's release
-  workflow on the checked out release tag, with go on PATH.
+  Writes a Go module's records into the catalog the caller names, such as
+  octolab/vanity behind go.octolab.org: the entry modules/<module path>.json
+  the card cards/<name>/index.json and the version file
+  history/<name>/<tag>.json. check runs in CI and before the tag on the
+  working copy; link gives the neighbouring hubs the module's link; publish
+  runs on a released tag, once the catalog's PUB_VANITY admits the module,
+  and adds the catalog tag <name>--vX.Y.Z to a new version. Run on the same
+  tag again, publish rewrites the card from what GitHub tells now; on an
+  older tag, only that version's file of history.
 author: OctoLab
 
 branding:
@@ -12,64 +17,113 @@ branding:
 
 inputs:
   command:
-    description: publish or entry (print the module's entry).
+    description: >-
+      check (in CI and before the tag, on the working copy: print the entry,
+      a preview of the card and the axes it reads, without the fields of the
+      release, profile and publisher; refuse what the release would publish
+      wrong), link (the link this catalog gives the neighbouring hubs for
+      the tag, into link-file) or publish (on a released tag: the first
+      publication of a version, its republication, or an older version's
+      file of history).
     required: false
     default: publish
-  token:
-    description: publish. Token with contents write access to the catalog repository.
-    required: false
+  # --- the channel: what only a Go module has ------------------------------------
   name:
     description: >-
-      Short name of the module in the catalog: kebab-case segments joined by
-      /, e.g. indexit or ecosystem/tablo, unique across the catalog; the
-      catalog tag is <name>--vX.Y.Z. The repository name by default.
+      check, link, publish. Short name of the module in the catalog:
+      kebab-case segments joined by /, e.g. indexit or ecosystem/tablo, unique
+      across the catalog; the catalog tag is <name>--vX.Y.Z. Only when it is
+      not the repository name.
     required: false
   packages:
     description: >-
-      Packages to publish: auto (a public repository publishes all, a private or
-      internal one the module root only), all, or root.
+      check, link, publish. Packages to publish: auto (a public repository
+      publishes all, a private or internal one the module root only), all, or
+      root.
     required: false
     default: auto
-  source-tag:
-    description: publish. Release tag of the module, vX.Y.Z; annotated, signed and verified by GitHub.
+  # --- the run: where, with what, which release ----------------------------------
+  catalog-repository:
+    description: >-
+      check, publish. The catalog repository, owner/name, e.g.
+      octolab/vanity. Required: unlike v0.1.0 there is no default.
     required: false
-    default: ${{ github.ref_name }}
+  token:
+    description: >-
+      publish. Token with contents write access to the catalog repository.
+      publish also reads the organization variable PUB_VANITY with it, so
+      mint it without permission-* inputs; check reads PUB_VANITY with it
+      when it is given.
+    required: false
+  tag:
+    description: >-
+      check, link, publish. Release tag of the module, vX.Y.Z. publish: a
+      released tag, annotated, signed and verified by GitHub, checked out in
+      the workspace; empty means the tag the workflow runs on, else the tag
+      of the latest stable release (not a draft, not a prerelease). link: the released tag
+      checked out. check: the tag the release will get, its form and the
+      major version rule; empty means the next patch after the latest stable
+      tag, or the first release without one: v0.1.0, vN.0.0 for a module
+      path that ends in /vN.
+    required: false
+  source-tag:
+    description: The name of tag in v0.1.0, read when tag is empty.
+    required: false
+  links:
+    description: >-
+      publish. The links of the neighbouring hubs, the JSON object the links
+      job of cd.hub.yml merges, { <channel>: <link> }. The card keeps the
+      declared neighbours brew, changelog, install and skills, cut to their
+      declared fields; empty or invalid, the card has no neighbors and a
+      warning says why. It never fails the publication.
+    required: false
+  link-file:
+    description: >-
+      link. The file the link goes to, .hub-links/vanity.json in cd.hub.yml;
+      no link, no file.
+    required: false
   source-sha:
     description: publish. Optional commit the workflow released; must equal the checked out commit.
     required: false
-  catalog-repository:
-    description: publish. Catalog repository.
-    required: false
-    default: octolab/vanity
   github-token:
-    description: Token that reads the module's repository; the workflow's own token by default.
+    description: Token that reads the module's repository and its release; the workflow's own token by default.
     required: false
     default: ${{ github.token }}
   dry-run:
-    description: publish. Decide and log the entry without writing the commit or the tag.
+    description: publish. Decide and log the records without writing the commit or the tag.
     required: false
     default: 'false'
 
 outputs:
   decision:
     description: >-
-      What the run did: publish (wrote the entry), tag (tagged an earlier
-      publication), published (already published), backport (an older
-      version, nothing to do), skip (a prerelease, a module outside
-      go.octolab.org, or a template's module in a project generated from
-      it), entry (command entry).
+      What the run did. publish: publish (a new version: the entry, the
+      card, its file of history and the catalog tag), republish (the current
+      version again: the card and its file of history, where the data
+      changed), history (an older version: its file of history only),
+      published (the same tag again and nothing changed; a repeat never
+      tags the catalog), skip (a prerelease, or a release marked a draft or
+      a prerelease,
+      a module outside go.octolab.org, or a template's module in a project
+      generated from it). check: pass or refuse. link: link or none.
   changed:
     description: publish. Whether this run wrote a catalog commit.
   catalog-commit:
-    description: publish. Catalog commit that holds this release; empty when none.
+    description: publish. Catalog commit that holds this run's records; empty when none.
   catalog-tag:
     description: publish. Catalog tag of this release, <name>--vX.Y.Z; empty when none.
-  module:
-    description: Module path, e.g. go.octolab.org/toolset/indexit.
-  name:
-    description: Short name of the module in the catalog.
+  history-path:
+    description: publish. Path of the version file this run wrote or kept, history/<name>/<tag>.json; empty for a module that is not public.
+  link:
+    description: link. The link, one JSON object; empty when there is none.
+  card-path:
+    description: check, publish. Path of the module's card that this run wrote, or would write, cards/<name>/index.json; empty for a module that is not public.
   entry-path:
-    description: Path of the entry in the catalog, modules/<module path>.json.
+    description: check, publish. Path of the entry in the catalog, modules/<module path>.json.
+  module:
+    description: check, link, publish. Module path, e.g. go.octolab.org/toolset/indexit.
+  name:
+    description: check, publish. Short name of the module in the catalog.
 
 runs:
   using: node24

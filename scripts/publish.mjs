@@ -1,10 +1,20 @@
-// Publishes a module's release into the catalog: one entry
-// modules/<module path>.json written in one GitHub-signed commit on main, and
-// one lightweight tag <name>--vX.Y.Z on that commit. No clone, no branch,
-// nothing else. See README.md for the contract.
+// Publishes a module's release into the catalog the caller names: one entry
+// modules/<module path>.json and the module's card cards/<name>/index.json
+// (with thumb.png next to it) written in one GitHub-signed commit on main,
+// and one lightweight tag <name>--vX.Y.Z on that commit, once the catalog's
+// PUB_VANITY admits the module. No clone, no branch, nothing else. See
+// README.md for the contract.
 
+import { canonical, card as cardOf, cardDir, cardPath, mainPackagesOf, picturePath } from './card.mjs'
+import { coreOf } from './core.mjs'
+import { historyDir, historyOf, historyPath, utcSecond } from './history.mjs'
+import { neighborsOf } from './neighbors.mjs'
+import { ensureCue, vet } from './cue.mjs'
+import { report } from './describe.mjs'
+import { admitted } from './gate.mjs'
 import { client, encodePath, repositoryMetadata } from './github.mjs'
 import { RefusedError, UsageError, checkoutRoot, git } from './go.mjs'
+import { commitFiles, releaseMark, releaseOf, repoOf } from './snapshot.mjs'
 import {
   byteSort,
   catalogProgress,
@@ -65,27 +75,44 @@ async function headOf(rest, catalog) {
   return ref.object.sha
 }
 
-// catalogState reads main: its head and every file under modules/.
-async function catalogState(rest, catalog, blobs) {
+// catalogState reads main: its head, every file under modules/, and the
+// files of the module's card directory (its own files, not those of a
+// nested name such as cards/<name>/<segment>/). Anything else under cards/
+// is not the action's business.
+async function catalogState(rest, catalog, blobs, name) {
   const oid = await headOf(rest, catalog)
   const tree = await rest('GET', `/repos/${catalog}/git/trees/${oid}?recursive=1`)
   if (!tree) refuse(`${catalog}@${oid}: tree not found`)
   if (tree.truncated) refuse(`${catalog}@${oid}: the tree is too large to read in one request`)
   const files = new Map()
-  for (const item of tree.tree) {
-    if (!item.path.startsWith(`${MODULES}/`) || item.type === 'tree') continue
-    if (item.type !== 'blob' || item.mode === '120000') {
-      files.set(item.path, Buffer.from(`not a regular file (${item.type} ${item.mode})`))
-      continue
-    }
+  const card = new Map()
+  const own = `${cardDir(name)}/`
+  const ownHistory = `${historyDir(name)}/`
+  const mark = `revoked/${name}.json`
+  const read = async (item) => {
     if (!blobs.has(item.sha)) {
       const blob = await rest('GET', `/repos/${catalog}/git/blobs/${item.sha}`)
       if (!blob) refuse(`${catalog}: blob ${item.sha} of ${item.path} not found`)
       blobs.set(item.sha, Buffer.from(blob.content, blob.encoding === 'utf-8' ? 'utf8' : 'base64'))
     }
-    files.set(item.path, blobs.get(item.sha))
+    return blobs.get(item.sha)
   }
-  return { oid, files }
+  for (const item of tree.tree) {
+    if (item.type === 'tree') continue
+    const mine = (item.path.startsWith(own) && !item.path.slice(own.length).includes('/')) || (item.path.startsWith(ownHistory) && !item.path.slice(ownHistory.length).includes('/')) || item.path === mark
+    if (mine) {
+      // a card file that is not a regular file is replaced like any other
+      card.set(item.path, item.type === 'blob' && item.mode !== '120000' ? await read(item) : null)
+      continue
+    }
+    if (!item.path.startsWith(`${MODULES}/`)) continue
+    if (item.type !== 'blob' || item.mode === '120000') {
+      files.set(item.path, Buffer.from(`not a regular file (${item.type} ${item.mode})`))
+      continue
+    }
+    files.set(item.path, await read(item))
+  }
+  return { oid, files, card }
 }
 
 // tagCommit returns the commit a catalog tag points at, or null.
@@ -216,9 +243,11 @@ export function diff(before, after) {
 
 // --- publish ------------------------------------------------------------------------
 
-// publish runs one publication. opts: workspace, sourceTag, sourceSha,
-// callerRepository, catalog, name, packages, dryRun, publisher. deps replace
-// the API clients, logging and waiting in tests.
+// publish runs one publication. opts: workspace, token, githubToken,
+// sourceTag, sourceSha, callerRepository, repositoryId, catalog, name,
+// packages, dryRun, publisher. deps replace the API clients, the listing of
+// the module and the files of the commit, cue, logging and waiting in tests
+// and in the offline mode.
 export async function publish(opts, deps = {}) {
   const log = deps.log || console.log
   const escape = (m) => String(m).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
@@ -227,10 +256,12 @@ export async function publish(opts, deps = {}) {
   const wait = deps.wait || sleep
   const cat = deps.catalogClient || client(opts.token)
   const src = deps.sourceClient || client(opts.githubToken)
-  const catalog = opts.catalog || 'octolab/vanity'
+  // the catalog is the caller's choice: no default, a workflow names its hub
+  const catalog = opts.catalog
   const tag = opts.sourceTag
   const caller = opts.callerRepository
   if (!caller || !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(caller)) throw new UsageError(`the caller repository ${caller} is not owner/name`)
+  if (!catalog) throw new UsageError('catalog-repository is required: the catalog to publish into, owner/name')
   if (!/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(catalog)) throw new UsageError(`catalog-repository ${catalog} is not owner/name`)
 
   // an invalid tag fails only after the skips below: a generated project may
@@ -240,20 +271,30 @@ export async function publish(opts, deps = {}) {
     notice(`${tag} is a prerelease: the catalog keeps stable releases only, nothing to publish`)
     return { decision: 'skip', changed: false }
   }
+  // a GitHub release marked a draft or a prerelease is not a stable release
+  // either; a tag without a release is judged by its form alone
+  const mark = v ? await releaseMark(src.rest, caller, tag) : null
+  if (mark) {
+    notice(`the release ${tag} is marked a ${mark}: the catalog keeps stable releases only, nothing to publish`)
+    return { decision: 'skip', changed: false }
+  }
 
   if (opts.name) checkName(opts.name)
   if (!['auto', 'all', 'root'].includes(opts.packages || 'auto')) throw new UsageError(`packages must be auto, all or root, not ${opts.packages}`)
   const meta = await repositoryMetadata(src.rest, caller)
+  if (opts.repositoryId && Number(opts.repositoryId) !== meta.id) {
+    refuse(`${caller} has id ${meta.id}, but the workflow runs in repository ${opts.repositoryId}`)
+  }
   const scope = resolveScope(opts.packages || 'auto', meta.visibility)
 
-  const root = checkoutRoot(opts.workspace)
+  const root = deps.localModule ? opts.workspace : checkoutRoot(opts.workspace)
   if (!root) refuse(`${opts.workspace}: not a git checkout; check out the repository at the workspace root first`)
-  const head = git(root, ['rev-parse', 'HEAD'])
+  const head = deps.head || git(root, ['rev-parse', 'HEAD'])
   if (opts.sourceSha && opts.sourceSha !== head) refuse(`source-sha ${opts.sourceSha} is not the checked out commit ${head}`)
 
   // all packages are listed whatever the scope: with packages auto, a
   // published release keeps the scope it was published with
-  const local = (deps.localModule || localModule)(root, { commit: head, scope: 'all' })
+  const local = (deps.localModule || localModule)(root, { commit: head, scope: 'all', main: true })
 
   // A project generated from a template keeps the template's job. It has
   // nothing to publish while its module path is outside the catalog, or is
@@ -262,7 +303,7 @@ export async function publish(opts, deps = {}) {
   const skip = (message) => {
     warn(message)
     log('decision: skip')
-    return { decision: 'skip', changed: false, module: local.module, 'entry-path': '', 'catalog-commit': '', 'catalog-tag': '' }
+    return { decision: 'skip', changed: false, module: local.module, 'entry-path': '', 'catalog-commit': '', 'catalog-tag': '', 'card-path': '' }
   }
   if (local.module !== HOST && !local.module.startsWith(`${HOST}/`)) {
     return skip(`${local.module} is not a ${HOST} module: nothing to publish. Remove the vanity job, or declare a ${HOST} module path in go.mod.`)
@@ -276,7 +317,7 @@ export async function publish(opts, deps = {}) {
 
   if (!v) throw new UsageError(`source-tag ${tag}: release tags look like vX.Y.Z`)
   const name = checkName(opts.name || caller.split('/')[1], opts.name ? null : caller.split('/')[1])
-  const released = await releaseCommit(src.rest, caller, tag)
+  const released = deps.releaseCommit ? await deps.releaseCommit(caller, tag) : await releaseCommit(src.rest, caller, tag)
   if (released !== head) refuse(`${tag} points at ${released}, but the checkout is at ${head}; check out the tag`)
   const problem = majorProblem(local.module, tag)
   if (problem) refuse(problem)
@@ -310,11 +351,73 @@ export async function publish(opts, deps = {}) {
   const base = { module: entry.module, 'entry-path': path, name, scope, packageCount: entry.packages.length, version: tag }
   log(`${entry.module} ${tag} (${name}): scope ${scope}, ${entry.packages.length} package(s), commit ${entry.commit}`)
 
+  // the name of the entry on main comes before the gate: a module published
+  // under another name is refused with its own fix, not with a command that
+  // would admit a name nobody needs. The repository is left to the loop: a
+  // retry of a published release from a moved repository stays green there.
+  const owned = await entryAt(cat.rest, catalog, entry.module, 'main')
+  if (typeof owned?.name === 'string' && owned.name !== name) {
+    refuse(`${entry.module} is published under the name ${owned.name}, not ${name}; set the name input to ${owned.name}, or a maintainer renames it`)
+  }
+
+  // the gate, before anything is written or decided: a dry run and a retry
+  // read it too, and a gate that cannot be read refuses
+  const gate = await admitted({ rest: cat.rest, catalog, name, repository: caller, repositoryId: meta.id })
+  if (gate.status !== 'admitted') refuse(gate.reason)
+  log(`${catalog} admits ${name} from ${caller}`)
+
+  // the card, built and checked once, when the entry is written: the core
+  // of the release and the fields of the channel. A
+  // module that is not public gets none: the catalog is public.
+  const public_ = meta.visibility === 'public'
+  // the links of the neighbours: never a reason to refuse
+  const neighbors = public_ ? neighborsOf(opts.links, (m) => warn(m)) : null
+  if (!public_) log(`${caller} is ${meta.visibility}: the catalog is public, the module gets an entry and no card`)
+  let built = null
+  const cardOfRelease = async () => {
+    if (built) return built
+    const repo = repoOf(await src.rest('GET', `/repos/${encodePath(caller)}`))
+    const release = await releaseOf(src.rest, caller, tag, { sha: head })
+    const files = (deps.files || commitFiles)(root, head)
+    const { core, diagnostics } = coreOf({ repo, release, ...files })
+    // a problem of what the project provides never stops the release:
+    // the field is null and the warning says why
+    report(name, diagnostics, warn)
+    const record = cardOf({ core, profile: 'published', publisher: opts.publisher || 'octomation/vanity-action', name, module: entry.module, mainPackages: mainPackagesOf(entry.module, local.mains || []), neighbors })
+    const bytes = canonical(record)
+    // the schema, before anything is written: the card the catalog's site
+    // reads is never unchecked
+    const cue = deps.cue || (await ensureCue())
+    const problems = (deps.vet || vet)(cue, bytes, '#Card')
+    if (problems.length) refuse(`the card does not pass schema/vanity.cue:\n${problems.join('\n')}`)
+    built = { card: record, bytes: Buffer.from(bytes), thumb: core.thumb ? files.thumb : null }
+    return built
+  }
+
   const blobs = new Map()
   const done = (decision, fields) => {
-    const out = { ...base, decision, changed: false, 'catalog-commit': '', 'catalog-tag': '', ...fields }
+    const out = { ...base, decision, changed: false, 'catalog-commit': '', 'catalog-tag': '', 'card-path': '', 'history-path': '', ...fields }
     log(`decision: ${decision}${opts.dryRun ? ' (dry run, nothing written)' : ''}`)
     return out
+  }
+  const hpath = historyPath(name, tag)
+  const now = () => utcSecond((deps.now ? deps.now() : new Date()).toISOString())
+  // heldHistory parses the version file of this tag on main, or null
+  const heldHistory = (state) => {
+    const b = state.card.get(hpath)
+    if (!b) return null
+    try {
+      return JSON.parse(b.toString('utf8'))
+    } catch {
+      return null
+    }
+  }
+  // dateOf is when a catalog commit was made: listed_at of a version file
+  // written after the version's catalog tag
+  const dateOf = async (sha) => {
+    const c = await cat.rest('GET', `/repos/${catalog}/commits/${sha}`)
+    const d = c?.commit?.committer?.date
+    return d ? utcSecond(d) : now()
   }
 
   for (let attempt = 1; ; attempt++) {
@@ -336,11 +439,10 @@ export async function publish(opts, deps = {}) {
       if (published.repository.toLowerCase() !== entry.repository.toLowerCase()) {
         log(`::warning::${ctag} was published from ${published.repository}, not ${entry.repository}`)
       }
-      log(`${ctag} is already published`)
-      return done('published', { 'catalog-commit': tagged, 'catalog-tag': ctag })
+      log(`${ctag} is already published on ${tagged}`)
     }
 
-    const state = await catalogState(cat.rest, catalog, blobs)
+    const state = await catalogState(cat.rest, catalog, blobs, name)
     const raw = state.files.get(path)
     let current = null
     if (raw) {
@@ -348,77 +450,199 @@ export async function publish(opts, deps = {}) {
       if (errors.length) refuse(`${catalog}: ${errors.join('; ')}; a maintainer has to fix it`)
       current = e
     }
+    if (tagged && !current) refuse(`${ctag} exists, but main of ${catalog} holds no ${path}; a maintainer has to look at it`)
     if (current) {
+      // a renamed or transferred repository keeps its id, and GitHub answers
+      // its old name with it: the same entity, whose card follows the new
+      // name. An entry a maintainer moved to another repository answers
+      // with another id (or none)
+      let renamed = false
       if (current.repository.toLowerCase() !== entry.repository.toLowerCase()) {
+        const was = /^https:\/\/github\.com\/(.+)$/.exec(current.repository)?.[1]
+        const old = was ? await src.rest('GET', `/repos/${encodePath(was)}`).catch(() => null) : null
+        renamed = old?.id === meta.id
+      }
+      if (renamed) log(`${entry.module}: ${current.repository} is ${entry.repository} now, the same repository ${meta.id}; the entry keeps its URL, the card follows`)
+      if (!renamed && current.repository.toLowerCase() !== entry.repository.toLowerCase()) {
+        // a retry of a published release stays green: the maintainer's move
+        // stands, and the card is not this repository's to rewrite
+        if (tagged) {
+          warn(`${entry.module} is claimed by ${current.repository} now; ${ctag} stays, nothing is republished from ${entry.repository}`)
+          return done('published', { 'catalog-commit': tagged, 'catalog-tag': ctag })
+        }
         refuse(`${entry.module} is claimed by ${current.repository}; a maintainer moves it to ${entry.repository}`)
       }
       if (current.name !== entry.name) {
         refuse(`${entry.module} is published under the name ${current.name}, not ${entry.name}; set the name input to ${current.name}, or a maintainer renames it`)
       }
-      // keep the stored spelling: a module never changes repository here
-      entry.repository = current.repository
+      // keep the stored spelling: a module never changes repository here; a
+      // renamed one takes its new name with its next version
+      if (!renamed || !current.version || compareStable(tag, current.version) <= 0) entry.repository = current.repository
+    }
+    if (state.card.has(`revoked/${name}.json`)) refuse(`${name} is revoked in ${catalog}; a maintainer lifts the revocation first`)
+
+    const heldH = heldHistory(state)
+
+    const order = current?.version ? compareStable(tag, current.version) : 1
+    const additions = []
+    const deletions = []
+    const put = (p, bytes, held) => {
+      if (held && Buffer.from(held).equals(bytes)) return false
+      additions.push({ path: p, contents: Buffer.from(bytes).toString('base64') })
+      log(`${p}:\n${diff(held ? Buffer.from(held).toString('utf8') : '', Buffer.from(bytes).toString('utf8'))}`)
+      return true
+    }
+    // a card is public: a module that is not any more loses it, its picture
+    // and its files of history (the catalog is public)
+    const dropPrivate = () => {
+      for (const p of state.card.keys()) {
+        if (p.startsWith('revoked/')) continue
+        deletions.push({ path: p })
+        log(`${p}: removed, the module is ${entry.visibility}; a card is public`)
+      }
+    }
+    // the history of this version, built from what the card says about it
+    const historyFor = async (c, held) => {
+      // the version file of this tag: its sha never changes
+      if (held && held.sha !== entry.commit) refuse(`${hpath} holds ${tag} at ${held.sha}, this release is ${entry.commit}; a published release is frozen`)
+      if (held && held.repository_id !== c.repository_id) refuse(`${hpath} belongs to repository ${held.repository_id}, this release to ${c.repository_id}; a published version never changes its repository`)
+      // nor do the other versions of the name: a repository recreated under
+      // the same name is another repository
+      for (const [p, b] of state.card) {
+        if (!p.startsWith(`${historyDir(name)}/`) || p.slice(historyDir(name).length + 1).includes("/") || p === hpath) continue
+        if (!b) continue
+        const other = JSON.parse(Buffer.from(b).toString('utf8'))
+        if (other.repository_id !== c.repository_id) refuse(`${p} belongs to repository ${other.repository_id}, this release to ${c.repository_id}; the versions of ${name} stay with their repository: a maintainer revokes the name or the module takes another one`)
+      }
+      const listedAt = held ? held.listed_at : tagged ? await dateOf(tagged) : now()
+      const h = historyOf(c, { listedAt })
+      if (held?.listed_at === undefined && held) delete h.listed_at
+      const bytes = Buffer.from(canonical(h))
+      const problems = (deps.vet || vet)(deps.cue || (await ensureCue()), bytes, '#History')
+      if (problems.length) refuse(`${hpath} does not pass schema/vanity.cue:\n${problems.join('\n')}`)
+      return bytes
     }
 
-    if (current?.version) {
-      const order = compareStable(tag, current.version)
-      if (order <= 0) {
-        // the version reached main once: find that commit and tag it if the
-        // tag is missing; a version that never reached main is a backport
-        const pub = await publication(cat.rest, catalog, entry.module, tag, state.oid)
-        if (!pub) {
-          if (order === 0) refuse(`${entry.module} ${tag} is on main, but no commit on main wrote it; a maintainer has to look at it`)
-          notice(`${catalog} already holds ${entry.module} ${current.version}; ${tag} is older and was never published, nothing to do`)
-          return done('backport')
+    let decision
+    if (order < 0) {
+      // an older version: its file of history only; the entry, the
+      // card and the catalog tags stay. A version that reached main once
+      // must be the same release.
+      const pub = await publication(cat.rest, catalog, entry.module, tag, state.oid)
+      if (pub && !sameRelease(pub.entry)) {
+        refuse(`${entry.module} ${tag} was published on ${pub.sha} with another commit, scope or packages; a published release is frozen, ship a new version`)
+      }
+      if (!public_) {
+        notice(`${entry.module} ${tag} is older than ${current.version}, and the module is ${meta.visibility}: no file of history`)
+        return done('history', {})
+      }
+      // a version file lies next to its card: a public entry without one (a
+      // publisher on an old pin) gets it from a repeat of its current version
+      if (!state.card.get(cardPath(name))) refuse(`${cardPath(name)} is missing, so ${hpath} would have no card: publish ${current.version}, the current version, again first`)
+      // a card that lags behind the entry stays; the file of this tag
+      // takes the release as GitHub tells it now
+      const card = await cardOfRelease()
+      put(hpath, await historyFor({ ...card.card, profile: 'published' }, heldH), state.card.get(hpath))
+      decision = 'history'
+    } else if (order === 0) {
+      // the current version again: the card and its file of history
+      // from what GitHub tells now; the entry is the artifact and stays
+      const pub = await publication(cat.rest, catalog, entry.module, tag, state.oid)
+      if (!pub) refuse(`${entry.module} ${tag} is on main, but no commit on main wrote it; a maintainer has to look at it`)
+      if (!sameRelease(pub.entry)) {
+        refuse(`${entry.module} ${tag} was published on ${pub.sha} with another commit, scope or packages; a published release is frozen, ship a new version`)
+      }
+      if (identity(current) !== identity(pub.entry)) {
+        refuse(`${entry.module} ${tag} on main holds another commit, scope or packages than its publication ${pub.sha}; a published release is frozen, a maintainer has to look at it`)
+      }
+      // the entry is the artifact and stays, but for its visibility: a card
+      // is only for a public entry, so the entry follows GitHub there and the
+      // card follows it (a module turned public or private between runs).
+      // Branch and topics wait for the next release.
+      if (current.visibility !== entry.visibility) {
+        log(`${path}: ${current.visibility} is ${entry.visibility} now; the entry follows, the artifact stays`)
+        put(path, Buffer.from(format({ ...current, visibility: entry.visibility })), raw)
+      } else if (format(current) !== format(entry)) log(`${path}: the repository metadata changed since ${tag} was published; the entry is the artifact and stays`)
+      decision = 'republish'
+    } else {
+      // a new version: the entry, the card, its file of history, the tag
+      const bytes = format(entry)
+      const files = new Map(state.files)
+      files.set(path, Buffer.from(bytes))
+      const errors = checkCatalog(files)
+      if (errors.length) refuse(`the catalog with this entry is invalid: ${errors.join('; ')}`)
+      base.progress = catalogProgress(files).text
+      log(`${base.progress}${opts.dryRun ? ' (with this release)' : ''}`)
+      put(path, Buffer.from(bytes), raw)
+      decision = 'publish'
+    }
+
+    if (order >= 0) {
+      if (public_) {
+        const card = await cardOfRelease()
+        const cpath = cardPath(name)
+        const ppath = picturePath(name)
+        put(cpath, card.bytes, state.card.get(cpath))
+        if (card.thumb) {
+          const picture = state.card.get(ppath)
+          if (!picture || !picture.equals(card.thumb)) additions.push({ path: ppath, contents: card.thumb.toString('base64') })
+          log(`${ppath}: ${card.thumb.length} bytes${picture && picture.equals(card.thumb) ? ', unchanged' : ''}`)
+        } else if (state.card.has(ppath)) {
+          deletions.push({ path: ppath })
+          log(`${ppath}: removed, the release has no picture that passes the check`)
         }
-        if (!sameRelease(pub.entry)) {
-          refuse(`${entry.module} ${tag} was published on ${pub.sha} with another commit, scope or packages; a published release is frozen, ship a new version`)
-        }
-        if (order === 0 && identity(current) !== identity(pub.entry)) {
-          refuse(`${entry.module} ${tag} on main holds another commit, scope or packages than its publication ${pub.sha}; a published release is frozen, a maintainer has to look at it`)
-        }
-        if (order === 0 && format(current) !== format(entry)) {
-          log(`${path}: the repository metadata changed since ${tag} was published; the next release refreshes it`)
-        }
-        if (!pub.releaser || !pub.verified) {
-          refuse(`${pub.sha} published ${entry.module} ${tag} but is not a verified commit of ${RELEASER.login}; a maintainer tags it ${ctag}`)
-        }
-        log(`${entry.module} ${tag} is on main without ${ctag}; tagging ${pub.sha}`)
-        if (opts.dryRun) return done('tag', { 'catalog-commit': pub.sha })
-        const oid = await createTag(cat.rest, catalog, ctag, pub.sha, entry.module, sameRelease)
-        return done('tag', { 'catalog-commit': oid, 'catalog-tag': ctag })
+        put(hpath, await historyFor(card.card, heldH), state.card.get(hpath))
+      } else dropPrivate()
+    }
+
+    // the card of the current version and its file agree after this run
+    //, whatever the branch: checked on the files as the commit would
+    // leave them; a card that lags behind its entry binds no file
+    {
+      const after = (p) => {
+        if (deletions.some((x) => x.path === p)) return null
+        const a = additions.findLast((x) => x.path === p)
+        const b = a ? Buffer.from(a.contents, 'base64') : (state.card.get(p) ?? state.files.get(p))
+        return b ? JSON.parse(Buffer.from(b).toString('utf8')) : null
+      }
+      const c = after(cardPath(name))
+      const e = after(path)
+      const h = c?.tag && c.tag === e?.version ? after(historyPath(name, c.tag)) : null
+      if (c && h) {
+        const want = historyOf(c, {})
+        const differ = ['profile', 'sha', 'published_at', 'slogan', 'links', 'publisher', 'module', 'main_packages'].filter((k) => JSON.stringify(k === 'links' ? { release: h.links?.release } : h[k]) !== JSON.stringify(want[k]))
+        if (differ.length) refuse(`${historyPath(name, c.tag)} would differ from ${cardPath(name)} in ${differ.join(', ')}; a maintainer has to look at it`)
       }
     }
 
-    // write: a new module, a seeded one, or a newer version
-    const bytes = format(entry)
-    const files = new Map(state.files)
-    files.set(path, Buffer.from(bytes))
-    const errors = checkCatalog(files)
-    if (errors.length) refuse(`the catalog with this entry is invalid: ${errors.join('; ')}`)
-    // the migration from seeds, as the catalog stands with this entry
-    const progress = catalogProgress(files).text
-    log(`${progress}${opts.dryRun ? ' (with this release)' : ''}`)
-
-    log(`${path}:\n${diff(raw ? raw.toString('utf8') : '', bytes)}`)
-    if (opts.dryRun) return done('publish', { progress })
+    const cpath = public_ ? cardPath(name) : ''
+    const outPaths = { 'card-path': order >= 0 ? cpath : '', 'history-path': public_ ? hpath : '' }
+    if (!additions.length && !deletions.length) {
+      log(`${entry.module} ${tag}: nothing changed`)
+      return done('published', { ...outPaths, 'catalog-commit': tagged || '', 'catalog-tag': tagged ? ctag : '' })
+    }
+    if (opts.dryRun) return done(decision, { ...outPaths, progress: base.progress })
 
     const packages = scope === 'root' ? 'root (1 package)' : `all (${entry.packages.length} packages)`
+    const verb = { publish: 'publish', republish: 'republish', history: 'add the history of' }[decision]
     let created
     try {
       const data = await cat.graphql(CREATE_COMMIT, {
         input: {
           branch: { repositoryNameWithOwner: catalog, branchName: 'main' },
           message: {
-            headline: `chore(${name}): publish ${tag}`,
+            headline: `chore(${name}): ${verb} ${tag}`,
             body: [
               `Source: ${caller}@${entry.commit} (${tag})`,
               `Module: ${entry.module}`,
               `Scope: ${packages}`,
+              public_ ? (order >= 0 ? `Card: ${cpath}${built?.thumb ? ` with ${picturePath(name)}` : ''}` : 'Card: unchanged, an older version') : 'Card: none, the module is not public',
+              ...(public_ ? [`History: ${hpath}`] : []),
               `Publisher: ${opts.publisher || 'octomation/vanity-action'}`,
             ].join('\n'),
           },
           expectedHeadOid: state.oid,
-          fileChanges: { additions: [{ path, contents: Buffer.from(bytes).toString('base64') }] },
+          fileChanges: deletions.length ? { additions, deletions } : { additions },
         },
       })
       created = data.createCommitOnBranch.commit
@@ -431,8 +655,13 @@ export async function publish(opts, deps = {}) {
     }
 
     await requireVerified(cat.rest, catalog, created.oid, wait)
+    // a repeat never tags: the catalog tag belongs to the first publication
+    if (decision !== 'publish') {
+      log(`${decision === 'history' ? 'added the history in' : 'republished in'} ${created.url}`)
+      return done(decision, { ...outPaths, changed: true, 'catalog-commit': created.oid, 'catalog-tag': decision === 'republish' && tagged ? ctag : '' })
+    }
     const oid = await createTag(cat.rest, catalog, ctag, created.oid, entry.module, (e) => identity(e) === identity(entry))
     log(`published ${created.url} as ${ctag}`)
-    return done('publish', { changed: true, 'catalog-commit': oid, 'catalog-tag': ctag, progress })
+    return done('publish', { ...outPaths, changed: true, 'catalog-commit': oid, 'catalog-tag': ctag, progress: base.progress })
   }
 }

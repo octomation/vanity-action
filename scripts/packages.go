@@ -3,7 +3,7 @@
 // GOARCH or cgo, so a package that builds only for windows, wasm or with cgo
 // is listed everywhere. The action runs it with the runner's go:
 //
-//	go run packages.go <module dir>
+//	go run packages.go [-main] <module dir>
 //
 // It prints one directory per line, relative to the module directory, as "" for
 // the root and "/a/b" for the rest, sorted, and nothing else. A directory is a
@@ -13,6 +13,9 @@
 // skips the directories testdata and vendor, names starting with "." or "_",
 // symbolic links, and nested modules: a directory with its own go.mod and
 // everything under it.
+//
+// With -main it prints only the packages named main, the same way: a
+// directory whose Go files that some build includes declare package main.
 //
 // No dependencies outside the standard library, so it needs no module.
 package main
@@ -33,11 +36,16 @@ import (
 )
 
 func main() {
-	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: go run packages.go <module dir>")
+	args := os.Args[1:]
+	onlyMain := len(args) == 2 && args[0] == "-main"
+	if onlyMain {
+		args = args[1:]
+	}
+	if len(args) != 1 {
+		fmt.Fprintln(os.Stderr, "usage: go run packages.go [-main] <module dir>")
 		os.Exit(2)
 	}
-	dirs, err := list(os.Args[1])
+	dirs, err := list(args[0], onlyMain)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -52,7 +60,7 @@ func main() {
 	}
 }
 
-func list(root string) ([]string, error) {
+func list(root string, onlyMain bool) ([]string, error) {
 	root, err := filepath.Abs(root)
 	if err != nil {
 		return nil, err
@@ -69,7 +77,10 @@ func list(root string) ([]string, error) {
 	ctxt.GOPATH = ""
 	ctxt.ReadDir = readDir
 
-	found := map[string]bool{"": true}
+	found := map[string]bool{}
+	if !onlyMain {
+		found[""] = true
+	}
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -86,9 +97,12 @@ func list(root string) ([]string, error) {
 				return filepath.SkipDir
 			}
 		}
-		_, err = ctxt.ImportDir(path, build.ImportComment)
+		pkg, err := ctxt.ImportDir(path, build.ImportComment)
 		var none *build.NoGoError
 		if errors.As(err, &none) {
+			return nil
+		}
+		if onlyMain && !isMain(pkg, err) {
 			return nil
 		}
 		// any other error (two package names, a syntax error) still
@@ -98,6 +112,9 @@ func list(root string) ([]string, error) {
 			return err
 		}
 		if rel == "." {
+			if onlyMain {
+				found[""] = true
+			}
 			return nil
 		}
 		found["/"+filepath.ToSlash(rel)] = true
@@ -246,4 +263,19 @@ func parseConstraint(lines []string, cut int) constraint.Expr {
 		}
 	}
 	return plus
+}
+
+// isMain reports whether the directory's package is main; with two package
+// names in one directory, whether one of them is.
+func isMain(pkg *build.Package, err error) bool {
+	var multi *build.MultiplePackageError
+	if errors.As(err, &multi) {
+		for _, name := range multi.Packages {
+			if name == "main" {
+				return true
+			}
+		}
+		return false
+	}
+	return pkg != nil && pkg.Name == "main"
 }

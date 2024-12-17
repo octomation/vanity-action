@@ -19,6 +19,10 @@ export const MODULE = 'go.octolab.org/toolset/fixture'
 export const SOURCE = 'octopot/fixture'
 export const CATALOG = 'octolab/vanity'
 export const RELEASER = { type: 'Bot', login: 'octolab-releaser[bot]', id: 336882174 }
+// the GitHub id of the source repository, and the card in its description
+export const SOURCE_ID = 1000001
+export const DESCRIPTION = '🧪 A module to test the publication.'
+export const HOMEPAGE = 'https://fixture.octolab.org/'
 
 // git runs git with no user or system configuration.
 export const gitEnv = {
@@ -54,8 +58,21 @@ export function makeRepo({ fixture = FIXTURE, edit } = {}) {
 }
 
 export const sha1 = (s) => createHash('sha1').update(s).digest('hex')
-const blobSha = (s) => sha1(`blob ${Buffer.byteLength(s)}\0${s}`)
-const b64 = (s) => Buffer.from(s).toString('base64')
+// a file of the fake catalog is a string, or a Buffer for binary content
+const bytesOf = (s) => (Buffer.isBuffer(s) ? s : Buffer.from(s))
+const blobSha = (s) => createHash('sha1').update(`blob ${bytesOf(s).length}\0`).update(bytesOf(s)).digest('hex')
+const b64 = (s) => bytesOf(s).toString('base64')
+
+// png is a PNG header of the given size, enough for the picture check.
+export function png(width = 2400, height = 1260, size = 64) {
+  const b = Buffer.alloc(Math.max(size, 33))
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(b, 0)
+  b.writeUInt32BE(13, 8)
+  b.write('IHDR', 12, 'ascii')
+  b.writeUInt32BE(width, 16)
+  b.writeUInt32BE(height, 20)
+  return b
+}
 
 export function entry(fields = {}) {
   return {
@@ -88,20 +105,40 @@ export const ROOT_ENTRY = {
   commit: 'd'.repeat(40),
 }
 
-// FakeGitHub holds a source repository (metadata and release tags) and a
-// catalog whose main is a list of snapshots.
+// FakeGitHub holds a source repository (metadata and release tags), a
+// catalog whose main is a list of snapshots, and the organization variables
+// the catalog sees: by default PUB_VANITY admits fixture from the source.
 export class FakeGitHub {
-  constructor({ metadata = {}, entries = [ROOT_ENTRY] } = {}) {
-    this.metadata = { full_name: SOURCE, default_branch: 'main', visibility: 'public', topics: ['go'], ...metadata }
+  // files replaces the seeded entries with a whole catalog (path to string
+  // or Buffer); source answers the requests of any repository but the
+  // catalog, before the built-in source (the offline mode serves snapshots).
+  constructor({ metadata = {}, entries = [ROOT_ENTRY], registry = { fixture: SOURCE_ID }, files: seed = null, source = null } = {}) {
+    this.source = source
+    this.metadata = {
+      id: SOURCE_ID,
+      full_name: SOURCE,
+      default_branch: 'main',
+      visibility: 'public',
+      topics: ['go'],
+      description: DESCRIPTION,
+      homepage: HOMEPAGE,
+      ...metadata,
+    }
+    // null: the API answers 404; an Error: it throws; else the variables
+    this.variables = [{ name: 'PUB_VANITY', value: JSON.stringify(registry) }]
     this.sourceTags = {} // tag -> { sha, annotated, verified }
+    this.releases = {} // tag -> { name, published_at }: the GitHub releases of the source
+    this.files = {} // ref -> { path: bytes }: files of the source at a ref
     this.commits = []
     this.tags = {} // catalog tag -> oid
     this.calls = { graphql: 0, rest: [] }
     this.verified = true
     this.beforeCommit = null // hook run inside createCommitOnBranch
     this.beforeTag = null // hook run inside POST git/refs
+    this.modes = {} // path -> tree mode, e.g. 120000 for a symbolic link
     const files = {}
-    for (const e of entries) files[`modules/${e.module}.json`] = format(e)
+    if (seed) Object.assign(files, seed)
+    else for (const e of entries) files[`modules/${e.module}.json`] = format(e)
     this.push(files, 'seed', { type: 'User' })
   }
 
@@ -119,6 +156,12 @@ export class FakeGitHub {
   // pushEntry writes one entry on main, as a maintainer or another run would.
   pushEntry(e, message = 'edit', author) {
     return this.push({ ...this.head().files, [`modules/${e.module}.json`]: format(e) }, message, author)
+  }
+
+  // admit adds a name to PUB_VANITY, for the source repository by default.
+  admit(name, id = SOURCE_ID) {
+    const v = this.variables.find((x) => x.name === 'PUB_VANITY')
+    v.value = JSON.stringify({ ...JSON.parse(v.value), [name]: id })
   }
 
   // tagRelease points refs/tags/<tag> at a tag object named objectName
@@ -153,6 +196,10 @@ export class FakeGitHub {
     const seg = path.split('/').map(decodeURIComponent)
     const repo = `${seg[2]}/${seg[3]}`
     const rest = seg.slice(4)
+    if (this.source && repo !== CATALOG) {
+      const answer = await this.source(method, seg, q)
+      if (answer !== undefined) return answer
+    }
     const err = (status, msg) => {
       const e = new Error(`${method} ${path}: ${status} ${msg}`)
       e.status = status
@@ -165,6 +212,23 @@ export class FakeGitHub {
         if (!t) return null
         return t.annotated ? { object: { type: 'tag', sha: sha1(`tagobj ${t.name} ${t.sha}`) } } : { object: { type: 'commit', sha: t.sha } }
       }
+      if (method === 'GET' && rest.length === 1 && rest[0] === 'tags') {
+        // the tags of the repository, one page
+        return q.get('page') && q.get('page') !== '1' ? [] : Object.keys(this.sourceTags).map((name) => ({ name }))
+      }
+      if (method === 'GET' && rest[0] === 'releases' && rest[1] === 'tags') {
+        // GitHub finds no draft by its tag
+        const r = this.releases[rest.slice(2).join('/')]
+        return r && !r.draft ? { tag_name: rest.slice(2).join('/'), draft: false, ...r } : null
+      }
+      if (method === 'GET' && rest.length === 1 && rest[0] === 'releases') {
+        // the releases, drafts included, one page
+        return q.get('page') && q.get('page') !== '1' ? [] : Object.entries(this.releases).map(([tag, r]) => ({ tag_name: tag, draft: false, prerelease: false, ...r }))
+      }
+      if (method === 'GET' && rest[0] === 'contents') {
+        const v = this.files[q.get('ref')]?.[rest.slice(1).join('/')]
+        return v === undefined ? null : { type: 'file', sha: blobSha(v), content: b64(v), encoding: 'base64' }
+      }
       if (method === 'GET' && rest[0] === 'git' && rest[1] === 'tags') {
         const t = Object.values(this.sourceTags).find((x) => sha1(`tagobj ${x.name} ${x.sha}`) === rest[2])
         if (!t) return null
@@ -173,12 +237,19 @@ export class FakeGitHub {
     }
     if (repo === CATALOG) {
       if (method === 'GET' && rest.join('/') === 'git/ref/heads/main') return { object: { type: 'commit', sha: this.head().oid } }
+      if (method === 'GET' && rest.join('/') === 'actions/organization-variables') {
+        if (this.variables instanceof Error) err(this.variables.status || 500, this.variables.message)
+        if (!this.variables) return null
+        const per = Number(q.get('per_page') || 30)
+        const page = Number(q.get('page') || 1)
+        return { total_count: this.variables.length, variables: this.variables.slice((page - 1) * per, page * per) }
+      }
       if (method === 'GET' && rest[0] === 'git' && rest[1] === 'trees') {
         const c = this.find(rest[2])
         if (!c) return null
         return {
           truncated: false,
-          tree: Object.entries(c.files).map(([p, v]) => ({ path: p, type: 'blob', mode: '100644', sha: blobSha(v) })),
+          tree: Object.entries(c.files).map(([p, v]) => ({ path: p, type: 'blob', mode: this.modes[p] || '100644', sha: blobSha(v) })),
         }
       }
       if (method === 'GET' && rest[0] === 'git' && rest[1] === 'blobs') {
@@ -246,7 +317,10 @@ export class FakeGitHub {
       throw e
     }
     const files = { ...this.head().files }
-    for (const { path, contents } of input.fileChanges.additions) files[path] = Buffer.from(contents, 'base64').toString()
+    for (const { path, contents } of input.fileChanges.additions) {
+      const bytes = Buffer.from(contents, 'base64')
+      files[path] = path.endsWith('.png') ? bytes : bytes.toString()
+    }
     for (const { path } of input.fileChanges.deletions || []) delete files[path]
     const oid = this.push(files, `${input.message.headline}\n\n${input.message.body}`, RELEASER, this.verified)
     return { createCommitOnBranch: { commit: { oid, url: `https://github.com/${CATALOG}/commit/${oid}` } } }
@@ -255,7 +329,7 @@ export class FakeGitHub {
   // clients serves the fake in-process.
   clients() {
     const gh = { rest: (...a) => this.rest(...a), graphql: (...a) => this.graphql(...a) }
-    return { catalogClient: gh, sourceClient: gh, log: () => {}, notice: () => {}, wait: async () => {} }
+    return { catalogClient: gh, sourceClient: gh, log: () => {}, notice: () => {}, warn: () => {}, wait: async () => {} }
   }
 
   // listen serves the fake over HTTP, the way the action sees GitHub.

@@ -1,6 +1,7 @@
 // The entry command: the canonical entry of a local module, for the action's
 // command entry and for maintainers (the catalog's seed).
 
+import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
 import { buildEntry, checkName, isStable, localModule, majorProblem, resolveScope } from './entry.mjs'
@@ -11,9 +12,21 @@ export const ENTRY_USAGE = `usage: vanity-action entry [--path DIR] [--name NAME
                           [--repository OWNER/NAME] [--branch B] [--visibility V]
                           [--topics a,b] [--commit SHA] [--version vX.Y.Z]`
 
+// originRepository reads owner/name of a GitHub remote origin of the git
+// work tree at dir, or null.
+export function originRepository(dir) {
+  try {
+    const url = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    const m = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9-]+\/[A-Za-z0-9._-]+?)(?:\.git)?\/?$/.exec(url)
+    return m ? m[1] : null
+  } catch {
+    return null
+  }
+}
+
 const FLAGS = ['path', 'name', 'packages', 'repository', 'branch', 'visibility', 'topics', 'commit', 'version']
 
-export function parseFlags(argv) {
+export function parseFlags(argv, allowed = FLAGS) {
   const opts = {}
   for (let i = 0; i < argv.length; i++) {
     let arg = argv[i]
@@ -28,7 +41,7 @@ export function parseFlags(argv) {
       if (i + 1 >= argv.length) throw new UsageError(`--${arg} needs a value\n${ENTRY_USAGE}`)
       value = argv[++i]
     }
-    if (!FLAGS.includes(arg)) throw new UsageError(`unknown flag --${arg}\n${ENTRY_USAGE}`)
+    if (!allowed.includes(arg)) throw new UsageError(`unknown flag --${arg}\n${ENTRY_USAGE}`)
     if (arg in opts) throw new UsageError(`--${arg} is given twice`)
     opts[arg] = value
   }
@@ -38,9 +51,9 @@ export function parseFlags(argv) {
 // entryCommand builds the entry of the module at opts.path. Metadata not given
 // on flags comes from GET /repos/{repository} with GITHUB_TOKEN.
 export async function entryCommand(opts, { env = process.env, rest } = {}) {
-  const repository = opts.repository || env.GITHUB_REPOSITORY
+  const repository = opts.repository || env.GITHUB_REPOSITORY || originRepository(opts.path || '.')
   if (!repository || !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repository)) {
-    throw new UsageError('--repository OWNER/NAME is required outside GitHub Actions')
+    throw new UsageError('--repository OWNER/NAME is required outside GitHub Actions and without a GitHub origin')
   }
   if (opts.version !== undefined && !isStable(opts.version)) throw new UsageError(`--version ${opts.version}: must be vX.Y.Z`)
   if (opts.commit !== undefined && !/^[0-9a-f]{40}$/.test(opts.commit)) throw new UsageError(`--commit ${opts.commit}: must be a full commit hash`)

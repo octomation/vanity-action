@@ -1,7 +1,13 @@
 {
   "name": "octomation-vanity-action",
   "private": true,
+  "version": "0.2.0",
   "description": "Publishes the Go module of a release",
+  "files": [
+    "bin/",
+    "schema/",
+    "scripts/"
+  ],
   "license": "MIT",
   "type": "module",
   "engines": {

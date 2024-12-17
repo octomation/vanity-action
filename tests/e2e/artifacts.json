@@ -1,0 +1,537 @@
+{
+  "octolab/pkg@v0.12.2": {
+    "module": "go.octolab.org",
+    "commit": "48e3b73f67d1e6d3f87b8e8862e03cb6e91c4d2a",
+    "packages": [
+      "",
+      "/async",
+      "/encoding",
+      "/env",
+      "/errors",
+      "/exp",
+      "/exp/http",
+      "/fn",
+      "/fn/timer",
+      "/io",
+      "/pointer",
+      "/runtime",
+      "/safe",
+      "/sequence",
+      "/sequence/generator",
+      "/sort",
+      "/strings",
+      "/strings/bytes",
+      "/strings/numd",
+      "/sync",
+      "/testing",
+      "/time",
+      "/unsafe"
+    ],
+    "mains": []
+  },
+  "octopot/forma@master": {
+    "module": "go.octolab.org/ecosystem/forma",
+    "commit": "6e808c8431e33380a397a66726868190c225ee1d",
+    "packages": [
+      "",
+      "/cmd/client",
+      "/cmd/server",
+      "/env/test",
+      "/internal/cmd",
+      "/internal/cmd/legacy",
+      "/internal/config",
+      "/internal/domain",
+      "/internal/draft",
+      "/internal/errors",
+      "/internal/generated",
+      "/internal/server",
+      "/internal/server/grpc",
+      "/internal/server/grpc/middleware",
+      "/internal/server/middleware",
+      "/internal/server/router",
+      "/internal/server/router/chi",
+      "/internal/server/router/chi/middleware",
+      "/internal/service",
+      "/internal/service/types",
+      "/internal/static",
+      "/internal/storage",
+      "/internal/storage/executor",
+      "/internal/storage/executor/internal/postgres",
+      "/internal/storage/query",
+      "/internal/storage/types",
+      "/internal/transfer/api/v1",
+      "/internal/transfer/encoding",
+      "/internal/transport",
+      "/internal/transport/grpc/middleware",
+      "/internal/transport/grpc/protobuf",
+      "/internal/transport/http/monitor",
+      "/internal/transport/http/profiler"
+    ],
+    "mains": [
+      "/cmd/client",
+      "/cmd/server"
+    ]
+  },
+  "octopot/guard@master": {
+    "module": "go.octolab.org/ecosystem/guard",
+    "commit": "ed58383a28cedfcc6f5628de8f94f7fd6f35aec7",
+    "packages": [
+      "",
+      "/cmd/client",
+      "/cmd/server",
+      "/env/test",
+      "/internal/cmd",
+      "/internal/cmd/legacy",
+      "/internal/config",
+      "/internal/generated",
+      "/internal/platform/errors",
+      "/internal/platform/logger",
+      "/internal/service/guard",
+      "/internal/service/guard/internal",
+      "/internal/service/types",
+      "/internal/service/types/request",
+      "/internal/service/types/response",
+      "/internal/storage",
+      "/internal/storage/internal",
+      "/internal/storage/internal/postgres",
+      "/internal/storage/migrations",
+      "/internal/storage/query",
+      "/internal/storage/types",
+      "/internal/transport",
+      "/internal/transport/grpc/gateway",
+      "/internal/transport/grpc/middleware",
+      "/internal/transport/grpc/protobuf",
+      "/internal/transport/grpc/rpc",
+      "/internal/transport/http/api",
+      "/internal/transport/http/api/internal",
+      "/internal/transport/http/api/internal/chi",
+      "/internal/transport/http/monitor",
+      "/internal/transport/http/profiler"
+    ],
+    "mains": [
+      "/cmd/client",
+      "/cmd/server"
+    ]
+  },
+  "octopot/passport@master": {
+    "module": "go.octolab.org/ecosystem/passport",
+    "commit": "6e01b9f3294a637e4fc27581753aa16419b4ed7e",
+    "packages": [
+      "",
+      "/cmd/client",
+      "/cmd/server",
+      "/env/test",
+      "/env/test/smoke",
+      "/internal/cmd",
+      "/internal/config",
+      "/internal/domain",
+      "/internal/errors",
+      "/internal/generated",
+      "/internal/protocol/http",
+      "/internal/protocol/http2",
+      "/internal/protocol/queue",
+      "/internal/protocol/signal",
+      "/internal/server",
+      "/internal/server/router",
+      "/internal/server/router/chi",
+      "/internal/service",
+      "/internal/static",
+      "/internal/storage",
+      "/internal/storage/executor",
+      "/internal/storage/executor/postgres",
+      "/internal/transfer/api/v1/tracker"
+    ],
+    "mains": [
+      "/cmd/client",
+      "/cmd/server",
+      "/env/test/smoke"
+    ]
+  },
+  "withsparkle/service@main": {
+    "module": "go.octolab.org/ecosystem/sparkle",
+    "commit": "0f94f2f8bc3424c6ffb000c917fd3fb7ca86dfbb",
+    "packages": [
+      "",
+      "/cmd/client",
+      "/cmd/server",
+      "/internal/api/service/v1",
+      "/internal/api/service/v1/servicev1connect",
+      "/internal/command",
+      "/internal/command/sparkle",
+      "/internal/config",
+      "/internal/generated",
+      "/internal/pkg/markdown",
+      "/internal/pkg/x/assert",
+      "/internal/pkg/x/errors",
+      "/internal/pkg/x/fs",
+      "/internal/pkg/x/testing",
+      "/internal/pkg/x/time",
+      "/internal/plugins/obsidian/calendar",
+      "/internal/plugins/obsidian/daily-notes",
+      "/internal/plugins/obsidian/periodic-notes",
+      "/internal/service/playbook",
+      "/internal/service/search",
+      "/internal/service/search/schema",
+      "/internal/service/tact"
+    ],
+    "mains": [
+      "",
+      "/cmd/client",
+      "/cmd/server"
+    ]
+  },
+  "octopot/tablo@master": {
+    "module": "go.octolab.org/ecosystem/tablo",
+    "commit": "df767882f082377f697d7cba1c7ee5d08ce68102",
+    "packages": [
+      "",
+      "/cmd/client",
+      "/cmd/server",
+      "/internal/cmd",
+      "/internal/config",
+      "/internal/generated",
+      "/internal/generated/api/v1",
+      "/internal/generated/api/v2",
+      "/internal/model",
+      "/internal/server/v1",
+      "/internal/service/github",
+      "/internal/service/trello",
+      "/internal/storage",
+      "/test/api",
+      "/test/e2e"
+    ],
+    "mains": [
+      "/cmd/client",
+      "/cmd/server"
+    ]
+  },
+  "octopot/telemost@main": {
+    "module": "go.octolab.org/ecosystem/telemost",
+    "commit": "966f2c2e49c983610644d10baa68ffb8af5d3053",
+    "packages": [
+      "",
+      "/api/rpc/v1",
+      "/api/rpc/v1/v1connect",
+      "/cmd/client",
+      "/cmd/server",
+      "/internal/command",
+      "/internal/config",
+      "/internal/generated",
+      "/internal/server"
+    ],
+    "mains": [
+      "/cmd/client",
+      "/cmd/server"
+    ]
+  },
+  "octolab/propaganda@main": {
+    "module": "go.octolab.org/propaganda",
+    "commit": "bc0afb835031eb5f0a601369fd7423480eaf9f27",
+    "packages": [
+      ""
+    ],
+    "mains": []
+  },
+  "tact-app/reminders@v0.1.0": {
+    "module": "go.octolab.org/tact/reminders",
+    "commit": "b1034fd9a389f9a48db64c31f5d280efd118d1a4",
+    "packages": [
+      "",
+      "/cmd/reminders",
+      "/cmd/remindersctl",
+      "/docs/scripts",
+      "/internal/assistant",
+      "/internal/buildinfo",
+      "/internal/control",
+      "/internal/core",
+      "/internal/mcpserver",
+      "/internal/skill",
+      "/internal/skill/skilltest/assert",
+      "/internal/skill/skilltest/require",
+      "/internal/transfer",
+      "/internal/web",
+      "/skills"
+    ],
+    "mains": [
+      "/cmd/reminders",
+      "/cmd/remindersctl"
+    ]
+  },
+  "octomation/go-module@v1.0.0": {
+    "module": "go.octolab.org/template/module",
+    "commit": "cbfd1cf2c40972ed4f07c5b0b4944f2815e65092",
+    "packages": [
+      ""
+    ],
+    "mains": []
+  },
+  "octomation/go-service@main": {
+    "module": "go.octolab.org/template/service",
+    "commit": "a47291d4887d684c4d11029ae5301b014818d591",
+    "packages": [
+      "",
+      "/api/rpc/v1",
+      "/api/rpc/v1/v1connect",
+      "/cmd/client",
+      "/cmd/server",
+      "/internal/command",
+      "/internal/config",
+      "/internal/generated",
+      "/internal/server"
+    ],
+    "mains": [
+      "/cmd/client",
+      "/cmd/server"
+    ]
+  },
+  "octomation/go-tool@main": {
+    "module": "go.octolab.org/template/tool",
+    "commit": "96d450deab7ae2111cd01426651ff524ef9b1170",
+    "packages": [
+      "",
+      "/internal",
+      "/internal/command",
+      "/internal/command/demo",
+      "/internal/config"
+    ],
+    "mains": [
+      ""
+    ]
+  },
+  "octolab/cli@v0.6.4": {
+    "module": "go.octolab.org/toolkit/cli",
+    "commit": "2cabe6149ca8f0df27f8fdcea321b5b878ccb903",
+    "packages": [
+      "",
+      "/cobra",
+      "/debugger",
+      "/errors",
+      "/graceful"
+    ],
+    "mains": []
+  },
+  "octolab/config@v0.0.5": {
+    "module": "go.octolab.org/toolkit/config",
+    "commit": "d8771f2543c7ba504bf8e9def5cccbb241c86574",
+    "packages": [
+      "",
+      "/http"
+    ],
+    "mains": []
+  },
+  "octolab/protocol@main": {
+    "module": "go.octolab.org/toolkit/protocol",
+    "commit": "c172d85a0122d8a303290f4d13a0ccd2ceeb8b8e",
+    "packages": [
+      "",
+      "/http",
+      "/http/header",
+      "/http/middleware",
+      "/http/middleware/chi",
+      "/http/router",
+      "/http/router/rest",
+      "/http/server"
+    ],
+    "mains": []
+  },
+  "octolab/breakit@master": {
+    "module": "go.octolab.org/toolset/breakit",
+    "commit": "29065b591fb618baa5ce22d32420fb025bd92a19",
+    "packages": [
+      "",
+      "/internal",
+      "/internal/cmd",
+      "/internal/cnf"
+    ],
+    "mains": [
+      ""
+    ]
+  },
+  "octopot/fiddle@main": {
+    "module": "go.octolab.org/toolset/fiddle",
+    "commit": "22743c6f2f5b44f6c7ea490e50faa206aab9edb7",
+    "packages": [
+      "",
+      "/internal",
+      "/internal/command",
+      "/internal/command/demo",
+      "/internal/config"
+    ],
+    "mains": [
+      ""
+    ]
+  },
+  "octopot/indexit@v0.4.2": {
+    "module": "go.octolab.org/toolset/indexit",
+    "commit": "9630246284a552c964867982f4cc302594bd71aa",
+    "packages": [
+      "",
+      "/internal",
+      "/internal/buildinfo",
+      "/internal/command",
+      "/internal/command/telegram",
+      "/internal/config",
+      "/internal/dashboard",
+      "/internal/exitcode",
+      "/internal/filelock",
+      "/internal/log",
+      "/internal/preview",
+      "/internal/skill",
+      "/internal/skill/gen",
+      "/internal/stats",
+      "/internal/telegram",
+      "/internal/telegram/mapper",
+      "/internal/telegram/model",
+      "/internal/telegram/output",
+      "/internal/telegram/peers",
+      "/internal/telegram/proxy",
+      "/internal/telegram/session",
+      "/internal/telegram/uid",
+      "/skills"
+    ],
+    "mains": [
+      "",
+      "/internal/skill/gen"
+    ]
+  },
+  "octomation/maintainer@v0.6.2": {
+    "module": "go.octolab.org/toolset/maintainer",
+    "commit": "8b73de35768ff20dada7cd4930983e92c0513ba4",
+    "packages": [
+      "",
+      "/internal/command",
+      "/internal/command/fetch",
+      "/internal/command/github",
+      "/internal/command/github/contribution",
+      "/internal/command/github/management",
+      "/internal/command/github/view",
+      "/internal/command/hub",
+      "/internal/command/service",
+      "/internal/command/status",
+      "/internal/config",
+      "/internal/model/bitbucket",
+      "/internal/model/git",
+      "/internal/model/github/contribution",
+      "/internal/model/gitlab",
+      "/internal/pkg/assert",
+      "/internal/pkg/assert/checks",
+      "/internal/pkg/buildinfo",
+      "/internal/pkg/config/flag",
+      "/internal/pkg/exit",
+      "/internal/pkg/giturl",
+      "/internal/pkg/http",
+      "/internal/pkg/io",
+      "/internal/pkg/pathpattern",
+      "/internal/pkg/time",
+      "/internal/pkg/time/jitter",
+      "/internal/pkg/unsafe",
+      "/internal/service/fetch",
+      "/internal/service/git",
+      "/internal/service/git/provider",
+      "/internal/service/github",
+      "/internal/service/hub",
+      "/internal/service/hub/mirror",
+      "/internal/service/status",
+      "/internal/service/web",
+      "/internal/service/workspace",
+      "/internal/skill",
+      "/internal/skill/gen",
+      "/internal/state",
+      "/skills",
+      "/web"
+    ],
+    "mains": [
+      "",
+      "/internal/skill/gen"
+    ]
+  },
+  "octolab/parallel@master": {
+    "module": "go.octolab.org/toolset/parallel",
+    "commit": "f57811d0cdbc0fe99a7b5d9a7780d4fe526ea1bb",
+    "packages": [
+      "",
+      "/internal/cmd"
+    ],
+    "mains": [
+      ""
+    ]
+  },
+  "octomation/pulse@v0.2.1": {
+    "module": "go.octolab.org/toolset/pulse",
+    "commit": "bc2aa33fec6ebbfa8dcaca34fce748ecd49b4180",
+    "packages": [
+      "",
+      "/cmd/pulse",
+      "/cmd/pulsectl",
+      "/internal/command",
+      "/internal/config",
+      "/internal/details",
+      "/internal/hide",
+      "/internal/source",
+      "/internal/source/github",
+      "/internal/source/internal/fixture",
+      "/internal/source/internal/page",
+      "/internal/source/trendshift",
+      "/internal/store",
+      "/internal/trend",
+      "/internal/vault",
+      "/internal/watch",
+      "/internal/watch/watchtest",
+      "/internal/web"
+    ],
+    "mains": [
+      "/cmd/pulse",
+      "/cmd/pulsectl"
+    ]
+  },
+  "octolab/testit@master": {
+    "module": "go.octolab.org/toolset/testit",
+    "commit": "1a179ce80a844e5c6c5918cf65aa6563a1648cc6",
+    "packages": [
+      "",
+      "/internal",
+      "/internal/cmd",
+      "/internal/cnf",
+      "/internal/process",
+      "/internal/stream"
+    ],
+    "mains": [
+      ""
+    ]
+  },
+  "octolab/try@master": {
+    "module": "go.octolab.org/toolset/try",
+    "commit": "e52d6c00027dea3e8939394d45f627526c1cdd8d",
+    "packages": [
+      "",
+      "/generate",
+      "/internal/cmd"
+    ],
+    "mains": [
+      "",
+      "/generate"
+    ]
+  },
+  "octomation/tuna@main": {
+    "module": "go.octolab.org/toolset/tuna",
+    "commit": "465e1186159417b178f2e5fc7f117bcf5f762cca",
+    "packages": [
+      "",
+      "/internal",
+      "/internal/assistant",
+      "/internal/command",
+      "/internal/config",
+      "/internal/exec",
+      "/internal/llm",
+      "/internal/plan",
+      "/internal/response",
+      "/internal/tui",
+      "/internal/tui/exec",
+      "/internal/tui/view",
+      "/internal/view"
+    ],
+    "mains": [
+      ""
+    ]
+  }
+}
