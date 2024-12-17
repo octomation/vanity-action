@@ -1,0 +1,52 @@
+{
+  "core": {
+    "repository_id": 229588315,
+    "repository": "octomation/go-tool",
+    "tag": null,
+    "sha": null,
+    "published_at": null,
+    "slogan": null,
+    "links": {
+      "release": null
+    },
+    "project": {
+      "title": null,
+      "about": "Template for a typical CLI-tool written on Go.",
+      "description": "Template for a typical CLI-tool written on Go.",
+      "emoji": "\ud83d\udcd0",
+      "url": "https://go-tool.octolab.org/",
+      "kind": "template",
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.title",
+      "class": "warning",
+      "code": "generic-title"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    }
+  ]
+}

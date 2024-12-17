@@ -1,0 +1,23 @@
+{
+  "id": 146892673,
+  "full_name": "octopot/guard",
+  "description": "\ud83d\udc82\u200d\u2642\ufe0f Paywall as a Service.",
+  "homepage": "https://hugs.octolab.net",
+  "topics": [
+    "access-control",
+    "go",
+    "golang",
+    "hugs-platform",
+    "microservice",
+    "paywall"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "master",
+  "private": false
+}

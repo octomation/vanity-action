@@ -1,0 +1,62 @@
+{
+  "core": {
+    "repository_id": 114891560,
+    "repository": "octopot/passport",
+    "tag": "1.1.0",
+    "sha": "940b9c124c68bf830a55548a455c1aa7aa6c5047",
+    "published_at": "2019-01-05T16:35:33Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/octopot/passport/releases/tag/1.1.0"
+    },
+    "project": {
+      "title": "Passport",
+      "about": "Person Identifier as a Service.",
+      "description": null,
+      "emoji": "\ud83d\udc6e",
+      "url": "https://hugs.octolab.net",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-paragraph"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

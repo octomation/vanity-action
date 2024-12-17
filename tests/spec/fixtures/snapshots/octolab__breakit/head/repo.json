@@ -1,0 +1,16 @@
+{
+  "id": 327434701,
+  "full_name": "octolab/breakit",
+  "description": "\u23f2 Flexible mechanism to execute commands for a limited time.",
+  "homepage": "",
+  "topics": [],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "master",
+  "private": false
+}

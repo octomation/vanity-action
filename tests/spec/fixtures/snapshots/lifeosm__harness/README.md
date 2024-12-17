@@ -1,0 +1,417 @@
+# 🪢 harness
+
+A thin harness for Claude Code and Codex that lets them improve on real
+practice: every session gets your verdict and a note, and next, a cause and
+the lessons turned into better rules, skills and prompts.
+
+**Status: v0.2.3.** The CLI marks sessions with a human verdict, keeps
+each one as a note and shows the verdict in the resume list of Claude
+Code; causes, tuning and measuring come later. The plan and
+the reasoning behind it live on the site: <https://harness.octolab.org/>.
+
+harness is part of [LifeOS](https://github.com/lifeosm), next to
+[AgentOS](https://github.com/lifeosm/agentos): an operating system where
+agents are your partners and colleagues. AgentOS gives them a place to work
+with you; harness is how they get better at it.
+
+## The idea in one loop
+
+1. **Work** — start Claude Code or Codex through `harness with`; harness
+   listens through their own hooks.
+2. **Mark** — when the agent exits, you give the session `success`,
+   `failure` or `wip`; an unmarked session stays `wip`.
+3. **Trace** (planned) — a cause turns a mark into a lesson: a missing or ignored rule,
+   a weak prompt, a skill, a vague spec, the limit of the model.
+4. **Tune** (planned) — a weekly review proposes changes to `CLAUDE.md`, `AGENTS.md`,
+   skills or prompts; you approve each one.
+5. **Measure** (planned) — the success rate shows whether a change helped.
+
+Transcripts are only read and never rewritten; to a Claude Code transcript
+harness appends one record per verdict, the session tag (`[claude] tag =
+false` turns it off). Notes stay on your machine; only
+the dialogue of a session you marked goes to the OpenAI or Anthropic API for
+its summary.
+
+## v0.2.3
+
+```sh
+brew install octolab/tap/harness   # macOS; or: cargo install --path .
+harness init          # config, the Logbook, hooks in Claude Code and Codex
+harness key set openai
+harness with claude   # or: harness with codex [args]
+```
+
+- `harness with claude|codex [args]` runs the agent with a token. Only
+  sessions with the token get a note; the hooks do nothing for the others.
+  After the agent exits, harness asks for the result in a card in the same
+  terminal: `success`, `failure` (with an optional why) or `wip`; Enter
+  keeps the verdict the session has, `wip` when it is new, and Esc skips
+  the question. Then it shows the summary being written. The options of
+  harness go before the agent; everything after it is the agent's,
+  `--help` included.
+- `harness with codex` runs an interactive session (no subcommand, a
+  prompt, `resume`, `fork`) with `--no-daemon`: outside Codex's shared
+  background server, in the TUI's own process, where the hooks see the
+  launch. Codex 0.172 runs every interactive session it can in that server,
+  and the hooks of a session there never see the token: v0.2.1 lost those
+  sessions. For the sessions harness starts, this turns off what the server
+  gives: a task left running after you exit, `/rc`, `codex queue`, MCP
+  connections shared with other sessions, and probably the live view of the
+  thread from the Codex apps (not checked). Every other Codex session keeps
+  the server. `[codex] shared_server = true` keeps it for harness too, and
+  such a session is not recorded. harness reads the subcommands from
+  `codex --help` and adds nothing to another subcommand (`exec`, `queue`,
+  …), to `--remote`, to an invocation it cannot read, or to a Codex without
+  the flag; if Codex may then have run the session in its server, the line
+  below says so. `/new` in that TUI starts a new root, with its own note and
+  card, as `/clear` does in Claude Code.
+- A launch that linked no session says why, in one line, when local files
+  tell: `HARNESS=off`, the shared Codex server (the key or `--remote`),
+  hooks missing or out of date (`harness hooks install`), a Codex hook never
+  trusted or turned off (`/hooks`), or an invocation harness could not add
+  `--no-daemon` to. A Codex launch that ends before the first turn has no
+  session and says nothing.
+- `harness with --yolo claude|codex [args]` runs the agent without its
+  safety checks: Claude Code with `--dangerously-skip-permissions` (no
+  permission prompts), Codex with
+  `--dangerously-bypass-approvals-and-sandbox` (no approvals and no
+  sandbox: commands run with your rights). Use it only where something else
+  contains the agent. For Codex it applies to the TUI, `exec` and
+  `review`; when the arguments already choose the approvals (`-a`,
+  `--approve-for-me`), `--remote` is given, the command runs no session
+  (`codex queue`), or harness cannot tell the command, it leaves the flag
+  out and says so.
+- After the card, every Claude Code session of the launch that has a note
+  gets its verdict as its tag: `claude --resume` (checked on Claude Code
+  2.1.334) shows `#success`, `#failure` or `#wip` and finds the session by
+  it. A tag of your own stays unless you press `t` in
+  the card. `harness mark` sets the tag too, `harness tag --all [--dry-run]`
+  tags the sessions noted before, and `[claude] tag = false` turns it off.
+  Nothing is written while an interactive Claude still runs the session.
+- On the first finished turn the root session gets a note in
+  `<Logbook>/1. Stream/<agent>-<session-id>.md`. Subagents and nested
+  `claude -p` or `codex exec` runs go to its `threads`.
+- The frontmatter holds `uid`, `title`, `project`, `session` (the command
+  that resumes it), `result` and `harness`, the version that created the
+  note; everything else is in a `json` block with the schema
+  `harness/session@1`.
+- A session marked `success` or `failure` gets a title and its sections
+  (about, decisions, agreements, open questions) from one model: OpenAI
+  Responses (`gpt-6-luna`, `store: false`) or Anthropic. A failed summary is
+  retried by `harness summarize --pending` and after the next
+  `harness with` when another attempt may fix it (the network, a busy
+  provider, the deadline); `harness summarize <id>` retries any. The
+  headings, and so the language, of the sections come from the Sparkle
+  template `4. Resources/Assets/Templates/Content/Session.md` in the
+  Logbook; English by default.
+- `harness mark <result> [session]` and `harness wip` work without the
+  launcher; `harness hooks uninstall` removes the hooks.
+- `harness init` and `harness hooks install` put one handler into
+  `SessionStart`, `Stop` and `SubagentStart` of each agent. Run again, they
+  update it where it stands, so no hook moves: Codex keys the trust of a hook
+  by its place and its definition, and keeps the trust you gave the hooks of
+  other tools and an unchanged harness hook; a changed command is asked
+  about again in `/hooks`. A file that already says the same is not
+  written. Before a write the old file is
+  copied to `~/.local/state/harness/backups/<file>.<time>`, a copy per
+  write; a settings file that is a symlink, as a dotfiles manager makes,
+  stays one, and every file keeps its mode. The output says what each step
+  did, and its Next lists only what is left: a key to store, hooks that are
+  missing or out of date, and `/hooks` in Codex when its hooks changed.
+
+The settings live in `~/.config/harness/config.toml`; `track_all = true`
+turns harness on for sessions started without `harness with`. `HARNESS=off`
+in the environment turns every hook off.
+
+## The data block
+
+Everything harness knows about a session, beyond the six frontmatter
+fields, is one `json` block at the end of the note, with the schema
+`harness/session@1`. v0.2 changed the contract of this block under the same
+schema version, on purpose: harness has one reader so far, and the notes of
+v0.1 were adapted once, by hand; harness does not convert a note of v0.1.
+
+`harness: "0.2.3"` in the frontmatter is the version that created the note,
+set once, for information: harness never reads it back, and `schema` alone
+tells the shape of the block. It is always quoted, so Obsidian and Dataview
+take it as text (and sort it as text: `"0.10.0"` before `"0.9.0"`). Which harness wrote the current summary is told by `summary` itself:
+its `prompt`, `input.extractor` and contract change when the way a summary
+is made changes.
+
+| Field | What |
+| --- | --- |
+| `agent`, `cli`, `model` | The agent, its version and the last model, from the transcript |
+| `cwd`, `head`, `rules` | Where the session ran, the commit, and the rule files the agent could load, as `sha256:` hashes |
+| `threads` | Subagents and nested sessions |
+| `title` | Where the title harness set came from, `session` or `summary`, and its `value`; a title that differs from it is yours |
+| `transcript` | The transcript, read and never rewritten; harness only appends the session tag to a Claude Code transcript |
+| `started_at`, `marked_at`, `marked_by`, `why` | When the session started and was marked, by whom, and the reason of a failure |
+| `summary` | How the summary was made, below; `null` before the first one |
+| `requests` | How many summaries were asked for; a worker writes only the answer to the latest |
+
+`summary`:
+
+| Field | What |
+| --- | --- |
+| `provider`, `model`, `effort` | Who wrote it; `effort` is OpenAI's and `null` for Anthropic |
+| `prompt` | `source` of the instructions, their `sha256`, and the `contract` of the answer, `session-summary@1` |
+| `headings` | The four headings of the template, which set the language |
+| `input` | What the model was given: the `extractor`, the dialogue's `turns`, its size before the cut (`dialogue_bytes`) and as sent (`sent_bytes`), the `limit_bytes`, whether it was `cut`, and if so how many turns were `shortened`, `removed` and `truncated`; the verdict and the reason go before it |
+| `usage` | Tokens: `input` (cached ones included), `cached`, `cache_write`, `output` (reasoning included), `reasoning`, and the provider's `raw` object; a counter the provider did not return is absent |
+| `duration_ms`, `attempts` | The time harness waited for the provider, over all attempts, and their number |
+| `server_ms` | The provider's own processing time of the attempt that answered, from its response header; OpenAI and Anthropic do not say their headers measure the same span, so compare it within one provider |
+| `at`, `status` | When it ended; `pending` while one is due, `done`, or `failed` |
+| `error`, `transient`, `failed` | Why the last request failed, whether another attempt may fix it (only those are retried by themselves; `harness summarize <id>` retries any), and that request's own `input`, `usage`, times and `prompt`; the fields above stay those of the summary the note shows |
+| `sections` | The `sha256` of the sections harness wrote: sections that differ were edited by hand and are kept |
+| `fingerprint` | The `sha256` of the request: the dialogue sent, the verdict, the prompt, the headings, the provider, the model and the effort; an equal one means the summary is up to date |
+| `transcript_bytes` | The size of the transcript when it was summarized |
+
+The mapping of each provider's counters and
+headers, and the date it was checked, is in
+[docs/specs/20261129-provider-usage.md](docs/specs/20261129-provider-usage.md).
+
+## The title
+
+The title of a note is, in this order:
+
+1. the title you typed in the note, or its H1: never replaced;
+2. the session's own name: the latest `/rename` in Claude Code, or the
+   latest name of the thread in Codex, which Codex may also give a thread
+   by itself;
+3. the summary's title, when the session has no name.
+
+harness reads Claude Code's name from the `custom-title` records of the
+transcript and Codex's from `$CODEX_HOME/session_index.jsonl`, both formats
+the agents keep to themselves; anything unknown is skipped quietly. A later
+`/rename` replaces only a title harness set.
+
+## The verdict card
+
+When the agent exits, harness asks for the verdict in a card drawn under
+the agent's output, never over it:
+
+```text
+╭ ◢ harness ───────────────────────────────────────────────╮
+│                                                          │
+│  Sandbox and Solver move                                 │
+│   claude  52a9bd98   54 min   @Development://harness     │
+│                                                          │
+│  Your result                                             │
+│       success     › failure     wip                      │
+│                                                          │
+│  Why?  optional, one line                                │
+│  > the tests were not run                                │
+│                                                          │
+│  Enter save   Esc back   Ctrl-C cancel                   │
+╰──────────────────────────────────────────────────────────╯
+```
+
+- Arrows, Tab or `s`, `f`, `w` choose, Enter saves: `s⏎`, `f⏎` and a bare
+  `⏎` do what they did. The current result is the default. Failure asks why,
+  in one line, starting from the reason the note has; clear it to remove
+  it. A pasted text never submits it.
+- Esc at the result, or Ctrl-C, leaves the note as it is. The exit code is
+  always the agent's.
+- Once saved, the card folds into two lines in the scrollback, followed by
+  the resume command as plain text.
+- The colours are the site's, in truecolor, 256 or 16 colours; the text
+  keeps your terminal's colour, so light themes read too. `NO_COLOR` keeps
+  the card without colours. `TERM=dumb`, a terminal narrower than 40
+  columns or too short, or any trouble with the card, asks by line as v0.1
+  did: `Result success / failure / [wip]:`.
+
+## Waiting for the summary
+
+After the verdict, `harness with` stays and shows the summary being written,
+phase by phase, as the worker observes them: the transcript read, the
+dialogue taken and whether it was cut, the wait for the model with the
+attempt and the reason of a retry, and the result with its time and tokens.
+
+```text
+ ◢ harness · ✔ success · Sandbox and Solver move
+ ┃ ✔ read 8.4 MB · ✔ 137 turns, 181 KB, not cut
+ ┃ ⠹ gpt-6-luna · effort max · 0:42 (usually about 1:10)
+ ┗ o open the note when written · esc continue in the background
+```
+
+- A written or up-to-date summary ends its block with the path of its
+  note; a failed one ends with the command to retry. `o` opens the notes
+  with their default app (`open` on macOS) once their summaries are written,
+  after the terminal is restored; `[summary] open = true` does it every
+  time. Nothing opens after Esc, `--no-wait`, a signal or a failure; an
+  opener that fails within a second gets one line, and none holds the exit
+  longer.
+- The summary is written by a detached worker; the terminal only watches
+  it. Esc or Ctrl-C lets it go on in the background, and closing the
+  terminal does not stop it. The exit code is always the agent's.
+- On marking, the note gets `summary.status: "pending"` and a line under its
+  title, `> [!info] harness: writing the summary since 10:54; …`, which is not
+  part of the sections and goes away when the summary lands. A failed
+  summary leaves `> [!warning] harness: the summary failed: …` with the
+  command to retry, `harness summarize <id>`.
+- A job, retries included, has 5 minutes: `[summary] deadline_seconds`.
+- `[summary] wait = false` or `harness with --no-wait claude …` returns at
+  once, as v0.1 did; so does a session without a terminal.
+- `[ui] motion = false` or `HARNESS_MOTION=0` prints each phase as a new
+  line: no spinner, no ticking clock, no cursor movement.
+- The usual time appears after three summaries with the same model and
+  effort.
+
+## What the summary sees
+
+The model gets the verdict, the reason, and the dialogue: the words of you
+and the agent. Tool calls and their results, thinking and subagents are not
+in it, and the prompt says so: what the agent says it did is written as its
+account, not as a checked fact.
+
+The dialogue goes whole up to `[summary] limit_bytes`, never less than 4096
+(an 8.4 MB transcript of a long session had 181 KB of dialogue). Unset, the
+limit is the model's own: a heuristic meant to keep a summary under the
+price step of a long prompt, where the whole request is billed higher. It
+is not a guarantee: the bytes per token were measured on 2026-11-29 on one
+real dialogue, and code, logs, hashes, CJK or emoji may be denser than its
+English lines.
+
+| Model | Limit | About, in tokens of that English | Price step, for the whole request |
+| --- | --- | --- | --- |
+| `gpt-6-luna` | 800 000 bytes | 213 000 | over 272 000 input tokens: input and cache 2x, output 1.5x |
+| `claude-haiku-5-5` | 200 000 bytes | 82 000 | over 100 000 prompt tokens: 5x |
+| any other | 300 000 bytes | not measured | none known to harness |
+
+In that dialogue English took 2.45 bytes per token on Haiku and 3.76 on
+luna, Russian 3.81 and 5.52. A model is matched by the start of its id, and
+a prompt file over 4 KB takes its excess from the model's limit. Set
+`limit_bytes` in the config to send more or less; it is taken as is, and
+no new harness is needed.
+
+Over the limit, your turns are kept whole; the agent's long turns are
+shortened to their beginning and end, oldest first, and then whole turns of
+the agent are removed from the middle out, each run marked with what was
+removed. Only if your turns alone do not fit are the longest cut, each
+keeping its role. `summary.input` records the sizes, whether the dialogue
+was cut, and how many turns were shortened and removed.
+
+## The prompt
+
+The instructions of the summary live in the Logbook, next to the templates,
+so you can change them without a new harness, and per model:
+
+1. `4. Resources/Assets/System/Prompts/Session summary.<model>.md`, such as
+   `Session summary.gpt-6-luna.md`;
+2. `Session summary.<provider>.md`, `openai` or `anthropic`;
+3. `Session summary.md`;
+4. the built-in text.
+
+The first file that exists is used, as OpenAI's `instructions` or
+Anthropic's `system`. It holds instructions only, with one placeholder,
+`{{headings}}`, which becomes the four headings of the template; its
+frontmatter is ignored. The shape of the answer is not in the file: the
+JSON schema stays in harness as the contract `session-summary@1`, and an
+answer that does not match it fails the summary and leaves the title and
+the sections as they were; only `summary` and the notice under the title
+say that it failed.
+
+A file that is not UTF-8, is empty, is larger than 32 KB or has another
+placeholder makes no request: the summary fails with the file and the
+reason. harness never falls back to the built-in text silently.
+
+```sh
+harness prompt show    # the source, its sha256 and the text that would be sent
+harness prompt init    # writes the built-in text to Session summary.md, never over a file
+harness prompt check   # checks every prompt file of the Logbook
+```
+
+The note records the prompt's `source` and the `sha256` of the text after
+the placeholder is filled; each prompt used is kept once under its hash in
+`~/.local/state/harness/prompts/`, so a summary can be traced to its words.
+
+## Project names
+
+`project` names where a session ran: `@Development://harness` rather than
+`~/Development/public/lifeosm/harness`. A rule describes a layout once, in
+the template syntax of the maintainer workspace, and names every checkout
+in it, so a repository that moves to another owner, or from private to
+public, keeps its name:
+
+```toml
+[[projects]]
+path  = "~/Development/{{.Visibility}}/{{.Owner}}/{{.Repo}}"
+alias = "@Development://{{.Repo}}"
+
+[[projects]]
+path  = "~/Development/contrib/{{.Owner}}/{{.Repo}}"
+alias = "@Development://{{.Repo}}"
+
+[[projects]]
+path  = "~/Reflection/{{.Name}}"
+alias = "@{{.Name}}"
+
+[aliases]                       # one directory each
+"~/Development" = "@Development"
+"~/.dotfiles"   = "@dotfiles"
+```
+
+- Each `{{.Name}}` is one whole path component; the alias is filled with
+  what the path captured. A directory inside a match gets its name.
+- The deepest match wins: `~/Development/public/lifeosm/harness/src` is
+  `@Development://harness`, `~/Development/public` is `@Development`. At the
+  same depth an explicit alias wins over a rule, and among rules the one
+  with more literal components, then the one written first.
+- Components are compared whole, so `~/Development2` is not inside
+  `~/Development`; a symlink on the way counts as its target.
+- `harness config check` reports a rule that does not parse, an alias that
+  names what the path does not capture, and two directories that a rule
+  names alike, with their paths: give one an explicit alias.
+- `harness init` proposes the rules from the maintainer's `fetch.toml`
+  (`~/.config/maintainer/fetch.toml`), or from the folders it finds, and an
+  alias for each folder that holds checkouts. For a config that exists, it
+  shows what it would add and which explicit aliases a rule already gives,
+  and writes nothing without a yes; the old file goes to
+  `~/.local/state/harness/backups/`.
+
+Notes keep the `project` they were written with.
+
+## Back to a session
+
+The `session` field of a note is the way back, a command to paste into a
+terminal:
+
+```sh
+harness with claude --resume 52a9bd98-b54a-4d25-a1d6-6677410a1cbd
+harness with codex resume 01a21d7e-562f-7cb3-b217-5783ed110166
+```
+
+It goes through harness, so the resumed session lands in the same note and
+is asked about again, with its current result as the default. It holds no
+mode flags: add `--yolo` before the agent (`harness with --yolo codex
+resume …`) or any flag of the agent after it yourself. `harness mark` and `harness summarize` also take
+the pasted command instead of an id.
+
+Both agents find the session by its id from any directory, but they
+differ in where they then work (checked on 2026-11-29 with Claude Code
+2.1.332 and codex-cli 0.172.0): Claude Code works in the directory you are
+in; `codex resume` asks which directory to use when the two differ, unless
+`tui.resume_cwd` is set, and `codex exec resume` returns to the session's
+own. So run it from the project, or with the `cd` that harness prints after
+the verdict when the session ran elsewhere.
+
+## Repository
+
+| Path | What |
+| --- | --- |
+| [`src/`](src/) | The CLI, in Rust |
+| [`tests/e2e.sh`](tests/e2e.sh) | End-to-end test with the real `claude` and `codex` on temporary configs |
+| [`docs/`](docs/) | The site of harness.octolab.org: Next.js, exported as static files |
+| [`.github/workflows/cd.docs.yml`](.github/workflows/cd.docs.yml) | Builds the site and deploys it to GitHub Pages |
+| [`.github/scripts/site.mjs`](.github/scripts/site.mjs) | Checks of the Pages domain and settings, smoke test, local server |
+| [`.github/settings.json`](.github/settings.json) | What the repository expects of GitHub: the Pages domain, pinned actions |
+
+See the site locally:
+
+```sh
+./Taskfile docs install -- publish -- serve   # http://localhost:4173/
+```
+
+## License
+
+[MIT](LICENSE) © LifeOS for Humans

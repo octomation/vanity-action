@@ -1,0 +1,57 @@
+{
+  "core": {
+    "repository_id": 327434701,
+    "repository": "octolab/breakit",
+    "tag": null,
+    "sha": null,
+    "published_at": null,
+    "slogan": null,
+    "links": {
+      "release": null
+    },
+    "project": {
+      "title": "breakit",
+      "about": "Flexible mechanism to execute commands for a limited time.",
+      "description": null,
+      "emoji": "\u23f2",
+      "url": null,
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-paragraph"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    }
+  ]
+}

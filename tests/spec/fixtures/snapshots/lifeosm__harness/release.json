@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.2.3",
+  "name": "v0.2.3 \u2014 The verdict in the resume list.",
+  "published_at": "2026-12-03T20:00:15Z",
+  "prerelease": false,
+  "sha": "6511eba0b3ec8de4040a4555044bed9979d2dffb",
+  "tag_object": "annotated",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 6,
+    "prerelease": 0,
+    "github_latest": "v0.2.3"
+  }
+}

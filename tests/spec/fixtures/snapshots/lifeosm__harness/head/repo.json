@@ -1,0 +1,16 @@
+{
+  "id": 1475521890,
+  "full_name": "lifeosm/harness",
+  "description": "\ud83e\udea2 Dead simple harness for Claude Code and Codex.",
+  "homepage": "https://harness.octolab.org/",
+  "topics": [],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

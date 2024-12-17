@@ -1,0 +1,21 @@
+{
+  "id": 1462596894,
+  "full_name": "octopot/sushi",
+  "description": "\ud83c\udf63 Dead simple prompt composer.",
+  "homepage": "https://sushi.octolab.org/",
+  "topics": [
+    "app",
+    "prompt-composer",
+    "prompt-engineering",
+    "tauri"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

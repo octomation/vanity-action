@@ -1,0 +1,62 @@
+{
+  "core": {
+    "repository_id": 146892673,
+    "repository": "octopot/guard",
+    "tag": "1.3.2",
+    "sha": "6f0b6d58a55269d8f189b2970e36d264ecd4a0a0",
+    "published_at": "2018-12-09T20:20:27Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/octopot/guard/releases/tag/1.3.2"
+    },
+    "project": {
+      "title": "Guard",
+      "about": "Paywall as a Service.",
+      "description": null,
+      "emoji": "\ud83d\udc82\u200d\u2642\ufe0f",
+      "url": "https://hugs.octolab.net",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-paragraph"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

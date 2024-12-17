@@ -1,0 +1,24 @@
+{
+  "id": 172253257,
+  "full_name": "octolab/parallel",
+  "description": "\ud83d\udea6 CLI tool based on github.com/kamilsk/semaphore package to execute commands in parallel.",
+  "homepage": "",
+  "topics": [
+    "cli",
+    "execution",
+    "go",
+    "octolab",
+    "parallel",
+    "tool",
+    "toolset"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "master",
+  "private": false
+}

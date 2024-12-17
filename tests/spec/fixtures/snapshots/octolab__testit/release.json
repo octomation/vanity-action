@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.2.0",
+  "name": "v0.2.0",
+  "published_at": "2021-02-08T05:57:52Z",
+  "prerelease": false,
+  "sha": "d613a2e0851f9bce578aab3dff0aff26ffd46349",
+  "tag_object": "lightweight",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 3,
+    "prerelease": 0,
+    "github_latest": "v0.2.0"
+  }
+}

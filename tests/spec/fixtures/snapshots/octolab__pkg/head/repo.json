@@ -1,0 +1,21 @@
+{
+  "id": 202710504,
+  "full_name": "octolab/pkg",
+  "description": "\ud83e\uddf0 Go packages.",
+  "homepage": "https://go.octolab.org",
+  "topics": [
+    "go",
+    "hacktoberfest",
+    "octolab",
+    "toolkit"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

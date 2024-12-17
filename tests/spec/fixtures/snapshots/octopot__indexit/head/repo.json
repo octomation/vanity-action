@@ -1,0 +1,24 @@
+{
+  "id": 1230552290,
+  "full_name": "octopot/indexit",
+  "description": "\ud83d\uddc3\ufe0f It's all indexed.",
+  "homepage": "https://indexit.octolab.org/",
+  "topics": [
+    "cli",
+    "go",
+    "index",
+    "octolab",
+    "telegram",
+    "tool",
+    "toolset"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

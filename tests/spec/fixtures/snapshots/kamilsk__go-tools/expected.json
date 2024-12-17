@@ -1,0 +1,57 @@
+{
+  "core": {
+    "repository_id": 163137903,
+    "repository": "kamilsk/go-tools",
+    "tag": "v0.20.0",
+    "sha": "bc21adab3031ae1fa7ab0496e0d33c5474330368",
+    "published_at": "2024-04-07T20:33:07Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/kamilsk/go-tools/releases/tag/v0.20.0"
+    },
+    "project": {
+      "title": "Go Tools",
+      "about": "The extended and simplified versions of goimports. Archived, see https://github.com/kamilsk/go-tools/issues/33.",
+      "description": "This repository provides the golang.org/x/tools module, comprising various tools and packages mostly for static analysis of Go programs, some of which are listed below. Use the \"Go reference\" link above for more information about any package.",
+      "emoji": "\ud83d\udd27",
+      "url": "https://goimports.octolab.org/",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": true,
+      "upstream": "golang/tools",
+      "license": "BSD-3-Clause"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "tag_name": "v0.0.5",
+  "name": null,
+  "published_at": null,
+  "prerelease": null,
+  "sha": "d8771f2543c7ba504bf8e9def5cccbb241c86574",
+  "tag_object": "annotated",
+  "selection": {
+    "rule": "the named tag; no GitHub release"
+  }
+}

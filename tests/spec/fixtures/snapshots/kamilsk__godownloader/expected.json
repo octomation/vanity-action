@@ -1,0 +1,67 @@
+{
+  "core": {
+    "repository_id": 415391941,
+    "repository": "kamilsk/godownloader",
+    "tag": "v0.1.23",
+    "sha": "8e8d015f16c84104964c007abf8284ca16954f94",
+    "published_at": "2024-03-30T15:48:03Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/kamilsk/godownloader/releases/tag/v0.1.23"
+    },
+    "project": {
+      "title": null,
+      "about": "The version with Homebrew.",
+      "description": null,
+      "emoji": "\ud83d\udd27",
+      "url": "https://godownloader.octolab.org/",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": true,
+      "upstream": "goreleaser/godownloader",
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.title",
+      "class": "warning",
+      "code": "no-heading"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-heading"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "core": {
+    "repository_id": 203407151,
+    "repository": "octopot/tablo",
+    "tag": "v0.0.1",
+    "sha": "7a43293c14daa5748ec2a89f6b8e8227745b9f8b",
+    "published_at": "2020-06-10T05:42:10Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/octopot/tablo/releases/tag/v0.0.1"
+    },
+    "project": {
+      "title": "Tablo",
+      "about": "The one point of view to all your task boards.",
+      "description": null,
+      "emoji": "\ud83e\uddd0",
+      "url": null,
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-paragraph"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

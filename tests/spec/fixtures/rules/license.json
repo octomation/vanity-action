@@ -1,0 +1,93 @@
+{
+  "rule": "The license of the repository \u2192 project.license. The field has no warnings.",
+  "function": "core.license_id(license)",
+  "cases": [
+    {
+      "name": "mit",
+      "input": {
+        "license": {
+          "spdx_id": "MIT"
+        }
+      },
+      "expected": {
+        "license": "MIT"
+      }
+    },
+    {
+      "name": "apache",
+      "input": {
+        "license": {
+          "spdx_id": "Apache-2.0"
+        }
+      },
+      "expected": {
+        "license": "Apache-2.0"
+      }
+    },
+    {
+      "name": "agpl",
+      "input": {
+        "license": {
+          "spdx_id": "AGPL-3.0"
+        }
+      },
+      "expected": {
+        "license": "AGPL-3.0"
+      },
+      "note": "The real value of withsparkle/service: the identifier is taken as GitHub returns it."
+    },
+    {
+      "name": "bsd",
+      "input": {
+        "license": {
+          "spdx_id": "BSD-3-Clause"
+        }
+      },
+      "expected": {
+        "license": "BSD-3-Clause"
+      }
+    },
+    {
+      "name": "no-license",
+      "input": {
+        "license": null
+      },
+      "expected": {
+        "license": null
+      },
+      "note": "No license."
+    },
+    {
+      "name": "noassertion",
+      "input": {
+        "license": {
+          "spdx_id": "NOASSERTION"
+        }
+      },
+      "expected": {
+        "license": null
+      },
+      "note": "GitHub found a license file but did not identify the license."
+    },
+    {
+      "name": "null-spdx",
+      "input": {
+        "license": {
+          "spdx_id": null
+        }
+      },
+      "expected": {
+        "license": null
+      }
+    },
+    {
+      "name": "no-spdx-key",
+      "input": {
+        "license": {}
+      },
+      "expected": {
+        "license": null
+      }
+    }
+  ]
+}

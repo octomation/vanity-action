@@ -1,0 +1,47 @@
+{
+  "core": {
+    "repository_id": 653571204,
+    "repository": "octomation/pulse",
+    "tag": "v0.2.1",
+    "sha": "bc2aa33fec6ebbfa8dcaca34fce748ecd49b4180",
+    "published_at": "2026-11-23T19:49:00Z",
+    "slogan": "Change your mind",
+    "links": {
+      "release": "https://github.com/octomation/pulse/releases/tag/v0.2.1"
+    },
+    "project": {
+      "title": "pulse",
+      "about": "The one point of view to all external activities.",
+      "description": "pulse folds the daily, weekly and monthly GitHub trends of trendshift.io and github.com/trending into one page on your computer that shows only the repositories you have not seen yet. Read a repository without leaving the page, keep what matters with a comment, and export your bookmarks with pulsectl.",
+      "emoji": "\ud83d\udcf0",
+      "url": "https://pulse.octolab.org/",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": "icon.svg"
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    }
+  ]
+}

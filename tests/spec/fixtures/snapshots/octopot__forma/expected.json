@@ -1,0 +1,62 @@
+{
+  "core": {
+    "repository_id": 109382101,
+    "repository": "octopot/forma",
+    "tag": "2.2.3",
+    "sha": "60d586d6b6da8c75b28826cd6935a07a494f9171",
+    "published_at": "2018-10-17T11:42:20Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/octopot/forma/releases/tag/2.2.3"
+    },
+    "project": {
+      "title": "Forma",
+      "about": "Data Collector as a Service.",
+      "description": null,
+      "emoji": "\ud83d\udcc7",
+      "url": "https://hugs.octolab.net",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-paragraph"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

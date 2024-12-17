@@ -1,0 +1,25 @@
+{
+  "id": 172221737,
+  "full_name": "octolab/try",
+  "description": "\u267b\ufe0f CLI tool based on github.com/kamilsk/retry package to execute commands with retries.",
+  "homepage": "",
+  "topics": [
+    "cli",
+    "execution",
+    "go",
+    "octolab",
+    "repeat",
+    "retry",
+    "tool",
+    "toolset"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "master",
+  "private": false
+}

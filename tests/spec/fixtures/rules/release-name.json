@@ -1,0 +1,562 @@
+{
+  "rule": "The tag and the release name \u2192 slogan. Every case has a release: null always comes with a warning.",
+  "function": "core.slogan(tag, name)",
+  "diagnostics": "diagnostics are pairs \"field + class\" of the diagnostics (warnings and form errors). Implementations are compared on field and class; order does not matter. code and detail are free labels of the reference implementation, not part of the specification.",
+  "cases": [
+    {
+      "name": "canonical",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014 Room to breathe."
+      },
+      "expected": {
+        "slogan": "Room to breathe",
+        "diagnostics": []
+      },
+      "note": "The real release name of octomation/maintainer."
+    },
+    {
+      "name": "no-closing-period",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014 Room to breathe"
+      },
+      "expected": {
+        "slogan": "Room to breathe",
+        "diagnostics": []
+      }
+    },
+    {
+      "name": "hyphen-instead-of-dash",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 - Room to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "Hyphen-minus instead of U+2014."
+    },
+    {
+      "name": "en-dash",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2013 Room to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "U+2013 instead of U+2014."
+    },
+    {
+      "name": "no-spaces-around-dash",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2\u2014Room to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tag-only",
+      "input": {
+        "tag": "v0.2.0",
+        "name": "v0.2.0"
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "12 of the 18 projects with a release name their releases this way."
+    },
+    {
+      "name": "null-name",
+      "input": {
+        "tag": "v0.2.0",
+        "name": null
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      }
+    },
+    {
+      "name": "empty-name",
+      "input": {
+        "tag": "v0.2.0",
+        "name": ""
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      }
+    },
+    {
+      "name": "another-tag",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.1 \u2014 Room to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "The name starts with a different tag."
+    },
+    {
+      "name": "tag-is-a-prefix-of-another",
+      "input": {
+        "tag": "v0.1",
+        "name": "v0.1.2 \u2014 Room to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "The exact tag must be followed by a space and a dash."
+    },
+    {
+      "name": "tag-is-not-a-pattern",
+      "input": {
+        "tag": "v1.0",
+        "name": "v1x0 \u2014 Fast."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "The tag is compared as a string: a period is not \"any character\"."
+    },
+    {
+      "name": "tag-case-differs",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "V0.6.2 \u2014 Room to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tag-without-v",
+      "input": {
+        "tag": "4.0.2",
+        "name": "4.0.2 \u2014 Retries with a budget."
+      },
+      "expected": {
+        "slogan": "Retries with a budget",
+        "diagnostics": []
+      },
+      "note": "The channel sets the form of the tag; the slogan rule does not care about it."
+    },
+    {
+      "name": "exactly-48",
+      "input": {
+        "tag": "v1.0.0",
+        "name": "v1.0.0 \u2014 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA."
+      },
+      "expected": {
+        "slogan": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "diagnostics": []
+      },
+      "note": "48 characters after the period is removed."
+    },
+    {
+      "name": "longer-than-48",
+      "input": {
+        "tag": "v1.0.0",
+        "name": "v1.0.0 \u2014 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      }
+    },
+    {
+      "name": "48-cyrillic",
+      "input": {
+        "tag": "v1.0.0",
+        "name": "v1.0.0 \u2014 \u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416"
+      },
+      "expected": {
+        "slogan": "\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416\u0416",
+        "diagnostics": []
+      },
+      "note": "The count is in Unicode characters, not bytes."
+    },
+    {
+      "name": "48-code-points-outside-bmp",
+      "input": {
+        "tag": "v1.0.0",
+        "name": "v1.0.0 \u2014 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \ud83d\ude80\ud83d\ude80."
+      },
+      "expected": {
+        "slogan": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \ud83d\ude80\ud83d\ude80",
+        "diagnostics": []
+      },
+      "note": "48 code points, two of them outside the BMP: 50 in UTF-16 units. The length is counted in code points; the slogan is within the limit."
+    },
+    {
+      "name": "49-code-points-outside-bmp",
+      "input": {
+        "tag": "v1.0.0",
+        "name": "v1.0.0 \u2014 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \ud83d\ude80\ud83d\ude80."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "49 code points: one over the limit."
+    },
+    {
+      "name": "surrounding-spaces",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "  v0.6.2 \u2014 Room to breathe.  "
+      },
+      "expected": {
+        "slogan": "Room to breathe",
+        "diagnostics": []
+      },
+      "note": "The ends of the name are trimmed before the comparison."
+    },
+    {
+      "name": "surrounding-no-break-spaces",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "\u00a0v0.6.2 \u2014 Room to breathe.\u00a0"
+      },
+      "expected": {
+        "slogan": "Room to breathe",
+        "diagnostics": []
+      },
+      "note": "Trimming uses the White_Space set."
+    },
+    {
+      "name": "double-space-inside",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014 Room  to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "The text is not a single-line string."
+    },
+    {
+      "name": "two-spaces-after-dash",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014  Room to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "The text is taken without trimming and starts with a space: not a single-line string."
+    },
+    {
+      "name": "line-break-inside",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014 Room\nto breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no-break-space-inside",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014 Room\u00a0to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "White space other than U+0020 is not allowed in a single-line string."
+    },
+    {
+      "name": "control-character-inside",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014 Room\u0007 to breathe."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "A character of category Cc."
+    },
+    {
+      "name": "period-inside",
+      "input": {
+        "tag": "v2.0.0",
+        "name": "v2.0.0 \u2014 Node.js support"
+      },
+      "expected": {
+        "slogan": "Node.js support",
+        "diagnostics": []
+      }
+    },
+    {
+      "name": "emoji-in-text",
+      "input": {
+        "tag": "v1.0.0",
+        "name": "v1.0.0 \u2014 \ud83d\ude80 Launch."
+      },
+      "expected": {
+        "slogan": "\ud83d\ude80 Launch",
+        "diagnostics": []
+      }
+    },
+    {
+      "name": "nothing-after-dash",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014 "
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "After trimming the ends, the tag is not followed by \"space, dash, space\"."
+    },
+    {
+      "name": "two-periods",
+      "input": {
+        "tag": "v1.2.0",
+        "name": "v1.2.0 \u2014 Wait.."
+      },
+      "expected": {
+        "slogan": "Wait..",
+        "diagnostics": []
+      },
+      "note": "The final period is preceded by a period: nothing is removed."
+    },
+    {
+      "name": "ellipsis-three-periods",
+      "input": {
+        "tag": "v1.2.0",
+        "name": "v1.2.0 \u2014 To be continued..."
+      },
+      "expected": {
+        "slogan": "To be continued...",
+        "diagnostics": []
+      },
+      "note": "An ellipsis of periods stays whole."
+    },
+    {
+      "name": "ellipsis-in-the-limit",
+      "input": {
+        "tag": "v1.2.0",
+        "name": "v1.2.0 \u2014 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA..."
+      },
+      "expected": {
+        "slogan": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA...",
+        "diagnostics": []
+      },
+      "note": "The periods of the ellipsis count: 45 and 3 is exactly 48."
+    },
+    {
+      "name": "ellipsis-over-the-limit",
+      "input": {
+        "tag": "v1.2.0",
+        "name": "v1.2.0 \u2014 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA..."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "46 and 3 is 49 characters."
+    },
+    {
+      "name": "ellipsis-character",
+      "input": {
+        "tag": "v1.2.0",
+        "name": "v1.2.0 \u2014 To be continued\u2026"
+      },
+      "expected": {
+        "slogan": "To be continued\u2026",
+        "diagnostics": []
+      },
+      "note": "U+2026 is not a period."
+    },
+    {
+      "name": "ellipsis-character-and-period",
+      "input": {
+        "tag": "v1.2.0",
+        "name": "v1.2.0 \u2014 To be continued\u2026."
+      },
+      "expected": {
+        "slogan": "To be continued\u2026",
+        "diagnostics": []
+      },
+      "note": "The period is preceded by U+2026, not a period: the period is removed."
+    },
+    {
+      "name": "only-ellipsis",
+      "input": {
+        "tag": "v1.2.0",
+        "name": "v1.2.0 \u2014 ..."
+      },
+      "expected": {
+        "slogan": "...",
+        "diagnostics": []
+      },
+      "note": "Literally by the rule: a single-line string of three characters."
+    },
+    {
+      "name": "only-period",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014 ."
+      },
+      "expected": {
+        "slogan": null,
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "The text is a single period: no other period precedes it, so it is removed; the result is empty and is not a single-line string."
+    },
+    {
+      "name": "only-two-periods",
+      "input": {
+        "tag": "v0.6.2",
+        "name": "v0.6.2 \u2014 .."
+      },
+      "expected": {
+        "slogan": "..",
+        "diagnostics": []
+      },
+      "note": "The final period is preceded by another period: nothing is removed; a single-line string of two characters is accepted."
+    }
+  ]
+}

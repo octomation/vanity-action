@@ -1,0 +1,25 @@
+{
+  "id": 229588315,
+  "full_name": "octomation/go-tool",
+  "description": "\ud83d\udcd0 Template for a typical CLI-tool written on Go.",
+  "homepage": "https://go-tool.octolab.org/",
+  "topics": [
+    "cli",
+    "go",
+    "golang",
+    "hacktoberfest",
+    "octolab",
+    "quick-start",
+    "template",
+    "tool"
+  ],
+  "is_template": true,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

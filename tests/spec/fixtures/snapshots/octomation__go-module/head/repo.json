@@ -1,0 +1,25 @@
+{
+  "id": 190747443,
+  "full_name": "octomation/go-module",
+  "description": "\ud83d\udcd0 Template for a typical module written on Go.",
+  "homepage": "https://go-module.octolab.org/",
+  "topics": [
+    "awesome-go",
+    "go",
+    "golang",
+    "hacktoberfest",
+    "module",
+    "octolab",
+    "quick-start",
+    "template"
+  ],
+  "is_template": true,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

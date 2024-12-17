@@ -1,0 +1,14 @@
+{
+  "tag_name": "4.0.2",
+  "name": "4.0.2",
+  "published_at": "2019-03-04T13:51:57Z",
+  "prerelease": false,
+  "sha": "92702e8ecf126fac2141c883edc46b6e3fc6172b",
+  "tag_object": "lightweight",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 3,
+    "prerelease": 0,
+    "github_latest": "4.0.2"
+  }
+}

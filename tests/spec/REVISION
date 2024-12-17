@@ -1,0 +1,12 @@
+Reference data of the shared core of the OctoLab hubs, copied as is: data
+only, no code. The same edition is copied into every hub action.
+
+edition:   2026-12-07, English notes; fixtures/rules/ and fixtures/snapshots/
+copied:    rsync -a --delete of rules/ and snapshots/ of the edition, 554 files,
+           and stubs/core/overlay-target.json with a selection of stubs/core/
+checksum:  63d171741e715824b6c0827e740159a71dc3698fa9a54d19a571b30518922ac7
+           (cd tests/spec/fixtures && find rules snapshots -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256)
+
+The schemas and the reference tools of the edition are not copied.
+tests/spec.test.mjs and tests/e2e read this directory, or the one named by
+VANITY_SPEC.

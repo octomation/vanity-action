@@ -1,0 +1,24 @@
+{
+  "id": 163137903,
+  "full_name": "kamilsk/go-tools",
+  "description": "\ud83d\udd27 The extended and simplified versions of goimports. Archived, see https://github.com/kamilsk/go-tools/issues/33.",
+  "homepage": "https://goimports.octolab.org/",
+  "topics": [
+    "cli",
+    "formatter",
+    "go",
+    "golang",
+    "tool"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": true,
+  "parent": {
+    "full_name": "golang/tools"
+  },
+  "license": {
+    "spdx_id": "BSD-3-Clause"
+  },
+  "default_branch": "extended",
+  "private": false
+}

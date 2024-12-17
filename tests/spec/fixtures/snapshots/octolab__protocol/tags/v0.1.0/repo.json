@@ -1,0 +1,26 @@
+{
+  "id": 202513044,
+  "full_name": "octolab/protocol",
+  "description": "\ud83d\udce1 Toolkit for service communication protocols. \ud83d\udef0",
+  "homepage": "https://go.octolab.org/toolkit/protocol",
+  "topics": [
+    "go",
+    "grpc",
+    "hacktoberfest",
+    "http",
+    "octolab",
+    "protocol",
+    "rest",
+    "rpc",
+    "toolkit"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

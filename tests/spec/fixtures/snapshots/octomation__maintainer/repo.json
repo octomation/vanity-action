@@ -1,0 +1,23 @@
+{
+  "id": 325270885,
+  "full_name": "octomation/maintainer",
+  "description": "\ud83d\udc68\u200d\ud83d\udd27 Contribution assistant for open-source projects.",
+  "homepage": "https://maintainer.octolab.org/",
+  "topics": [
+    "cli",
+    "github",
+    "go",
+    "octolab",
+    "tool",
+    "toolset"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.2.1",
+  "name": "v0.2.1 \u2014 Change your mind.",
+  "published_at": "2026-11-23T19:49:00Z",
+  "prerelease": false,
+  "sha": "bc2aa33fec6ebbfa8dcaca34fce748ecd49b4180",
+  "tag_object": "annotated",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 4,
+    "prerelease": 0,
+    "github_latest": "v0.2.1"
+  }
+}

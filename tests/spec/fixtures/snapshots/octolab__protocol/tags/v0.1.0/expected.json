@@ -1,0 +1,62 @@
+{
+  "core": {
+    "repository_id": 202513044,
+    "repository": "octolab/protocol",
+    "tag": "v0.1.0",
+    "sha": "6f4ee3dbfd3a664528b365c604f58e91136849e6",
+    "published_at": null,
+    "slogan": null,
+    "links": {
+      "release": null
+    },
+    "project": {
+      "title": "toolkit/protocol",
+      "about": "Toolkit for service communication protocols. \ud83d\udef0",
+      "description": null,
+      "emoji": "\ud83d\udce1",
+      "url": "https://go.octolab.org/toolkit/protocol",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-paragraph"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "published_at",
+      "class": "warning",
+      "code": "no-release"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "core": {
+    "repository_id": 172221737,
+    "repository": "octolab/try",
+    "tag": "4.0.2",
+    "sha": "92702e8ecf126fac2141c883edc46b6e3fc6172b",
+    "published_at": "2019-03-04T13:51:57Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/octolab/try/releases/tag/4.0.2"
+    },
+    "project": {
+      "title": "retry",
+      "about": "CLI tool based on github.com/kamilsk/retry package to execute commands with retries.",
+      "description": null,
+      "emoji": "\u267b\ufe0f",
+      "url": null,
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-paragraph"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.3.1",
+  "name": "v0.3.1 \u2014 Out of your way.",
+  "published_at": "2026-11-24T15:34:35Z",
+  "prerelease": false,
+  "sha": "6df5e45ea1e0ff2167dc666f9f183c86814bf9b0",
+  "tag_object": "annotated",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 6,
+    "prerelease": 0,
+    "github_latest": "v0.3.1"
+  }
+}

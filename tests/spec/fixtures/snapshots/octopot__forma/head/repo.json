@@ -1,0 +1,23 @@
+{
+  "id": 109382101,
+  "full_name": "octopot/forma",
+  "description": "\ud83d\udcc7 Data Collector as a Service.",
+  "homepage": "https://hugs.octolab.net",
+  "topics": [
+    "data-collector",
+    "form-handler",
+    "go",
+    "golang",
+    "microservice",
+    "saas"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "master",
+  "private": false
+}

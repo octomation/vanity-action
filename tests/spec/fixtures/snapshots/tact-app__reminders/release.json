@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.1.0",
+  "name": "v0.1.0 \u2014 Reminders with working windows.",
+  "published_at": "2026-11-30T16:34:36Z",
+  "prerelease": false,
+  "sha": "b1034fd9a389f9a48db64c31f5d280efd118d1a4",
+  "tag_object": "annotated",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 1,
+    "prerelease": 0,
+    "github_latest": "v0.1.0"
+  }
+}

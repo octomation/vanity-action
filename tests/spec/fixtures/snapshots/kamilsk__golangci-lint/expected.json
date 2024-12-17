@@ -1,0 +1,67 @@
+{
+  "core": {
+    "repository_id": 360137792,
+    "repository": "kamilsk/golangci-lint",
+    "tag": "v1.57.1",
+    "sha": "96665873d536b9e36bb4a2a0514e2d6c92c64e85",
+    "published_at": "2024-03-24T19:03:11Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/kamilsk/golangci-lint/releases/tag/v1.57.1"
+    },
+    "project": {
+      "title": null,
+      "about": "The extended version with looppointer. Archived, see https://github.com/kamilsk/golangci-lint/issues/129.",
+      "description": null,
+      "emoji": "\ud83d\udd27",
+      "url": "https://golangci-lint.octolab.org/",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": true,
+      "upstream": "golangci/golangci-lint",
+      "license": "GPL-3.0"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.title",
+      "class": "warning",
+      "code": "no-heading"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-heading"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

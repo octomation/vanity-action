@@ -1,0 +1,24 @@
+{
+  "id": 360137792,
+  "full_name": "kamilsk/golangci-lint",
+  "description": "\ud83d\udd27 The extended version with looppointer. Archived, see https://github.com/kamilsk/golangci-lint/issues/129.",
+  "homepage": "https://golangci-lint.octolab.org/",
+  "topics": [
+    "cli",
+    "go",
+    "golang",
+    "linter",
+    "tool"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": true,
+  "parent": {
+    "full_name": "golangci/golangci-lint"
+  },
+  "license": {
+    "spdx_id": "GPL-3.0"
+  },
+  "default_branch": "extended",
+  "private": false
+}

@@ -1,0 +1,11 @@
+{
+  "tag_name": "v0.1.0",
+  "name": null,
+  "published_at": null,
+  "prerelease": null,
+  "sha": "6f4ee3dbfd3a664528b365c604f58e91136849e6",
+  "tag_object": "lightweight",
+  "selection": {
+    "rule": "the named tag; no GitHub release"
+  }
+}

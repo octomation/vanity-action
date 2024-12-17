@@ -1,0 +1,16 @@
+{
+  "id": 1477481831,
+  "full_name": "tact-app/reminders",
+  "description": "\ud83d\udcc5 AI-native reminders.",
+  "homepage": "https://reminders.octolab.org/",
+  "topics": [],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

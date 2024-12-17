@@ -1,0 +1,42 @@
+{
+  "core": {
+    "repository_id": 1475521890,
+    "repository": "lifeosm/harness",
+    "tag": null,
+    "sha": null,
+    "published_at": null,
+    "slogan": null,
+    "links": {
+      "release": null
+    },
+    "project": {
+      "title": "harness",
+      "about": "Dead simple harness for Claude Code and Codex.",
+      "description": "A thin harness for Claude Code and Codex that lets them improve on real practice: every session gets your verdict and a note, and next, a cause and the lessons turned into better rules, skills and prompts.",
+      "emoji": "\ud83e\udea2",
+      "url": "https://harness.octolab.org/",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": "thumb.png",
+    "icon": "icon.svg"
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    }
+  ]
+}

@@ -1,0 +1,1368 @@
+{
+  "rule": "README.md \u2192 project.title, project.description",
+  "function": "core.readme(core.decode_readme(bytes))",
+  "diagnostics": "diagnostics are the pairs \"field + class\" of the diagnostics (warnings and form errors). Implementations are compared by field and class, in any order; code and detail are free labels of the reference implementation, not part of the specification.",
+  "cases": [
+    {
+      "file": "plain.md",
+      "name": "plain",
+      "expected": {
+        "title": "Tact Reminders",
+        "description": "Tact shows which reminders you can act on before their deadlines. Each reminder is a Markdown note in your vault.",
+        "diagnostics": []
+      },
+      "note": "The README convention: a title heading and a paragraph about the project. The lines of the paragraph are joined with a space."
+    },
+    {
+      "file": null,
+      "name": "missing",
+      "expected": {
+        "title": null,
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "no-readme"
+          },
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-readme"
+          }
+        ]
+      },
+      "note": "There is no README.md file: both fields are null, with a warning for each field."
+    },
+    {
+      "file": "crlf.md",
+      "name": "crlf",
+      "expected": {
+        "title": "Title",
+        "description": "The first line and the second line.",
+        "diagnostics": []
+      },
+      "note": "CRLF line breaks are converted to LF."
+    },
+    {
+      "file": "cr.md",
+      "name": "cr",
+      "expected": {
+        "title": "Title",
+        "description": "The first line and the second line.",
+        "diagnostics": []
+      },
+      "note": "Lone CR characters are converted to LF."
+    },
+    {
+      "file": "bom.md",
+      "name": "bom",
+      "expected": {
+        "title": "Title",
+        "description": "Text after the mark.",
+        "diagnostics": []
+      },
+      "note": "The character U+FEFF at the start of the file is removed: otherwise the first line would not start with a hash."
+    },
+    {
+      "file": "invalid-utf8.md",
+      "name": "invalid-utf8",
+      "expected": {
+        "title": "Caf\ufffd tool",
+        "description": "The byte \ufffd is not UTF-8, and neither is Latin-1 caf\ufffd.",
+        "diagnostics": []
+      },
+      "note": "Bytes that are not valid UTF-8 are replaced with the character U+FFFD: here there are three lone bytes, one character for each. The character U+FFFD (category So) does not break a single-line string."
+    },
+    {
+      "file": "invalid-utf8-sequence.md",
+      "name": "invalid-utf8-sequence",
+      "expected": {
+        "title": "Bytes",
+        "description": "Truncated \ufffd and two \ufffd\ufffd in a row.",
+        "diagnostics": []
+      },
+      "note": "The replacement works as in the decoder of the WHATWG Encoding standard (TextDecoder): one character for each maximal invalid sequence. The truncated start of the three-byte character E2 82 gives one character; the bytes FF and FE give one character each. Replacing each byte would give two characters for the first; replacing a run of bytes with one character would give one for the second."
+    },
+    {
+      "file": "quote-header.md",
+      "name": "quote-header",
+      "expected": {
+        "title": "indexit",
+        "description": "Export conversations as JSONL and save photos from chats or forum topics.",
+        "diagnostics": []
+      },
+      "note": "A quote header: the heading is read from the expanded form of the line, and the leading emoji is removed. The quote lines are separators and do not become the description."
+    },
+    {
+      "file": "quote-header-only.md",
+      "name": "quote-header-only",
+      "expected": {
+        "title": "semaphore",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "The only text about the project is in a quote: the quote lines are separators, and there is no block before `##`."
+    },
+    {
+      "file": "nested-quote-heading.md",
+      "name": "nested-quote-heading",
+      "expected": {
+        "title": "Nested",
+        "description": "Text.",
+        "diagnostics": []
+      },
+      "note": "The expanded form removes all leading quote markers."
+    },
+    {
+      "file": "quote-splits-paragraph.md",
+      "name": "quote-splits-paragraph",
+      "expected": {
+        "title": "Title",
+        "description": "The first part of the paragraph",
+        "diagnostics": []
+      },
+      "note": "A quote line is a separator: it splits the block in two, and the description is the first one."
+    },
+    {
+      "file": "indented-heading.md",
+      "name": "indented-heading",
+      "expected": {
+        "title": "Three spaces",
+        "description": "Text under the heading.",
+        "diagnostics": []
+      },
+      "note": "s3 removes up to three leading spaces: the line is still a heading."
+    },
+    {
+      "file": "not-headings.md",
+      "name": "not-headings",
+      "expected": {
+        "title": "C# tools",
+        "description": "Works with C#.",
+        "diagnostics": []
+      },
+      "note": "Four spaces: s3 removes three, so the hash is not the first character. `#` without a space and seven hashes do not match the heading expression. In a real heading the closing hashes are removed, and `C#` stays."
+    },
+    {
+      "file": "tab-after-hash.md",
+      "name": "tab-after-hash",
+      "expected": {
+        "title": "Tabbed",
+        "description": "Text.",
+        "diagnostics": []
+      },
+      "note": "A tab is allowed after the hash."
+    },
+    {
+      "file": "no-break-space-line.md",
+      "name": "no-break-space-line",
+      "expected": {
+        "title": "Spaces",
+        "description": "First paragraph.",
+        "diagnostics": []
+      },
+      "note": "A line of a single U+00A0 is an empty line, that is, a block separator."
+    },
+    {
+      "file": "indents.md",
+      "name": "indents",
+      "expected": {
+        "title": "Indents",
+        "description": "Three spaces are not: this is the description.",
+        "diagnostics": []
+      },
+      "note": "A block whose first line is an indented line is skipped; three spaces do not count as an indent."
+    },
+    {
+      "file": "code-after-heading.md",
+      "name": "code-after-heading",
+      "expected": {
+        "title": "breakit",
+        "description": "Flexible mechanism to execute commands for a limited time.",
+        "diagnostics": []
+      },
+      "note": "The lines of a fenced block are separators; an indented code block is skipped by its first line."
+    },
+    {
+      "file": "heading-in-code.md",
+      "name": "heading-in-code",
+      "expected": {
+        "title": "Real Title",
+        "description": "Runs things.",
+        "diagnostics": []
+      },
+      "note": "`# \u2026` lines inside fences are not headings and do not end the area. The fence is found in the expanded form, so also after a quote marker."
+    },
+    {
+      "file": "tilde-fence.md",
+      "name": "tilde-fence",
+      "expected": {
+        "title": "Tilde",
+        "description": "After the code.",
+        "diagnostics": []
+      },
+      "note": "A block is closed by the same character, repeated at least as many times as in the opening line."
+    },
+    {
+      "file": "nested-fence.md",
+      "name": "nested-fence",
+      "expected": {
+        "title": "Fences",
+        "description": "Out of the code.",
+        "diagnostics": []
+      },
+      "note": "Three backticks do not close four; spaces are allowed after the closing fence."
+    },
+    {
+      "file": "unclosed-fence.md",
+      "name": "unclosed-fence",
+      "expected": {
+        "title": "Unclosed",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "An unclosed block lasts to the end of the file: there are no description blocks."
+    },
+    {
+      "file": "heading-in-unclosed-fence.md",
+      "name": "heading-in-unclosed-fence",
+      "expected": {
+        "title": null,
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "no-heading"
+          },
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-heading"
+          }
+        ]
+      },
+      "note": "The only line with a hash is inside an unclosed code block: there is no heading."
+    },
+    {
+      "file": "inline-triple-backticks.md",
+      "name": "inline-triple-backticks",
+      "expected": {
+        "title": "Inline",
+        "description": "go install example.com/tool@latest",
+        "diagnostics": []
+      },
+      "note": "A line with triple backticks closed on the same line does not match the fence expression: more backticks follow the opening ones. It is an ordinary one-line block, and it is the first one."
+    },
+    {
+      "file": "no-heading.md",
+      "name": "no-heading",
+      "expected": {
+        "title": null,
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "no-heading"
+          },
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-heading"
+          }
+        ]
+      },
+      "note": "There is no heading of the form `# text` (as in kamilsk/godownloader and kamilsk/golangci-lint): both fields are null, and the paragraph is not read."
+    },
+    {
+      "file": "setext-heading.md",
+      "name": "setext-heading",
+      "expected": {
+        "title": null,
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "no-heading"
+          },
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-heading"
+          }
+        ]
+      },
+      "note": "An underlined heading does not count as the heading."
+    },
+    {
+      "file": "second-level-first.md",
+      "name": "second-level-first",
+      "expected": {
+        "title": "Title",
+        "description": "The paragraph after the title.",
+        "diagnostics": []
+      },
+      "note": "The heading is the first `# text` line, even after headings of other levels."
+    },
+    {
+      "file": "empty-heading.md",
+      "name": "empty-heading",
+      "expected": {
+        "title": null,
+        "description": "Text under an empty heading.",
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "empty-heading"
+          }
+        ]
+      },
+      "note": "A hash without a space after it is not a heading. A hash with a space and empty text is a heading: title is null with a warning, and the description is searched after it."
+    },
+    {
+      "file": "hashes-only-heading.md",
+      "name": "hashes-only-heading",
+      "expected": {
+        "title": null,
+        "description": "Text.",
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "empty-heading"
+          }
+        ]
+      },
+      "note": "Heading text made only of hashes is all closing sequence: the text is empty."
+    },
+    {
+      "file": "closing-hash-glued.md",
+      "name": "closing-hash-glued",
+      "expected": {
+        "title": "F# #hash#",
+        "description": "Text.",
+        "diagnostics": []
+      },
+      "note": "Trailing hashes are removed only when a space or a tab precedes them."
+    },
+    {
+      "file": "links-and-images-in-heading.md",
+      "name": "links-and-images-in-heading",
+      "expected": {
+        "title": "Forma v2 beta",
+        "description": "Data Collector as a Service \u2014 your personal server for HTML forms & more!",
+        "diagnostics": []
+      },
+      "note": "The image is removed, the link is replaced with its text, the lone tag is removed, emphasis is removed, closing hashes are dropped; entities are decoded."
+    },
+    {
+      "file": "badges-in-heading.md",
+      "name": "badges-in-heading",
+      "expected": {
+        "title": "Kit docs",
+        "description": "Text.",
+        "diagnostics": []
+      },
+      "note": "A badge link with a reference in the heading disappears entirely; a link with a reference is replaced with its text."
+    },
+    {
+      "file": "image-only-heading.md",
+      "name": "image-only-heading",
+      "expected": {
+        "title": null,
+        "description": "The heading stays the heading: this paragraph is the description.",
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "empty-heading"
+          }
+        ]
+      },
+      "note": "The heading is empty after cleanup: title is null with a warning, and the description is searched after it."
+    },
+    {
+      "file": "emoji-only-heading.md",
+      "name": "emoji-only-heading",
+      "expected": {
+        "title": null,
+        "description": "The missing RSS manager.",
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "empty-heading"
+          }
+        ]
+      },
+      "note": "The first emoji token is removed even when nothing follows it: a heading of a single emoji gives null with a warning."
+    },
+    {
+      "file": "emoji-inside-heading.md",
+      "name": "emoji-inside-heading",
+      "expected": {
+        "title": "Tact \u2728 Reminders",
+        "description": "Text.",
+        "diagnostics": []
+      },
+      "note": "Only the first token is removed; an emoji in the middle stays."
+    },
+    {
+      "file": "emoji-glued-to-heading.md",
+      "name": "emoji-glued-to-heading",
+      "expected": {
+        "title": "\u2728Sparkle",
+        "description": "Text.",
+        "diagnostics": []
+      },
+      "note": "The first token contains ASCII and does not count as an emoji."
+    },
+    {
+      "file": "generic-title.md",
+      "name": "generic-title",
+      "expected": {
+        "title": null,
+        "description": "Template for a typical service written on Go.",
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "generic-title"
+          }
+        ]
+      },
+      "note": "The header of octomation/go-service and of untouched copies of the template: a generic heading gives null and a warning, and the description is read."
+    },
+    {
+      "file": "generic-title-case.md",
+      "name": "generic-title-case",
+      "expected": {
+        "title": null,
+        "description": "An untouched copy.",
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "generic-title"
+          }
+        ]
+      },
+      "note": "The generic word is compared case-insensitively."
+    },
+    {
+      "file": "generic-word-in-title.md",
+      "name": "generic-word-in-title",
+      "expected": {
+        "title": "Template Engine",
+        "description": "Renders templates.",
+        "diagnostics": []
+      },
+      "note": "Only a heading equal to a word of the list as a whole counts as generic."
+    },
+    {
+      "file": "control-characters.md",
+      "name": "control-characters",
+      "expected": {
+        "title": null,
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "not-a-line"
+          },
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "not-a-line"
+          }
+        ]
+      },
+      "note": "The general rule of the type: the character U+0007 (Cc) remains in the title and in the description, so neither value is a single-line string, and both are null with a warning."
+    },
+    {
+      "file": "badges-inline.md",
+      "name": "badges-inline",
+      "expected": {
+        "title": "pkg",
+        "description": "Go packages for everyday work.",
+        "diagnostics": []
+      },
+      "note": "Badges with inline URLs: after cleanup the block has no letters or digits, so it is skipped."
+    },
+    {
+      "file": "badges-reference.md",
+      "name": "badges-reference",
+      "expected": {
+        "title": "pkg",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "Badge links with references, as in the headers of real projects: the image with a reference is removed, the empty link is replaced with empty text, and the block is skipped. There is no other block before `##`."
+    },
+    {
+      "file": "image-only-block.md",
+      "name": "image-only-block",
+      "expected": {
+        "title": "Shot",
+        "description": "A picture is not the description.",
+        "diagnostics": []
+      },
+      "note": "A block of a single image is empty after cleanup."
+    },
+    {
+      "file": "short-links.md",
+      "name": "short-links",
+      "expected": {
+        "title": "Links",
+        "description": "See [the docs] and API for more, or the of the project.",
+        "diagnostics": []
+      },
+      "note": "A shortcut image is removed; a link with an empty reference and a link with a URL and a title are replaced with their text; a shortcut link `[text]` stays as is."
+    },
+    {
+      "file": "address-with-parenthesis.md",
+      "name": "address-with-parenthesis",
+      "expected": {
+        "title": "Wiki",
+        "description": "See Go and the for details.",
+        "diagnostics": []
+      },
+      "note": "A URL with one pair of nested parentheses is matched in full by the expressions of steps 6 and 8."
+    },
+    {
+      "file": "footnotes.md",
+      "name": "footnotes",
+      "expected": {
+        "title": "Notes",
+        "description": "Fast and small.",
+        "diagnostics": []
+      },
+      "note": "Footnote references are removed from the text."
+    },
+    {
+      "file": "autolink.md",
+      "name": "autolink",
+      "expected": {
+        "title": "harness",
+        "description": "The plan lives on the site: https://harness.octolab.org/.",
+        "diagnostics": []
+      },
+      "note": "An autolink is replaced with its URL without the angle brackets."
+    },
+    {
+      "file": "autolink-first.md",
+      "name": "autolink-first",
+      "expected": {
+        "title": "Site",
+        "description": "https://example.com/docs has the documentation.",
+        "diagnostics": []
+      },
+      "note": "Step 18: only a tag with a block name opens an HTML block. A paragraph that starts with an autolink is prose; step 9 removes the angle brackets of the autolink."
+    },
+    {
+      "file": "inline-tag-first.md",
+      "name": "inline-tag-first",
+      "expected": {
+        "title": "Kit",
+        "description": "Kit is a toolkit, documented online.",
+        "diagnostics": []
+      },
+      "note": "A paragraph that starts with an inline tag does not count as an HTML block; the tags `b` and `a` are removed, and their content stays."
+    },
+    {
+      "file": "inline-image-blocks.md",
+      "name": "inline-image-blocks",
+      "expected": {
+        "title": "Logo",
+        "description": "Logo is a drawing tool.",
+        "diagnostics": []
+      },
+      "note": "Blocks of a single image, of an image in a link and of a picture element start with a non-block tag; they are skipped because after cleanup they have no letters or digits. The last block starts with an `img` tag followed by text: it is the description."
+    },
+    {
+      "file": "html-block-names.md",
+      "name": "html-block-names",
+      "expected": {
+        "title": "Blocks",
+        "description": "<navigation> is a placeholder, not the nav element.",
+        "diagnostics": []
+      },
+      "note": "An HTML block is opened by a block name in any case, in an opening or closing tag, followed by a space, `/`, `>` or the end of the line. The exception of step 10 for one-letter names does not apply to step 18, so `<P ALIGN=\u2026>` opens a block. The name `navigation` only starts with the block name `nav`: it is prose, and the tag of the unknown element stays in the text. The HTML heading `<h2>` does not end the description area."
+    },
+    {
+      "file": "html-block.md",
+      "name": "html-block",
+      "expected": {
+        "title": "Sparkle",
+        "description": "The personal development framework and Personal Knowledge Management platform.",
+        "diagnostics": []
+      },
+      "note": "The header of withsparkle/service: an HTML block before the heading; `<sup>soon</sup>` is removed with its content; the HTML block after the heading is skipped by its first line."
+    },
+    {
+      "file": "html-inline.md",
+      "name": "html-inline",
+      "expected": {
+        "title": "Kit",
+        "description": "Press Ctrl+C to stop, and read the guide.",
+        "diagnostics": []
+      },
+      "note": "The tags `kbd`, `a`, `br` are removed, and their content stays; `sup` is removed with its content."
+    },
+    {
+      "file": "html-removed-elements.md",
+      "name": "html-removed-elements",
+      "expected": {
+        "title": "Elements",
+        "description": "Water is HO, area is m, inline art, and a comment.",
+        "diagnostics": []
+      },
+      "note": "The six named elements are removed with their content, with the name compared case-insensitively; a comment is removed too."
+    },
+    {
+      "file": "html-comment-multiline.md",
+      "name": "html-comment-multiline",
+      "expected": {
+        "title": "Comment",
+        "description": "Text shown.",
+        "diagnostics": []
+      },
+      "note": "A comment across two lines of a block: cleanup works on the joined text."
+    },
+    {
+      "file": "angle-brackets-in-prose.md",
+      "name": "angle-brackets-in-prose",
+      "expected": {
+        "title": "Generics",
+        "description": "Types like List<T> and Map<K, V> work when x < y, and <owner>/<name> is a placeholder.",
+        "diagnostics": []
+      },
+      "note": "Step 10 removes the tags of known elements only: other text in angle brackets stays."
+    },
+    {
+      "file": "comment-first.md",
+      "name": "comment-first",
+      "expected": {
+        "title": "Notes",
+        "description": "The description.",
+        "diagnostics": []
+      },
+      "note": "A line whose `s3` starts with `<!--` is a comment line: the whole line is a separator, including the text after `-->`."
+    },
+    {
+      "file": "block-tags-inside.md",
+      "name": "block-tags-inside",
+      "expected": {
+        "title": "Kit",
+        "description": "Kit is a toolkit for people and <P>robots</P>, <B>bold</B> or strong.",
+        "diagnostics": []
+      },
+      "note": "Tags of block elements inside the heading and inside the paragraph are removed, as inline ones are: an HTML block depends only on the start of the first line of the block. Names longer than one letter are compared case-insensitively, and one-letter names match only in lowercase: `<P>` and `<B>` stay in the text."
+    },
+    {
+      "file": "unknown-tags.md",
+      "name": "unknown-tags",
+      "expected": {
+        "title": "Tags",
+        "description": "Press Ctrl in a <my-widget> or a <li> item, x<sup>2 keeps the orphan tag, and known tags go.",
+        "diagnostics": []
+      },
+      "note": "Names of known elements are compared case-insensitively. Tags outside the two lists stay: `my-widget`, `li` and a lone `<sup>`. The element `sup` is removed only as a pair with its content, and it is not among the names whose tags are removed."
+    },
+    {
+      "file": "single-letter-tags.md",
+      "name": "single-letter-tags",
+      "expected": {
+        "title": "Generics",
+        "description": "Option<S> and Vec<U> keep the parameter, while old and new lose the tags.",
+        "diagnostics": []
+      },
+      "note": "One-letter names (`a`, `b`, `i`, `p`, `q`, `s`, `u`) match only in lowercase: a type parameter of one uppercase letter is not a tag."
+    },
+    {
+      "file": "case-dotted-and-dotless-i.md",
+      "name": "case-dotted-and-dotless-i",
+      "expected": {
+        "title": "Case",
+        "description": "A <d\u0131v>block</d\u0131v> and an <\u0130mg> stay as written, this does not.",
+        "diagnostics": []
+      },
+      "note": "\"Case-insensitive\" means folding ASCII letters only (see the definitions): the letter `i` has only the variants `i` and `I`. The characters U+0130 and U+0131 are other letters, and tags with them stay in the text. The flag `(?i)` in Python accepts them."
+    },
+    {
+      "file": "case-long-s-and-kelvin.md",
+      "name": "case-long-s-and-kelvin",
+      "expected": {
+        "title": "Folding",
+        "description": "<\u017fection>Long s and the Kelvin sign.</\u017fection>",
+        "diagnostics": []
+      },
+      "note": "\"Case-insensitive\" means folding ASCII letters only (see the definitions): the character U+017F is not equal to the letter `s`. The name `\u017fection` is not a block name: the first line is prose, not an HTML block, and the tags of the unknown element in it stay. The flag `(?i)` in RE2 and in Python and the flag `iu` in JavaScript would take the line for an HTML block and take the second paragraph as the description."
+    },
+    {
+      "file": "case-long-s-and-kelvin-inline.md",
+      "name": "case-long-s-and-kelvin-inline",
+      "expected": {
+        "title": "Folding",
+        "description": "Press <\u212abd>K</\u212abd> in <\u017fpan>span</\u017fpan> mode<\u017fup>1</\u017fup>, then Esc.",
+        "diagnostics": []
+      },
+      "note": "The characters U+212A and U+017F are not equal to the letters `k` and `s`: the tags `<\u212abd>` and `<\u017fpan>` are not removed, and the element `<\u017fup>` is not removed. The same names in ASCII uppercase are known: `<KBD>` is removed, and `<SUP>` is removed with its content."
+    },
+    {
+      "file": "generic-title-long-s.md",
+      "name": "generic-title-long-s",
+      "expected": {
+        "title": "\u017fervice",
+        "description": "Not a generic title: the first letter is U+017F.",
+        "diagnostics": []
+      },
+      "note": "The generic heading is compared case-insensitively for ASCII letters only (see the definitions): `\u017fervice` is not `Service`, and the title stays. A comparison through uppercase (`toUpperCase`, `str.upper`) would consider it generic."
+    },
+    {
+      "file": "entities.md",
+      "name": "entities",
+      "expected": {
+        "title": "Entities",
+        "description": "Fast and small \u00a9 2026 \u00a9 \u00a9 \u00a9 \u00a9 &unknown; &lt; &AMP; &#1114112; &#x110000; done\u2026",
+        "diagnostics": []
+      },
+      "note": "Named and numeric entities are decoded: decimal, and hexadecimal with `x` in either case; `&nbsp;` becomes an ordinary space after whitespace collapsing. One pass: `&amp;lt;` gives `&lt;`. An unknown name, a name in another case and a number above 10FFFF stay as is."
+    },
+    {
+      "file": "entity-surrogate.md",
+      "name": "entity-surrogate",
+      "expected": {
+        "title": "Surrogate",
+        "description": "A lone &#xD800; and &#56320; stay as written.",
+        "diagnostics": []
+      },
+      "note": "Numbers D800\u2013DFFF are surrogates, not Unicode scalar values: such an entity stays as is, as does a number above 10FFFF."
+    },
+    {
+      "file": "underscores-and-asterisks.md",
+      "name": "underscores-and-asterisks",
+      "expected": {
+        "title": "go_module",
+        "description": "The snake_case name and 2 * 3 keep their marks, old text, bold and italic lose them.",
+        "diagnostics": []
+      },
+      "note": "Backticks and `~~` pairs are removed; `_` between letters and `*` between spaces stay; emphasis markers are removed."
+    },
+    {
+      "file": "emphasis-edges.md",
+      "name": "emphasis-edges",
+      "expected": {
+        "title": "Edges",
+        "description": "Run go test ./... on .go files, keep my_var_1 and private, ab, 5 * 6, init and a trailing mark.",
+        "diagnostics": []
+      },
+      "note": "The rule of step 12 is simple on purpose, and this case pins its edges: `*` is removed if at least one neighbor is not white space (`*.go`, `a*b`); `_` is removed if at least one neighbor is neither a letter nor a digit (`_private`, `__init__`, `trailing_`)."
+    },
+    {
+      "file": "cyrillic.md",
+      "name": "cyrillic",
+      "expected": {
+        "title": "\u041d\u0430\u043f\u043e\u043c\u0438\u043d\u0430\u043d\u0438\u044f",
+        "description": "\u0418\u043c\u044f_\u0444\u0430\u0439\u043b\u0430 \u0438 \u0436\u0438\u0440\u043d\u044b\u0439 \u0442\u0435\u043a\u0441\u0442, \u0446\u0435\u043d\u0430 2 * 3, \u0430 \u043a\u0443\u0440\u0441\u0438\u0432 \u0440\u0430\u0441\u043a\u0440\u044b\u0442.",
+        "diagnostics": []
+      },
+      "note": "A letter is a character of category L in any script: `_` between Cyrillic letters stays."
+    },
+    {
+      "file": "no-paragraph.md",
+      "name": "no-paragraph",
+      "expected": {
+        "title": "harness",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "There is no block before the first heading of any level: the paragraph of the next section is not taken."
+    },
+    {
+      "file": "bare-hashes-end-scope.md",
+      "name": "bare-hashes-end-scope",
+      "expected": {
+        "title": "Scope",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "A line of hashes only (up to six) ends the description area."
+    },
+    {
+      "file": "hashtag-is-prose.md",
+      "name": "hashtag-is-prose",
+      "expected": {
+        "title": "Tags",
+        "description": "#golang is not a heading, so this line is the description.",
+        "diagnostics": []
+      },
+      "note": "A hash without a space after it does not end the area."
+    },
+    {
+      "file": "bold-line.md",
+      "name": "bold-line",
+      "expected": {
+        "title": "pulse",
+        "description": "pulse folds the trends of trendshift.io and GitHub into one page.",
+        "diagnostics": []
+      },
+      "note": "A bold line in the header is skipped as a block set entirely in emphasis; links are replaced with their text, and backticks are removed."
+    },
+    {
+      "file": "emphasis-blocks.md",
+      "name": "emphasis-blocks",
+      "expected": {
+        "title": "Tuna",
+        "description": "Bold opens the paragraph, and bold closes it",
+        "diagnostics": []
+      },
+      "note": "The comment is an HTML block; three blocks are entirely in emphasis; `***` has no letters after cleanup. The last block starts and ends with a `**` pair, but the same pair occurs between them: it is prose."
+    },
+    {
+      "file": "multi-line-emphasis.md",
+      "name": "multi-line-emphasis",
+      "expected": {
+        "title": "Motto",
+        "description": "Not a motto but a paragraph.",
+        "diagnostics": []
+      },
+      "note": "Emphasis is checked on the joined text of the block. The second block starts with `_` but does not end with it."
+    },
+    {
+      "file": "list-and-table.md",
+      "name": "list-and-table",
+      "expected": {
+        "title": "Toolbox",
+        "description": "A set of small tools.",
+        "diagnostics": []
+      },
+      "note": "Lists and a table are skipped by the first line of the block."
+    },
+    {
+      "file": "not-a-list.md",
+      "name": "not-a-list",
+      "expected": {
+        "title": "Flags",
+        "description": "-v prints the version, emphasis is not a list either.",
+        "diagnostics": []
+      },
+      "note": "A list marker is a character followed by a space; a hyphen attached to a word is prose."
+    },
+    {
+      "file": "numbers-not-list.md",
+      "name": "numbers-not-list",
+      "expected": {
+        "title": "Numbers",
+        "description": "1.5 times faster than before.",
+        "diagnostics": []
+      },
+      "note": "A digit, not a space, follows `1.`: this is not a numbered list."
+    },
+    {
+      "file": "table-without-leading-pipe.md",
+      "name": "table-without-leading-pipe",
+      "expected": {
+        "title": "Grid",
+        "description": "A grid of things.",
+        "diagnostics": []
+      },
+      "note": "A table without a leading pipe is recognized by the second line of the block."
+    },
+    {
+      "file": "setext-in-scope.md",
+      "name": "setext-in-scope",
+      "expected": {
+        "title": "Title",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "The block has a line other than the first made of hyphens only: it is an underlined heading. The area ends before this block, and the paragraph after it is not part of the description."
+    },
+    {
+      "file": "horizontal-rule.md",
+      "name": "horizontal-rule",
+      "expected": {
+        "title": "golangci-lint",
+        "description": "golangci-lint is a fast Go linters runner.",
+        "diagnostics": []
+      },
+      "note": "The block `---` has no letters or digits after cleanup: it is skipped."
+    },
+    {
+      "file": "link-definitions.md",
+      "name": "link-definitions",
+      "expected": {
+        "title": "Lib",
+        "description": "A library.",
+        "diagnostics": []
+      },
+      "note": "A block of footnote definitions only is skipped."
+    },
+    {
+      "file": "too-long.md",
+      "name": "too-long",
+      "expected": {
+        "title": "Sushi",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "too-long",
+            "detail": "426 characters"
+          }
+        ]
+      },
+      "note": "The first paragraph is longer than 400 characters: null and a warning, not a form error; the next paragraph is not taken."
+    },
+    {
+      "file": "exactly-400.md",
+      "name": "exactly-400",
+      "expected": {
+        "title": "Limit",
+        "description": "abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi.",
+        "diagnostics": []
+      },
+      "note": "Exactly 400 characters is within the limit."
+    },
+    {
+      "file": "long-source-short-result.md",
+      "name": "long-source-short-result",
+      "expected": {
+        "title": "Parts",
+        "description": "Read part 1, part 2, part 3, part 4, part 5, part 6.",
+        "diagnostics": []
+      },
+      "note": "The limit of 400 characters is counted on the result of cleanup, not on the source text of the block."
+    },
+    {
+      "file": "length-399-outside-bmp.md",
+      "name": "length-399-outside-bmp",
+      "expected": {
+        "title": "Limit",
+        "description": "abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdefghi abcdef\ud83d\ude80\ud83c\udf0d.",
+        "diagnostics": []
+      },
+      "note": "399 code points, two of them outside the BMP: in UTF-16 units this is 401. The length is counted in code points, so the paragraph is within the limit."
+    },
+    {
+      "file": "length-401-outside-bmp.md",
+      "name": "length-401-outside-bmp",
+      "expected": {
+        "title": "Limit",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "too-long",
+            "detail": "401 characters"
+          }
+        ]
+      },
+      "note": "401 code points: one over the limit."
+    },
+    {
+      "file": "tilde-fence-info.md",
+      "name": "tilde-fence-info",
+      "expected": {
+        "title": "Real",
+        "description": "Text after the fence.",
+        "diagnostics": []
+      },
+      "note": "A tilde fence is opened by a line matching `^(~{3,}).*$`: anything may follow the tildes, including words separated by spaces. The heading inside is a code line."
+    },
+    {
+      "file": "tilde-fence-info-in-scope.md",
+      "name": "tilde-fence-info-in-scope",
+      "expected": {
+        "title": "Widget",
+        "description": "Text.",
+        "diagnostics": []
+      },
+      "note": "The same fence inside the description area: a hash in it does not end the area."
+    },
+    {
+      "file": "tilde-fence-info-line-separator.md",
+      "name": "tilde-fence-info-line-separator",
+      "expected": {
+        "title": "Real",
+        "description": "Text after the fence.",
+        "diagnostics": []
+      },
+      "note": "U+2028 follows the tildes. The dot in the expressions is any character except U+000A: the line stays a fence. In JavaScript the dot does not match U+2028."
+    },
+    {
+      "file": "heading-with-line-separator.md",
+      "name": "heading-with-line-separator",
+      "expected": {
+        "title": "Wide screen",
+        "description": "Text shown.",
+        "diagnostics": []
+      },
+      "note": "U+2028 inside the heading and inside a comment: it does not split the line, the dot in `^#[ \\t]+(.*)$` and in `(?s)<!--.*?-->` matches it, and whitespace collapsing replaces it with U+0020."
+    },
+    {
+      "file": "line-separators-inside.md",
+      "name": "line-separators-inside",
+      "expected": {
+        "title": "Lines",
+        "description": "One line # not a heading > not a quote.",
+        "diagnostics": []
+      },
+      "note": "The README is split into lines on U+000A only. U+2028 and U+0085 stay inside the line: the hash after the first does not end the area, and the `>` after the second does not start a quote. `splitlines` in Python and splitting on `\\u2028` in JavaScript would give \"One line\"."
+    },
+    {
+      "file": "no-break-space-is-not-space.md",
+      "name": "no-break-space-is-not-space",
+      "expected": {
+        "title": "Spaces",
+        "description": "See https://example.com/a b and the <span class=\"x\">tag.",
+        "diagnostics": []
+      },
+      "note": "`\\s` in the expressions is exactly `[\\t\\n\\f\\r ]`; U+00A0 is not in it. In an autolink it is allowed in the URL (`[^\\s<>]*`), and the brackets are removed; after a tag name it is not a space (`(\\s[^<>]*)?`), and the opening tag stays. Whitespace collapsing in step 13 uses White_Space and replaces it with U+0020."
+    },
+    {
+      "file": "html-block-no-break-space.md",
+      "name": "html-block-no-break-space",
+      "expected": {
+        "title": "Div",
+        "description": "<div align=\"center\">Div with a no-break space is prose.",
+        "diagnostics": []
+      },
+      "note": "U+00A0 follows the block name, not `[\\s/>]` or the end of the line: no HTML block is opened, and the paragraph is prose."
+    },
+    {
+      "file": "definition-before-paragraph.md",
+      "name": "definition-before-paragraph",
+      "expected": {
+        "title": "Site",
+        "description": "Site is the paragraph after a definition.",
+        "diagnostics": []
+      },
+      "note": "A block of a single footnote definition is skipped."
+    },
+    {
+      "file": "definition-no-break-space.md",
+      "name": "definition-no-break-space",
+      "expected": {
+        "title": "Site",
+        "description": "Site is the paragraph after a definition.",
+        "diagnostics": []
+      },
+      "note": "`\\S` is the complement of `[\\t\\n\\f\\r ]`: U+00A0 after the colon matches `\\S`, so the line is a footnote definition. In JavaScript `\\S` does not match it, and this line would become the description."
+    },
+    {
+      "file": "quote-tab-heading.md",
+      "name": "quote-tab-heading",
+      "expected": {
+        "title": "Real",
+        "description": "Text.",
+        "diagnostics": []
+      },
+      "note": "After `>` one space U+0020 is removed, and only that. A tab stays, and the expanded form starts with it: the line does not match `^#[ \\t]+(.*)$`."
+    },
+    {
+      "file": "comment-multiline.md",
+      "name": "comment-multiline",
+      "expected": {
+        "title": "Widget",
+        "description": "Widget is visible.",
+        "diagnostics": []
+      },
+      "note": "A comment lasts from the line whose `s3` starts with `<!--` to the first line with `-->`, inclusive. An empty line does not end it: \"Another hidden line\" is a comment line, not a paragraph."
+    },
+    {
+      "file": "comment-before-heading.md",
+      "name": "comment-before-heading",
+      "expected": {
+        "title": "Real",
+        "description": "Text.",
+        "diagnostics": []
+      },
+      "note": "A comment line is never a heading."
+    },
+    {
+      "file": "comment-then-text.md",
+      "name": "comment-then-text",
+      "expected": {
+        "title": "Note",
+        "description": "Note keeps the line after a comment.",
+        "diagnostics": []
+      },
+      "note": "A one-line comment is a separator, like an empty line: the next line starts a new block."
+    },
+    {
+      "file": "comment-hides-scope-end.md",
+      "name": "comment-hides-scope-end",
+      "expected": {
+        "title": "Draft",
+        "description": "Draft goes on after the comment.",
+        "diagnostics": []
+      },
+      "note": "A heading inside a comment does not end the area."
+    },
+    {
+      "file": "comment-unclosed.md",
+      "name": "comment-unclosed",
+      "expected": {
+        "title": "Draft",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "A comment without `-->` lasts to the end of the file."
+    },
+    {
+      "file": "comment-in-code.md",
+      "name": "comment-in-code",
+      "expected": {
+        "title": "Code",
+        "description": "Text after the fence.",
+        "diagnostics": []
+      },
+      "note": "Comments and code blocks do not nest; whichever opens first applies: `<!--` inside a fence is a code line and does not open a comment, otherwise the comment would last to the end of the file."
+    },
+    {
+      "file": "comment-in-quote.md",
+      "name": "comment-in-quote",
+      "expected": {
+        "title": "Quote",
+        "description": "Quote does not open a comment. -->",
+        "diagnostics": []
+      },
+      "note": "The `s3` of a quote line starts with `>`, not `<!--`: no comment is opened."
+    },
+    {
+      "file": "comment-indented.md",
+      "name": "comment-indented",
+      "expected": {
+        "title": "Indent",
+        "description": "Indent keeps this text. -->",
+        "diagnostics": []
+      },
+      "note": "`s3` removes at most three spaces: after four, the line starts with a space, no comment is opened, and the block is skipped as an indented block."
+    },
+    {
+      "file": "comment-three-spaces.md",
+      "name": "comment-three-spaces",
+      "expected": {
+        "title": "Three",
+        "description": "Three spaces before a comment.",
+        "diagnostics": []
+      },
+      "note": "`s3` removes three spaces: the line opens a comment. The line with `-->` is entirely a comment line, including its tail."
+    },
+    {
+      "file": "comment-with-code-inside.md",
+      "name": "comment-with-code-inside",
+      "expected": {
+        "title": "Both",
+        "description": "Both rules agree here.",
+        "diagnostics": []
+      },
+      "note": "Fences inside a comment do not act as fences: lines 3\u20137 are comment lines."
+    },
+    {
+      "file": "fence-inside-comment.md",
+      "name": "fence-inside-comment",
+      "expected": {
+        "title": "Fence",
+        "description": "Fence text after the comment.",
+        "diagnostics": []
+      },
+      "note": "Comments and code blocks do not nest; whichever opens first applies: a fence line inside a comment does not act as a fence. The comment ends on the line with `-->`, and the paragraph after it is the description. If code blocks were searched before comments, the unclosed fence would make everything to the end of the file code."
+    },
+    {
+      "file": "setext-after-badges.md",
+      "name": "setext-after-badges",
+      "expected": {
+        "title": "Widget",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "A section with an underlined heading follows the badges directly: the area has ended, and there is no paragraph about the project. The text of the section does not become the description."
+    },
+    {
+      "file": "setext-after-paragraph.md",
+      "name": "setext-after-paragraph",
+      "expected": {
+        "title": "Widget",
+        "description": "Widget does one thing well.",
+        "diagnostics": []
+      },
+      "note": "The paragraph is found before the area ends."
+    },
+    {
+      "file": "setext-multiline.md",
+      "name": "setext-multiline",
+      "expected": {
+        "title": "Long",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "An underline is any line of the block except the first."
+    },
+    {
+      "file": "setext-trailing-spaces.md",
+      "name": "setext-trailing-spaces",
+      "expected": {
+        "title": "Trail",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "An underline is checked after `s3` and allows trailing spaces and tabs."
+    },
+    {
+      "file": "setext-single-dash.md",
+      "name": "setext-single-dash",
+      "expected": {
+        "title": "List",
+        "description": null,
+        "diagnostics": [
+          {
+            "field": "project.description",
+            "class": "warning",
+            "code": "no-paragraph"
+          }
+        ]
+      },
+      "note": "Literally by the rule: the second line of the block is a single hyphen, which is an underline. An empty list item ends the area just as a heading does."
+    },
+    {
+      "file": "rule-above-text.md",
+      "name": "rule-above-text",
+      "expected": {
+        "title": "Edges",
+        "description": "--- Edges keeps a rule above the text.",
+        "diagnostics": []
+      },
+      "note": "The first line of a block is never an underline, and `---` does not match a list: the block is prose, including the rule line."
+    },
+    {
+      "file": "underline-with-indent.md",
+      "name": "underline-with-indent",
+      "expected": {
+        "title": "Indent",
+        "description": "Indent keeps ===",
+        "diagnostics": []
+      },
+      "note": "After four spaces `s3` leaves a leading space: the line is neither an underline nor a table row."
+    },
+    {
+      "file": "equals-with-spaces.md",
+      "name": "equals-with-spaces",
+      "expected": {
+        "title": "Table",
+        "description": "Name = = =",
+        "diagnostics": []
+      },
+      "note": "`=` characters separated by spaces are not an underline (`^(=+|-+)[ \\t]*$`) and not a table row: `=` is not in `^[-|: \\t]+$`. The block is prose."
+    },
+    {
+      "file": "underline-mixed.md",
+      "name": "underline-mixed",
+      "expected": {
+        "title": "Mixed",
+        "description": "Name =-=",
+        "diagnostics": []
+      },
+      "note": "An underline is a line of `=` only or of `-` only, not a mix of them; `=-=` is not a table row either."
+    },
+    {
+      "file": "dashes-with-spaces.md",
+      "name": "dashes-with-spaces",
+      "expected": {
+        "title": "Rule",
+        "description": "Rule is described here.",
+        "diagnostics": []
+      },
+      "note": "Hyphens separated by spaces are not an underline, but the second line matches `^[-|: \\t]+$`: the block is skipped as a table, and the area continues."
+    },
+    {
+      "file": "emphasis-astral-neighbours.md",
+      "name": "emphasis-astral-neighbours",
+      "expected": {
+        "title": "W",
+        "description": "See \ud835\udc00_\ud835\udc01 and \ud840\udc00_\ud840\udc01 names.",
+        "diagnostics": []
+      },
+      "note": "The neighbors of `_` in step 12 are code points: U+1D400 and U+1D401, U+20000 and U+20001 are letters outside the BMP, both neighbors of each `_` are letters, and the character stays. An implementation that indexes by UTF-16 units sees half of a surrogate pair as the neighbor, not a letter, and removes the character: \"See \ud835\udc00\ud835\udc01 and \ud840\udc00\ud840\udc01 names.\"."
+    },
+    {
+      "file": "whitespace-feff-and-nel.md",
+      "name": "whitespace-feff-and-nel",
+      "expected": {
+        "title": "Widget\ufeff",
+        "description": "First.",
+        "diagnostics": []
+      },
+      "note": "White space is a character with the White_Space property. U+FEFF is not white space: it is not trimmed from the edge of the heading and stays in `title` (category Cf; the single-line string type accepts it). U+0085 is white space: a line of a single U+0085 is empty, and it ends the paragraph \"First.\". In JavaScript `trim()` and `\\s` read it the other way round, removing U+FEFF and not matching U+0085: the result would be \"Widget\" and a paragraph of two sentences."
+    }
+  ]
+}

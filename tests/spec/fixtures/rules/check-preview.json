@@ -1,0 +1,147 @@
+{
+  "rule": "`check` before a release: a preview instead of a record.",
+  "function": "core.check_preview(snapshot, channel, name)",
+  "input": "channel is the channel; name is the name in the hub, an input of the action; snapshot is the name of the snapshot in fixtures/snapshots/: the files of the working copy (README.md, docs/public/thumb.png, docs/public/icon.svg) and the API response about the repository. The response about the release does not get into the preview, even when the snapshot has it.",
+  "expected": "preview holds repository_id, repository, the project.* fields and those of thumb and icon that the channel carries. It has no keys profile, publisher, tag, sha, published_at, slogan and links; the channel adds the channel's fields known before a release. The record schema does not apply to the preview.",
+  "diagnostics": "diagnostics are pairs \"field + class\" of the diagnostics, only for the fields of the preview. Implementations are compared by field and class, order does not matter; code is a free label of the reference implementation.",
+  "cases": [
+    {
+      "name": "tap-thumb-and-icon",
+      "input": {
+        "channel": "homebrew-tap",
+        "name": "harness",
+        "snapshot": "lifeosm__harness/head"
+      },
+      "expected": {
+        "preview": {
+          "repository_id": 1475521890,
+          "repository": "lifeosm/harness",
+          "project": {
+            "name": "harness",
+            "title": "harness",
+            "about": "Dead simple harness for Claude Code and Codex.",
+            "description": "A thin harness for Claude Code and Codex that lets them improve on real practice: every session gets your verdict and a note, and next, a cause and the lessons turned into better rules, skills and prompts.",
+            "emoji": "\ud83e\udea2",
+            "url": "https://harness.octolab.org/",
+            "kind": null,
+            "theme": null,
+            "family": null,
+            "status": "active",
+            "archived": false,
+            "fork": false,
+            "upstream": null,
+            "license": "MIT"
+          },
+          "thumb": "thumb.png",
+          "icon": "icon.svg"
+        },
+        "diagnostics": [
+          {
+            "field": "project.kind",
+            "class": "warning",
+            "code": "no-declaration"
+          },
+          {
+            "field": "project.theme",
+            "class": "warning",
+            "code": "no-declaration"
+          }
+        ]
+      },
+      "note": "A working copy before a tag, in a channel that carries both media fields: both files in `docs/public/` are fit. No axis topics are declared: `kind` and `theme` are `null` with a warning of the diagnostics; `check` does not refuse because of this. The preview has no `profile`, `publisher`, `tag`, `sha`, `published_at`, `slogan` and `links`."
+    },
+    {
+      "name": "install-icon-only",
+      "input": {
+        "channel": "install",
+        "name": "pulse",
+        "snapshot": "octomation__pulse/head"
+      },
+      "expected": {
+        "preview": {
+          "repository_id": 653571204,
+          "repository": "octomation/pulse",
+          "project": {
+            "name": "pulse",
+            "title": "pulse",
+            "about": "The one point of view to all external activities.",
+            "description": "pulse folds the daily, weekly and monthly GitHub trends of trendshift.io and github.com/trending into one page on your computer that shows only the repositories you have not seen yet. Read a repository without leaving the page, keep what matters with a comment, and export your bookmarks with pulsectl.",
+            "emoji": "\ud83d\udcf0",
+            "url": "https://pulse.octolab.org/",
+            "kind": null,
+            "theme": null,
+            "family": null,
+            "status": "active",
+            "archived": false,
+            "fork": false,
+            "upstream": null,
+            "license": "MIT"
+          },
+          "icon": "icon.svg"
+        },
+        "diagnostics": [
+          {
+            "field": "project.kind",
+            "class": "warning",
+            "code": "no-declaration"
+          },
+          {
+            "field": "project.theme",
+            "class": "warning",
+            "code": "no-declaration"
+          }
+        ]
+      },
+      "note": "A channel without `thumb`: install carries only the icon. The preview has no `thumb` key, and no \"no file\" warning about it either, although `docs/public/thumb.png` is absent in the working copy: pairs about `thumb` come only from channels that carry it."
+    },
+    {
+      "name": "vanity-release-not-seen",
+      "input": {
+        "channel": "vanity",
+        "name": "go-module",
+        "snapshot": "octomation__go-module"
+      },
+      "expected": {
+        "preview": {
+          "repository_id": 190747443,
+          "repository": "octomation/go-module",
+          "project": {
+            "name": "go-module",
+            "title": null,
+            "about": "Template for a typical module written on Go.",
+            "description": "Template for a typical module written on Go.",
+            "emoji": "\ud83d\udcd0",
+            "url": "https://go-module.octolab.org/",
+            "kind": "template",
+            "theme": null,
+            "family": null,
+            "status": "active",
+            "archived": false,
+            "fork": false,
+            "upstream": null,
+            "license": "MIT"
+          },
+          "thumb": null
+        },
+        "diagnostics": [
+          {
+            "field": "project.theme",
+            "class": "warning",
+            "code": "no-declaration"
+          },
+          {
+            "field": "project.title",
+            "class": "warning",
+            "code": "generic-title"
+          },
+          {
+            "field": "thumb",
+            "class": "warning",
+            "code": "no-file"
+          }
+        ]
+      },
+      "note": "A channel without `icon`, and warnings on the fields of the preview: the README title is the generic word \"Module\" (`title` is `null`), there is no theme, no picture. The repository already has a release v1.0.0 with a name without a slogan; the working copy is checked before the next tag: `check` does not see the release, the preview has no release fields, and no pair about `slogan` is among the warnings. `kind` is `template` by the repository flag."
+    }
+  ]
+}

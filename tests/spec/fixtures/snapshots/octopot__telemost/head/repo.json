@@ -1,0 +1,16 @@
+{
+  "id": 1220236176,
+  "full_name": "octopot/telemost",
+  "description": "\ud83c\udf09 Telegram bridge for AI and automation.",
+  "homepage": "",
+  "topics": [],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

@@ -1,0 +1,245 @@
+{
+  "rule": "thumb is carried by vanity, skills and homebrew-tap, icon by homebrew-tap and install. Pairs about thumb and icon, both warnings and form errors, come only from channels that carry the field.",
+  "function": "core.for_channel({core, diagnostics}, channel)",
+  "input": "core is the block of the core (here one field and the media are kept of it), diagnostics is its whole list of diagnostics, as in the snapshot's expected.json.",
+  "diagnostics": "diagnostics are pairs \"field + class\" of the diagnostics. Implementations are compared by field and class, order does not matter; code and detail are free labels of the reference implementation, not part of the specification.",
+  "cases": [
+    {
+      "name": "vanity-no-files",
+      "input": {
+        "channel": "vanity",
+        "core": {
+          "repository_id": 1,
+          "thumb": null,
+          "icon": null
+        },
+        "diagnostics": [
+          {
+            "field": "project.theme",
+            "class": "warning",
+            "code": "no-declaration"
+          },
+          {
+            "field": "thumb",
+            "class": "warning",
+            "code": "no-file"
+          },
+          {
+            "field": "icon",
+            "class": "warning",
+            "code": "no-file"
+          }
+        ]
+      },
+      "expected": {
+        "core": {
+          "repository_id": 1,
+          "thumb": null
+        },
+        "diagnostics": [
+          {
+            "field": "project.theme",
+            "class": "warning",
+            "code": "no-declaration"
+          },
+          {
+            "field": "thumb",
+            "class": "warning",
+            "code": "no-file"
+          }
+        ]
+      },
+      "note": "vanity carries the picture and does not carry the icon: the record has no icon field and no warning about it."
+    },
+    {
+      "name": "vanity-bad-icon",
+      "input": {
+        "channel": "vanity",
+        "core": {
+          "repository_id": 1,
+          "thumb": "thumb.png",
+          "icon": null
+        },
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "forbidden-element",
+            "detail": "script"
+          }
+        ]
+      },
+      "expected": {
+        "core": {
+          "repository_id": 1,
+          "thumb": "thumb.png"
+        },
+        "diagnostics": []
+      },
+      "note": "A channel without the icon does not report a form error about the icon either: check does not refuse because of it."
+    },
+    {
+      "name": "skills-bad-thumb",
+      "input": {
+        "channel": "skills",
+        "core": {
+          "repository_id": 1,
+          "thumb": null,
+          "icon": "icon.svg"
+        },
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "wrong-size",
+            "detail": "1733x908"
+          }
+        ]
+      },
+      "expected": {
+        "core": {
+          "repository_id": 1,
+          "thumb": null
+        },
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "wrong-size",
+            "detail": "1733x908"
+          }
+        ]
+      },
+      "note": "skills carries the picture: the form error about it stays; a fit icon does not get into the record."
+    },
+    {
+      "name": "homebrew-tap-both",
+      "input": {
+        "channel": "homebrew-tap",
+        "core": {
+          "repository_id": 1,
+          "thumb": null,
+          "icon": null
+        },
+        "diagnostics": [
+          {
+            "field": "project.kind",
+            "class": "warning",
+            "code": "no-declaration"
+          },
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "wrong-size",
+            "detail": "1733x908"
+          },
+          {
+            "field": "icon",
+            "class": "warning",
+            "code": "no-file"
+          }
+        ]
+      },
+      "expected": {
+        "core": {
+          "repository_id": 1,
+          "thumb": null,
+          "icon": null
+        },
+        "diagnostics": [
+          {
+            "field": "project.kind",
+            "class": "warning",
+            "code": "no-declaration"
+          },
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "wrong-size",
+            "detail": "1733x908"
+          },
+          {
+            "field": "icon",
+            "class": "warning",
+            "code": "no-file"
+          }
+        ]
+      },
+      "note": "homebrew-tap carries both fields: the list does not change."
+    },
+    {
+      "name": "install-no-files",
+      "input": {
+        "channel": "install",
+        "core": {
+          "repository_id": 1,
+          "thumb": null,
+          "icon": null
+        },
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "warning",
+            "code": "no-file"
+          },
+          {
+            "field": "icon",
+            "class": "warning",
+            "code": "no-file"
+          },
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "expected": {
+        "core": {
+          "repository_id": 1,
+          "icon": null
+        },
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "warning",
+            "code": "no-file"
+          },
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "install carries the icon and does not carry the picture; pairs about other fields are not affected."
+    },
+    {
+      "name": "install-bad-thumb",
+      "input": {
+        "channel": "install",
+        "core": {
+          "repository_id": 1,
+          "thumb": null,
+          "icon": "icon.svg"
+        },
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "wrong-size",
+            "detail": "1733x908"
+          }
+        ]
+      },
+      "expected": {
+        "core": {
+          "repository_id": 1,
+          "icon": "icon.svg"
+        },
+        "diagnostics": []
+      },
+      "note": "A picture that is not fit does not concern a channel without the picture."
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "core": {
+    "repository_id": 1462596894,
+    "repository": "octopot/sushi",
+    "tag": null,
+    "sha": null,
+    "published_at": null,
+    "slogan": null,
+    "links": {
+      "release": null
+    },
+    "project": {
+      "title": "Sushi",
+      "about": "Dead simple prompt composer.",
+      "description": null,
+      "emoji": "\ud83c\udf63",
+      "url": "https://sushi.octolab.org/",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": "icon.svg"
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "too-long",
+      "detail": "564 characters"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    }
+  ]
+}

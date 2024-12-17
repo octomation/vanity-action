@@ -1,0 +1,19 @@
+{
+  "ref": "v0.0.1",
+  "ref_kind": "tag",
+  "taken_at": "2026-12-05T16:13:08Z",
+  "README.md": {
+    "present": true,
+    "size": 2212,
+    "github_readme_path": "README.md"
+  },
+  "docs/public/thumb.png": {
+    "present": false
+  },
+  "docs/public/og.png": {
+    "present": false
+  },
+  "docs/public/icon.svg": {
+    "present": false
+  }
+}

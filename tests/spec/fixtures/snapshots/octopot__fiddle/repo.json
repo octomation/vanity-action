@@ -1,0 +1,19 @@
+{
+  "id": 559652886,
+  "full_name": "octopot/fiddle",
+  "description": "\ud83c\udfbb The missing RSS manager.",
+  "homepage": "https://octopot.github.io/fiddle/",
+  "topics": [
+    "octolab",
+    "sparkle"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

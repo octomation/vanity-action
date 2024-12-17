@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.6.2",
+  "name": "v0.6.2 \u2014 Room to breathe.",
+  "published_at": "2026-11-27T18:25:27Z",
+  "prerelease": false,
+  "sha": "8b73de35768ff20dada7cd4930983e92c0513ba4",
+  "tag_object": "annotated",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 30,
+    "prerelease": 0,
+    "github_latest": "v0.6.2"
+  }
+}

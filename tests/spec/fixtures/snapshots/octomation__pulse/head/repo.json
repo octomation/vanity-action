@@ -1,0 +1,25 @@
+{
+  "id": 653571204,
+  "full_name": "octomation/pulse",
+  "description": "\ud83d\udcf0 The one point of view to all external activities.",
+  "homepage": "https://pulse.octolab.org/",
+  "topics": [
+    "activities",
+    "cli",
+    "github",
+    "go",
+    "news",
+    "octolab",
+    "tool",
+    "toolset"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

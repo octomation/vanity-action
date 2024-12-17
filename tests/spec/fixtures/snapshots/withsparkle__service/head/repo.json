@@ -1,0 +1,21 @@
+{
+  "id": 702211960,
+  "full_name": "withsparkle/service",
+  "description": "\u2728 Sparkle service.",
+  "homepage": "https://withsparkle.github.io/service/",
+  "topics": [
+    "backend",
+    "hacktoberfest",
+    "octolab",
+    "sparkle"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "AGPL-3.0"
+  },
+  "default_branch": "main",
+  "private": false
+}

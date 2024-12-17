@@ -1,0 +1,23 @@
+{
+  "id": 488924588,
+  "full_name": "octolab/config",
+  "description": "\ud83c\udf9b Configuration toolkit.",
+  "homepage": "https://go.octolab.org/toolkit/config",
+  "topics": [
+    "config",
+    "go",
+    "hacktoberfest",
+    "http",
+    "octolab",
+    "toolkit"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

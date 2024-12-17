@@ -1,0 +1,23 @@
+{
+  "id": 114891560,
+  "full_name": "octopot/passport",
+  "description": "\ud83d\udc6e Person Identifier as a Service.",
+  "homepage": "https://hugs.octolab.net",
+  "topics": [
+    "authentication",
+    "go",
+    "golang",
+    "identification",
+    "microservice",
+    "saas"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "master",
+  "private": false
+}

@@ -1,0 +1,22 @@
+{
+  "id": 202513229,
+  "full_name": "octolab/cli",
+  "description": "\ud83d\udcbe Toolkit for command line interfaces.",
+  "homepage": "https://go.octolab.org/toolkit/cli",
+  "topics": [
+    "cli",
+    "go",
+    "hacktoberfest",
+    "octolab",
+    "toolkit"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

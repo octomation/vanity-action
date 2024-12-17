@@ -1,0 +1,52 @@
+{
+  "core": {
+    "repository_id": 702211960,
+    "repository": "withsparkle/service",
+    "tag": null,
+    "sha": null,
+    "published_at": null,
+    "slogan": null,
+    "links": {
+      "release": null
+    },
+    "project": {
+      "title": "Sparkle",
+      "about": "Sparkle service.",
+      "description": "The personal development framework and Personal Knowledge Management platform.",
+      "emoji": "\u2728",
+      "url": "https://withsparkle.github.io/service/",
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "AGPL-3.0"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    }
+  ]
+}

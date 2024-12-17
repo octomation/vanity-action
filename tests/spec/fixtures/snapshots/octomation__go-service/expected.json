@@ -1,0 +1,57 @@
+{
+  "core": {
+    "repository_id": 256576533,
+    "repository": "octomation/go-service",
+    "tag": "v1.0.0-rc1",
+    "sha": "b6dcd5347af2b408eedda8967a49b4efb93c7856",
+    "published_at": "2023-11-20T05:40:09Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/octomation/go-service/releases/tag/v1.0.0-rc1"
+    },
+    "project": {
+      "title": null,
+      "about": "Template for a typical service written on Go.",
+      "description": "Template for a typical service written on Go.",
+      "emoji": "\ud83d\udcd0",
+      "url": "https://go-service.octolab.org/",
+      "kind": "template",
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.title",
+      "class": "warning",
+      "code": "generic-title"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

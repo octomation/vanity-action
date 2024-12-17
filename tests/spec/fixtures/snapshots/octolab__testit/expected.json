@@ -1,0 +1,62 @@
+{
+  "core": {
+    "repository_id": 333532788,
+    "repository": "octolab/testit",
+    "tag": "v0.2.0",
+    "sha": "d613a2e0851f9bce578aab3dff0aff26ffd46349",
+    "published_at": "2021-02-08T05:57:52Z",
+    "slogan": null,
+    "links": {
+      "release": "https://github.com/octolab/testit/releases/tag/v0.2.0"
+    },
+    "project": {
+      "title": "testit",
+      "about": "Extended testing toolset, taste it.",
+      "description": null,
+      "emoji": "\ud83d\udc68\u200d\ud83c\udf73",
+      "url": null,
+      "kind": null,
+      "theme": null,
+      "family": null,
+      "status": "active",
+      "archived": false,
+      "fork": false,
+      "upstream": null,
+      "license": "MIT"
+    },
+    "thumb": null,
+    "icon": null
+  },
+  "diagnostics": [
+    {
+      "field": "project.kind",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.theme",
+      "class": "warning",
+      "code": "no-declaration"
+    },
+    {
+      "field": "project.description",
+      "class": "warning",
+      "code": "no-paragraph"
+    },
+    {
+      "field": "thumb",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "icon",
+      "class": "warning",
+      "code": "no-file"
+    },
+    {
+      "field": "slogan",
+      "class": "warning",
+      "code": "no-slogan"
+    }
+  ]
+}

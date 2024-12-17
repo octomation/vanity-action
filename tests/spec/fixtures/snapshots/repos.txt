@@ -1,0 +1,32 @@
+# The projects of the snapshots: the 24 public repositories of the vanity
+# hub and the 11 repositories of the Homebrew tap, without duplicates: 29
+# repositories. Columns: the repository, the hubs whose lists name it.
+octomation/maintainer	vanity,homebrew-tap
+octopot/indexit	vanity,homebrew-tap
+tact-app/reminders	vanity,homebrew-tap
+octomation/pulse	vanity,homebrew-tap
+octolab/pkg	vanity
+octolab/cli	vanity
+octolab/config	vanity
+octomation/go-module	vanity
+octolab/breakit	vanity
+octopot/tablo	vanity
+octopot/fiddle	vanity
+octopot/forma	vanity
+octomation/go-service	vanity,homebrew-tap
+octomation/go-tool	vanity
+octopot/guard	vanity
+octolab/parallel	vanity
+octopot/passport	vanity
+octolab/propaganda	vanity
+octolab/protocol	vanity
+withsparkle/service	vanity,homebrew-tap
+octopot/telemost	vanity
+octolab/testit	vanity
+octolab/try	vanity
+octomation/tuna	vanity
+lifeosm/harness	homebrew-tap
+octopot/sushi	homebrew-tap
+kamilsk/godownloader	homebrew-tap
+kamilsk/go-tools	homebrew-tap
+kamilsk/golangci-lint	homebrew-tap

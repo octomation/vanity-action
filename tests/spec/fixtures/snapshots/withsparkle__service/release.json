@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.3.1",
+  "name": "v0.3.1",
+  "published_at": "2023-11-25T19:22:28Z",
+  "prerelease": false,
+  "sha": "c7b307a9152b848c1e740ecc08bd393ee6821294",
+  "tag_object": "annotated",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 11,
+    "prerelease": 0,
+    "github_latest": "v0.3.1"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "tag_name": "v0.4.2",
+  "name": "v0.4.2 \u2014 A steadier line to Telegram.",
+  "published_at": "2026-11-22T18:42:30Z",
+  "prerelease": false,
+  "sha": "9630246284a552c964867982f4cc302594bd71aa",
+  "tag_object": "annotated",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 12,
+    "prerelease": 0,
+    "github_latest": "v0.4.2"
+  }
+}

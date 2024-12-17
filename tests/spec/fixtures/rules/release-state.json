@@ -1,0 +1,372 @@
+{
+  "rule": "The state of the release fields \u2192 tag, sha, published_at, slogan, links.release. One rule for the profiles published and derived; published is never in the state \"no version\". In links.release the tag is percent-encoded.",
+  "function": "core.release_fields(repository, release)",
+  "input": "release is null when there is no version; otherwise tag_name is the tag, sha is the commit of the tag after dereferencing, published_at and name come from the GitHub release of this tag, or are null when there is no release.",
+  "diagnostics": "diagnostics are pairs \"field + class\" of the diagnostics (warnings and form errors). Implementations are compared on field and class; order does not matter. code and detail are free labels of the reference implementation, not part of the specification.",
+  "cases": [
+    {
+      "name": "tag-with-release",
+      "input": {
+        "repository": "octomation/maintainer",
+        "release": {
+          "tag_name": "v0.6.2",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-11-27T18:40:05Z",
+          "name": "v0.6.2 \u2014 Room to breathe."
+        }
+      },
+      "expected": {
+        "tag": "v0.6.2",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-11-27T18:40:05Z",
+        "slogan": "Room to breathe",
+        "links": {
+          "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
+        },
+        "diagnostics": []
+      },
+      "note": "A tag with a GitHub release: all fields are filled."
+    },
+    {
+      "name": "release-without-slogan",
+      "input": {
+        "repository": "octomation/go-module",
+        "release": {
+          "tag_name": "v0.2.0",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-03-01T10:00:00Z",
+          "name": "v0.2.0"
+        }
+      },
+      "expected": {
+        "tag": "v0.2.0",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-03-01T10:00:00Z",
+        "slogan": null,
+        "links": {
+          "release": "https://github.com/octomation/go-module/releases/tag/v0.2.0"
+        },
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "There is a release, but the name gave no slogan: null and a warning."
+    },
+    {
+      "name": "tag-without-release",
+      "input": {
+        "repository": "octolab/pkg",
+        "release": {
+          "tag_name": "v0.12.2",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": null,
+          "name": null
+        }
+      },
+      "expected": {
+        "tag": "v0.12.2",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": null,
+        "slogan": null,
+        "links": {
+          "release": null
+        },
+        "diagnostics": [
+          {
+            "field": "published_at",
+            "class": "warning",
+            "code": "no-release"
+          }
+        ]
+      },
+      "note": "A tag without a GitHub release: tag and sha are filled, the rest is null. One warning, on the field published_at; no warning about the slogan, because there is no release."
+    },
+    {
+      "name": "no-version",
+      "input": {
+        "repository": "octolab/pkg",
+        "release": null
+      },
+      "expected": {
+        "tag": null,
+        "sha": null,
+        "published_at": null,
+        "slogan": null,
+        "links": {
+          "release": null
+        },
+        "diagnostics": []
+      },
+      "note": "No version (only for a derived record): everything is null, no warnings."
+    },
+    {
+      "name": "time-with-offset",
+      "input": {
+        "repository": "octolab/try",
+        "release": {
+          "tag_name": "4.0.2",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-11-27T21:40:05+03:00",
+          "name": "4.0.2"
+        }
+      },
+      "expected": {
+        "tag": "4.0.2",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-11-27T18:40:05Z",
+        "slogan": null,
+        "links": {
+          "release": "https://github.com/octolab/try/releases/tag/4.0.2"
+        },
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "The time is converted to UTC; a tag without v is accepted."
+    },
+    {
+      "name": "time-with-fraction",
+      "input": {
+        "repository": "octolab/try",
+        "release": {
+          "tag_name": "4.0.2",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-11-27T18:40:05.999Z",
+          "name": "4.0.2"
+        }
+      },
+      "expected": {
+        "tag": "4.0.2",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-11-27T18:40:05Z",
+        "slogan": null,
+        "links": {
+          "release": "https://github.com/octolab/try/releases/tag/4.0.2"
+        },
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "Fractions of a second are dropped, not rounded."
+    },
+    {
+      "name": "time-offset-crosses-the-year",
+      "input": {
+        "repository": "octolab/try",
+        "release": {
+          "tag_name": "4.0.2",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-12-31T23:30:00-02:00",
+          "name": "4.0.2"
+        }
+      },
+      "expected": {
+        "tag": "4.0.2",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2027-01-01T01:30:00Z",
+        "slogan": null,
+        "links": {
+          "release": "https://github.com/octolab/try/releases/tag/4.0.2"
+        },
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      }
+    },
+    {
+      "name": "prerelease-tag",
+      "input": {
+        "repository": "octomation/go-service",
+        "release": {
+          "tag_name": "v1.0.0-rc1",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-02-02T02:02:02Z",
+          "name": "v1.0.0-rc1 \u2014 Release candidate."
+        }
+      },
+      "expected": {
+        "tag": "v1.0.0-rc1",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-02-02T02:02:02Z",
+        "slogan": "Release candidate",
+        "links": {
+          "release": "https://github.com/octomation/go-service/releases/tag/v1.0.0-rc1"
+        },
+        "diagnostics": []
+      },
+      "note": "The core accepts a pre-release."
+    },
+    {
+      "name": "tag-with-slash",
+      "input": {
+        "repository": "octolab/tools",
+        "release": {
+          "tag_name": "cmd/v1.2.0",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-02-02T02:02:02Z",
+          "name": "cmd/v1.2.0 \u2014 Subcommands."
+        }
+      },
+      "expected": {
+        "tag": "cmd/v1.2.0",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-02-02T02:02:02Z",
+        "slogan": "Subcommands",
+        "links": {
+          "release": "https://github.com/octolab/tools/releases/tag/cmd/v1.2.0"
+        },
+        "diagnostics": []
+      },
+      "note": "A slash in the address is not encoded."
+    },
+    {
+      "name": "tag-plain-punctuation",
+      "input": {
+        "repository": "octolab/tools",
+        "release": {
+          "tag_name": "release_1.0-rc.1",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-02-02T02:02:02Z",
+          "name": "release_1.0-rc.1"
+        }
+      },
+      "expected": {
+        "tag": "release_1.0-rc.1",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-02-02T02:02:02Z",
+        "slogan": null,
+        "links": {
+          "release": "https://github.com/octolab/tools/releases/tag/release_1.0-rc.1"
+        },
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "Period, underscore and hyphen are not encoded."
+    },
+    {
+      "name": "tag-outside-url-characters",
+      "input": {
+        "repository": "octolab/tools",
+        "release": {
+          "tag_name": "v1.0.0-\u03b2",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-02-02T02:02:02Z",
+          "name": "v1.0.0-\u03b2 \u2014 Beta."
+        }
+      },
+      "expected": {
+        "tag": "v1.0.0-\u03b2",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-02-02T02:02:02Z",
+        "slogan": "Beta",
+        "links": {
+          "release": "https://github.com/octolab/tools/releases/tag/v1.0.0-%CE%B2"
+        },
+        "diagnostics": []
+      },
+      "note": "The tag has a character outside ASCII, U+03B2: the two bytes of its UTF-8 form are percent-encoded, with hex digits in upper case. In the field tag and in the comparison with the release name the tag stays as is."
+    },
+    {
+      "name": "tag-with-plus",
+      "input": {
+        "repository": "octolab/tools",
+        "release": {
+          "tag_name": "v1.0.0+build.5",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-02-02T02:02:02Z",
+          "name": "v1.0.0+build.5 \u2014 Build metadata."
+        }
+      },
+      "expected": {
+        "tag": "v1.0.0+build.5",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-02-02T02:02:02Z",
+        "slogan": "Build metadata",
+        "links": {
+          "release": "https://github.com/octolab/tools/releases/tag/v1.0.0%2Bbuild.5"
+        },
+        "diagnostics": []
+      },
+      "note": "The character `+` is in the #URL pattern, but not in the list of unencoded characters: it is encoded."
+    },
+    {
+      "name": "tag-with-percent-and-at",
+      "input": {
+        "repository": "octolab/tools",
+        "release": {
+          "tag_name": "tool@1.0.0%",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-02-02T02:02:02Z",
+          "name": "tool@1.0.0%"
+        }
+      },
+      "expected": {
+        "tag": "tool@1.0.0%",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-02-02T02:02:02Z",
+        "slogan": null,
+        "links": {
+          "release": "https://github.com/octolab/tools/releases/tag/tool%401.0.0%25"
+        },
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "The character `%` is itself encoded, like any other byte outside the list."
+    },
+    {
+      "name": "tag-with-quote-and-braces",
+      "input": {
+        "repository": "octolab/tools",
+        "release": {
+          "tag_name": "v1.0.0-\"{x}\"",
+          "sha": "0123456789abcdef0123456789abcdef01234567",
+          "published_at": "2026-02-02T02:02:02Z",
+          "name": null
+        }
+      },
+      "expected": {
+        "tag": "v1.0.0-\"{x}\"",
+        "sha": "0123456789abcdef0123456789abcdef01234567",
+        "published_at": "2026-02-02T02:02:02Z",
+        "slogan": null,
+        "links": {
+          "release": "https://github.com/octolab/tools/releases/tag/v1.0.0-%22%7Bx%7D%22"
+        },
+        "diagnostics": [
+          {
+            "field": "slogan",
+            "class": "warning",
+            "code": "no-slogan"
+          }
+        ]
+      },
+      "note": "Characters the #URL pattern does not allow pass the type after encoding: the address is filled for any tag."
+    }
+  ]
+}

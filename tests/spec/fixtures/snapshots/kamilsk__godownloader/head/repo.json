@@ -1,0 +1,24 @@
+{
+  "id": 415391941,
+  "full_name": "kamilsk/godownloader",
+  "description": "\ud83d\udd27 The version with Homebrew.",
+  "homepage": "https://godownloader.octolab.org/",
+  "topics": [
+    "cli",
+    "go",
+    "golang",
+    "installer",
+    "tool"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": true,
+  "parent": {
+    "full_name": "goreleaser/godownloader"
+  },
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "extended",
+  "private": false
+}

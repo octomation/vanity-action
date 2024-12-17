@@ -1,0 +1,24 @@
+{
+  "id": 256576533,
+  "full_name": "octomation/go-service",
+  "description": "\ud83d\udcd0 Template for a typical service written on Go.",
+  "homepage": "https://go-service.octolab.org/",
+  "topics": [
+    "go",
+    "golang",
+    "hacktoberfest",
+    "octolab",
+    "quick-start",
+    "service",
+    "template"
+  ],
+  "is_template": true,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

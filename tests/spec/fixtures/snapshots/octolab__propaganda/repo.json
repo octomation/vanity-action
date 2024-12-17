@@ -1,0 +1,25 @@
+{
+  "id": 326183129,
+  "full_name": "octolab/propaganda",
+  "description": "\ud83d\udce2 HTTP-kit to propagate headers.",
+  "homepage": "https://go.octolab.org/propaganda",
+  "topics": [
+    "go",
+    "hacktoberfest",
+    "headers",
+    "http",
+    "middleware",
+    "module",
+    "octolab",
+    "round-trip"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "main",
+  "private": false
+}

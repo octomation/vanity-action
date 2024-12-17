@@ -1,0 +1,24 @@
+{
+  "id": 203407151,
+  "full_name": "octopot/tablo",
+  "description": "\ud83e\uddd0 The one point of view to all your task boards.",
+  "homepage": "",
+  "topics": [
+    "github",
+    "go",
+    "golang",
+    "kanban",
+    "octolab",
+    "service",
+    "trello"
+  ],
+  "is_template": false,
+  "archived": false,
+  "fork": false,
+  "parent": null,
+  "license": {
+    "spdx_id": "MIT"
+  },
+  "default_branch": "master",
+  "private": false
+}

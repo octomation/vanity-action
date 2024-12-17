@@ -1,0 +1,1020 @@
+{
+  "rule": "`describe`: what the command does with the record of a hub entity.",
+  "function": "core.record_transitions([{name, previous, version, snapshot}], package): version is artifact.version, snapshot is the loaded snapshot or None",
+  "input": "package is the action package that runs `describe`: channel; publisher is its name and version; schema is the schema it writes; accepts lists the schemas of the new contract it accepts (the current one and the older released ones). The install channel is not among them: install-action has no `describe` command. entities are the entities of one run: name is the name in the hub; previous is the previous record or null; artifact.version is the version tag of the hub artifact by the channel's rule, or null when the artifact names no version (see the release fields); snapshot is the name of the snapshot in fixtures/snapshots/ at this tag, or on the default branch when there is no version; null means the repository has no tag of this version.",
+  "expected": "Per entity: action is what is done with the record, record is the record after the run. written: there was no record, a derived record is written. replaced-by-derived: a previous record of an old generation, or a derived record, is replaced whole by a derived record. kept: a `published` record of the new contract stays as it was; `describe` does not touch it, whatever version it is on. skipped: the schema of the record is newer than the package accepts, the record is not touched. untouched: a refusal for the entity, the record stays as it was; refusal is the reason for the refusal, a free label of the reference implementation.",
+  "scope": "The core of the record is compared. For a derived record the expectation holds only the core: schema, profile, publisher and the fields of the definitions, and media by channel. The channel writes the channel's fields of such a record from the artifact, and the expectation does not hold them, even when the previous record carried them. For kept and skipped records the record is given whole, and the channel's fields in it carry over unchanged. Admission, signature, the check of the artifact and warnings are not part of these cases.",
+  "cases": [
+    {
+      "name": "no-record-version-with-release",
+      "input": {
+        "package": {
+          "channel": "homebrew-tap",
+          "publisher": "octomation/brew-action@v0.2.1",
+          "schema": 2,
+          "accepts": [
+            2
+          ]
+        },
+        "entities": [
+          {
+            "name": "pulse",
+            "previous": null,
+            "artifact": {
+              "version": "v0.2.1"
+            },
+            "snapshot": "octomation__pulse"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "pulse",
+          "action": "written",
+          "record": {
+            "schema": 2,
+            "profile": "derived",
+            "publisher": "octomation/brew-action@v0.2.1",
+            "repository_id": 653571204,
+            "repository": "octomation/pulse",
+            "tag": "v0.2.1",
+            "sha": "bc2aa33fec6ebbfa8dcaca34fce748ecd49b4180",
+            "published_at": "2026-11-23T19:49:00Z",
+            "slogan": "Change your mind",
+            "links": {
+              "release": "https://github.com/octomation/pulse/releases/tag/v0.2.1"
+            },
+            "project": {
+              "name": "pulse",
+              "title": "pulse",
+              "about": "The one point of view to all external activities.",
+              "description": "pulse folds the daily, weekly and monthly GitHub trends of trendshift.io and github.com/trending into one page on your computer that shows only the repositories you have not seen yet. Read a repository without leaving the page, keep what matters with a comment, and export your bookmarks with pulsectl.",
+              "emoji": "\ud83d\udcf0",
+              "url": "https://pulse.octolab.org/",
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": null,
+            "icon": "icon.svg"
+          }
+        }
+      ],
+      "note": "A derived record: there is no record, the package file names a version. The derived record is on the tag of this version: the tag has a GitHub release, so all five release fields are filled; README and files are taken at the tag. The tap carries both media fields: `thumb.png` is absent at the tag, so it is `null`; `icon.svg` is fit."
+    },
+    {
+      "name": "no-record-no-version",
+      "input": {
+        "package": {
+          "channel": "vanity",
+          "publisher": "octomation/vanity-action@v0.2.1",
+          "schema": 1,
+          "accepts": [
+            1
+          ]
+        },
+        "entities": [
+          {
+            "name": "breakit",
+            "previous": null,
+            "artifact": {
+              "version": null
+            },
+            "snapshot": "octolab__breakit/head"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "breakit",
+          "action": "written",
+          "record": {
+            "schema": 1,
+            "profile": "derived",
+            "publisher": "octomation/vanity-action@v0.2.1",
+            "repository_id": 327434701,
+            "repository": "octolab/breakit",
+            "tag": null,
+            "sha": null,
+            "published_at": null,
+            "slogan": null,
+            "links": {
+              "release": null
+            },
+            "project": {
+              "name": "breakit",
+              "title": "breakit",
+              "about": "Flexible mechanism to execute commands for a limited time.",
+              "description": null,
+              "emoji": "\u23f2",
+              "url": null,
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": null
+          }
+        }
+      ],
+      "note": "A derived record: there is no record, the vanity seed names no version. `tag`, `sha`, `published_at`, `slogan` and `links.release` are `null`; README and files are taken on the default branch. vanity has no `icon` field."
+    },
+    {
+      "name": "derived-readme-changed",
+      "input": {
+        "package": {
+          "channel": "vanity",
+          "publisher": "octomation/vanity-action@v0.2.1",
+          "schema": 1,
+          "accepts": [
+            1
+          ]
+        },
+        "entities": [
+          {
+            "name": "tuna",
+            "previous": {
+              "schema": 1,
+              "profile": "derived",
+              "publisher": "octomation/vanity-action@v0.2.0",
+              "repository_id": 1059208070,
+              "repository": "octomation/tuna",
+              "tag": null,
+              "sha": null,
+              "published_at": null,
+              "slogan": null,
+              "links": {
+                "release": null
+              },
+              "project": {
+                "name": "tuna",
+                "title": "tuna",
+                "about": "Dead simple prompt tuner.",
+                "description": null,
+                "emoji": "\ud83d\udc1f",
+                "url": null,
+                "kind": null,
+                "theme": null,
+                "family": null,
+                "status": "active",
+                "archived": false,
+                "fork": false,
+                "upstream": null,
+                "license": "MIT"
+              },
+              "thumb": null
+            },
+            "artifact": {
+              "version": null
+            },
+            "snapshot": "octomation__tuna/head"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "tuna",
+          "action": "replaced-by-derived",
+          "record": {
+            "schema": 1,
+            "profile": "derived",
+            "publisher": "octomation/vanity-action@v0.2.1",
+            "repository_id": 1059208070,
+            "repository": "octomation/tuna",
+            "tag": null,
+            "sha": null,
+            "published_at": null,
+            "slogan": null,
+            "links": {
+              "release": null
+            },
+            "project": {
+              "name": "tuna",
+              "title": "Tuna",
+              "about": "Dead simple prompt tuner.",
+              "description": "Tuna automates prompt engineering workflows. Write your prompts, define test queries, and instantly see how different models respond \u2014 all from the command line.",
+              "emoji": "\ud83d\udc1f",
+              "url": null,
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": null
+          }
+        }
+      ],
+      "note": "A derived record: a previous derived record. Since that record was written, the README on the branch got a capitalized title and a paragraph. The record is written whole again: `title` and `description` come from the new README, `publisher` is the package that writes now. The previous record is written by hand from the old README."
+    },
+    {
+      "name": "derived-on-version",
+      "input": {
+        "package": {
+          "channel": "homebrew-tap",
+          "publisher": "octomation/brew-action@v0.2.1",
+          "schema": 2,
+          "accepts": [
+            2
+          ]
+        },
+        "entities": [
+          {
+            "name": "sushi",
+            "previous": {
+              "schema": 2,
+              "profile": "derived",
+              "publisher": "octomation/brew-action@v0.2.0",
+              "repository_id": 1462596894,
+              "repository": "octopot/sushi",
+              "tag": "v0.3.1",
+              "sha": "6df5e45ea1e0ff2167dc666f9f183c86814bf9b0",
+              "published_at": "2026-11-24T15:34:35Z",
+              "slogan": "Out of your way",
+              "links": {
+                "release": "https://github.com/octopot/sushi/releases/tag/v0.3.1"
+              },
+              "project": {
+                "name": "sushi",
+                "title": "Sushi",
+                "about": "Dead simple prompt composer.",
+                "description": null,
+                "emoji": "\ud83c\udf63",
+                "url": "https://sushi.octolab.org/",
+                "kind": null,
+                "theme": null,
+                "family": null,
+                "status": "active",
+                "archived": false,
+                "fork": false,
+                "upstream": null,
+                "license": "MIT"
+              },
+              "thumb": null,
+              "icon": "icon.svg",
+              "package": "cask",
+              "service": null
+            },
+            "artifact": {
+              "version": "v0.3.1"
+            },
+            "snapshot": "octopot__sushi"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "sushi",
+          "action": "replaced-by-derived",
+          "record": {
+            "schema": 2,
+            "profile": "derived",
+            "publisher": "octomation/brew-action@v0.2.1",
+            "repository_id": 1462596894,
+            "repository": "octopot/sushi",
+            "tag": "v0.3.1",
+            "sha": "6df5e45ea1e0ff2167dc666f9f183c86814bf9b0",
+            "published_at": "2026-11-24T15:34:35Z",
+            "slogan": "Out of your way",
+            "links": {
+              "release": "https://github.com/octopot/sushi/releases/tag/v0.3.1"
+            },
+            "project": {
+              "name": "sushi",
+              "title": "Sushi",
+              "about": "Dead simple prompt composer.",
+              "description": null,
+              "emoji": "\ud83c\udf63",
+              "url": "https://sushi.octolab.org/",
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": null,
+            "icon": "icon.svg"
+          }
+        }
+      ],
+      "note": "A derived record: a previous derived record is on the artifact's version, and nothing changed in the repository. It does not stay as is, unlike a `published` record, because `publish` did not write it: a derived record is written whole again on every run, `publisher` is the package that writes now. The previous record is sushi from the examples of the tap's contract; the channel writes the tap's fields `package` and `service` of the new record from the package file, and the expectation does not hold them."
+    },
+    {
+      "name": "published-on-version",
+      "input": {
+        "package": {
+          "channel": "homebrew-tap",
+          "publisher": "octomation/brew-action@v0.2.1",
+          "schema": 2,
+          "accepts": [
+            2
+          ]
+        },
+        "entities": [
+          {
+            "name": "maintainer",
+            "previous": {
+              "schema": 2,
+              "profile": "published",
+              "publisher": "octomation/brew-action@v0.2.0",
+              "repository_id": 325270885,
+              "repository": "octolab/maintainer",
+              "tag": "v0.6.2",
+              "sha": "0f4c2d6e8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+              "published_at": "2026-11-27T18:20:00Z",
+              "slogan": "Room to breath",
+              "links": {
+                "release": "https://github.com/octolab/maintainer/releases/tag/v0.6.2"
+              },
+              "project": {
+                "name": "maintainer",
+                "title": "Maintainer",
+                "about": "Contribution assistant.",
+                "description": "Maintainer keeps your checkouts and your backlog in one place.",
+                "emoji": null,
+                "url": null,
+                "kind": "service",
+                "theme": "dev-workflow",
+                "family": "octolab",
+                "status": "experimental",
+                "archived": true,
+                "fork": true,
+                "upstream": "example/maintainer",
+                "license": null
+              },
+              "thumb": "thumb.png",
+              "icon": null,
+              "package": "formula",
+              "service": {
+                "url": null,
+                "open": "maintainer service open"
+              }
+            },
+            "artifact": {
+              "version": "v0.6.2"
+            },
+            "snapshot": "octomation__maintainer"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "maintainer",
+          "action": "kept",
+          "record": {
+            "schema": 2,
+            "profile": "published",
+            "publisher": "octomation/brew-action@v0.2.0",
+            "repository_id": 325270885,
+            "repository": "octolab/maintainer",
+            "tag": "v0.6.2",
+            "sha": "0f4c2d6e8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+            "published_at": "2026-11-27T18:20:00Z",
+            "slogan": "Room to breath",
+            "links": {
+              "release": "https://github.com/octolab/maintainer/releases/tag/v0.6.2"
+            },
+            "project": {
+              "name": "maintainer",
+              "title": "Maintainer",
+              "about": "Contribution assistant.",
+              "description": "Maintainer keeps your checkouts and your backlog in one place.",
+              "emoji": null,
+              "url": null,
+              "kind": "service",
+              "theme": "dev-workflow",
+              "family": "octolab",
+              "status": "experimental",
+              "archived": true,
+              "fork": true,
+              "upstream": "example/maintainer",
+              "license": null
+            },
+            "thumb": "thumb.png",
+            "icon": null,
+            "package": "formula",
+            "service": {
+              "url": null,
+              "open": "maintainer service open"
+            }
+          }
+        }
+      ],
+      "note": "A `published` record of the new contract, its `tag` equals the version of the package file. `describe` only does the initial filling of the hub: it does not touch a `published` record, and there is nothing to reread or rewrite in place. The previous record is written by hand so that every field differs from the value by the snapshot; the record stays the same whole, the tap's fields `package` and `service` too."
+    },
+    {
+      "name": "published-behind-artifact",
+      "input": {
+        "package": {
+          "channel": "skills",
+          "publisher": "octomation/skills-action@v0.3.1",
+          "schema": 2,
+          "accepts": [
+            2
+          ]
+        },
+        "entities": [
+          {
+            "name": "maintainer",
+            "previous": {
+              "schema": 2,
+              "profile": "published",
+              "publisher": "octomation/skills-action@v0.3.0",
+              "repository_id": 325270885,
+              "repository": "octomation/maintainer",
+              "tag": "v0.6.0",
+              "sha": "ab5d50e8722f87ce08781e2c34f920c485ee1cfd",
+              "published_at": "2026-11-26T17:06:22Z",
+              "slogan": "Reviews in one form",
+              "links": {
+                "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.0"
+              },
+              "project": {
+                "name": "maintainer",
+                "title": "I'm a maintainer",
+                "about": "Contribution assistant for open-source projects.",
+                "description": null,
+                "emoji": "\ud83d\udc68\u200d\ud83d\udd27",
+                "url": "https://maintainer.octolab.org/",
+                "kind": null,
+                "theme": null,
+                "family": null,
+                "status": "active",
+                "archived": false,
+                "fork": false,
+                "upstream": null,
+                "license": "MIT"
+              },
+              "thumb": null
+            },
+            "artifact": {
+              "version": "v0.6.2"
+            },
+            "snapshot": "octomation__maintainer"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "maintainer",
+          "action": "kept",
+          "record": {
+            "schema": 2,
+            "profile": "published",
+            "publisher": "octomation/skills-action@v0.3.0",
+            "repository_id": 325270885,
+            "repository": "octomation/maintainer",
+            "tag": "v0.6.0",
+            "sha": "ab5d50e8722f87ce08781e2c34f920c485ee1cfd",
+            "published_at": "2026-11-26T17:06:22Z",
+            "slogan": "Reviews in one form",
+            "links": {
+              "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.0"
+            },
+            "project": {
+              "name": "maintainer",
+              "title": "I'm a maintainer",
+              "about": "Contribution assistant for open-source projects.",
+              "description": null,
+              "emoji": "\ud83d\udc68\u200d\ud83d\udd27",
+              "url": "https://maintainer.octolab.org/",
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": null
+          }
+        }
+      ],
+      "note": "The `published` record is on v0.6.0, and the hub artifact was updated bypassing the new contract, it is already on v0.6.2. The subcase \"a `published` record lags behind the artifact\" is removed: `describe` does not touch a `published` record and does not replace it with a derived record. A mismatch between the version of the record and the artifact is a warning of the hub's check; the next publication clears it."
+    },
+    {
+      "name": "published-behind-artifact-no-tag",
+      "input": {
+        "package": {
+          "channel": "skills",
+          "publisher": "octomation/skills-action@v0.3.1",
+          "schema": 2,
+          "accepts": [
+            2
+          ]
+        },
+        "entities": [
+          {
+            "name": "maintainer",
+            "previous": {
+              "schema": 2,
+              "profile": "published",
+              "publisher": "octomation/skills-action@v0.3.0",
+              "repository_id": 325270885,
+              "repository": "octomation/maintainer",
+              "tag": "v0.6.0",
+              "sha": "ab5d50e8722f87ce08781e2c34f920c485ee1cfd",
+              "published_at": "2026-11-26T17:06:22Z",
+              "slogan": "Reviews in one form",
+              "links": {
+                "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.0"
+              },
+              "project": {
+                "name": "maintainer",
+                "title": "I'm a maintainer",
+                "about": "Contribution assistant for open-source projects.",
+                "description": null,
+                "emoji": "\ud83d\udc68\u200d\ud83d\udd27",
+                "url": "https://maintainer.octolab.org/",
+                "kind": null,
+                "theme": null,
+                "family": null,
+                "status": "active",
+                "archived": false,
+                "fork": false,
+                "upstream": null,
+                "license": "MIT"
+              },
+              "thumb": null
+            },
+            "artifact": {
+              "version": "v0.6.3"
+            },
+            "snapshot": null
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "maintainer",
+          "action": "kept",
+          "record": {
+            "schema": 2,
+            "profile": "published",
+            "publisher": "octomation/skills-action@v0.3.0",
+            "repository_id": 325270885,
+            "repository": "octomation/maintainer",
+            "tag": "v0.6.0",
+            "sha": "ab5d50e8722f87ce08781e2c34f920c485ee1cfd",
+            "published_at": "2026-11-26T17:06:22Z",
+            "slogan": "Reviews in one form",
+            "links": {
+              "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.0"
+            },
+            "project": {
+              "name": "maintainer",
+              "title": "I'm a maintainer",
+              "about": "Contribution assistant for open-source projects.",
+              "description": null,
+              "emoji": "\ud83d\udc68\u200d\ud83d\udd27",
+              "url": "https://maintainer.octolab.org/",
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": null
+          }
+        }
+      ],
+      "note": "The `published` record is on v0.6.0, the artifact file names v0.6.3, and the repository has no tag of this version. There is no \"no tag\" refusal: `describe` does not touch a `published` record and does not reach the artifact; the record stays as it was."
+    },
+    {
+      "name": "no-record-tag-without-release",
+      "input": {
+        "package": {
+          "channel": "vanity",
+          "publisher": "octomation/vanity-action@v0.2.1",
+          "schema": 1,
+          "accepts": [
+            1
+          ]
+        },
+        "entities": [
+          {
+            "name": "pkg",
+            "previous": null,
+            "artifact": {
+              "version": "v0.12.2"
+            },
+            "snapshot": "octolab__pkg/tags/v0.12.2"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "pkg",
+          "action": "written",
+          "record": {
+            "schema": 1,
+            "profile": "derived",
+            "publisher": "octomation/vanity-action@v0.2.1",
+            "repository_id": 202710504,
+            "repository": "octolab/pkg",
+            "tag": "v0.12.2",
+            "sha": "48e3b73f67d1e6d3f87b8e8862e03cb6e91c4d2a",
+            "published_at": null,
+            "slogan": null,
+            "links": {
+              "release": null
+            },
+            "project": {
+              "name": "pkg",
+              "title": "pkg",
+              "about": "Go packages.",
+              "description": null,
+              "emoji": "\ud83e\uddf0",
+              "url": "https://go.octolab.org",
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": null
+          }
+        }
+      ],
+      "note": "A derived record, the state \"a tag without a GitHub release\" of the release fields: `tag` and `sha` are filled, `published_at`, `links.release` and `slogan` are `null`. README and files are taken at the tag."
+    },
+    {
+      "name": "refusal-is-isolated",
+      "input": {
+        "package": {
+          "channel": "homebrew-tap",
+          "publisher": "octomation/brew-action@v0.2.1",
+          "schema": 2,
+          "accepts": [
+            2
+          ]
+        },
+        "entities": [
+          {
+            "name": "pulse",
+            "previous": null,
+            "artifact": {
+              "version": "v0.2.1"
+            },
+            "snapshot": "octomation__pulse"
+          },
+          {
+            "name": "sushi",
+            "previous": {
+              "schema": 2,
+              "profile": "derived",
+              "publisher": "octomation/brew-action@v0.2.0",
+              "repository_id": 1462596894,
+              "repository": "octopot/sushi",
+              "tag": "v0.3.1",
+              "sha": "6df5e45ea1e0ff2167dc666f9f183c86814bf9b0",
+              "published_at": "2026-11-24T15:34:35Z",
+              "slogan": "Out of your way",
+              "links": {
+                "release": "https://github.com/octopot/sushi/releases/tag/v0.3.1"
+              },
+              "project": {
+                "name": "sushi",
+                "title": "Sushi",
+                "about": "Dead simple prompt composer.",
+                "description": null,
+                "emoji": "\ud83c\udf63",
+                "url": "https://sushi.octolab.org/",
+                "kind": null,
+                "theme": null,
+                "family": null,
+                "status": "active",
+                "archived": false,
+                "fork": false,
+                "upstream": null,
+                "license": "MIT"
+              },
+              "thumb": null,
+              "icon": "icon.svg",
+              "package": "cask",
+              "service": null
+            },
+            "artifact": {
+              "version": "v0.3.2"
+            },
+            "snapshot": null
+          },
+          {
+            "name": "maintainer",
+            "previous": {
+              "schema": 2,
+              "profile": "published",
+              "publisher": "octomation/brew-action@v0.2.0",
+              "repository_id": 325270885,
+              "repository": "octolab/maintainer",
+              "tag": "v0.6.2",
+              "sha": "0f4c2d6e8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+              "published_at": "2026-11-27T18:20:00Z",
+              "slogan": "Room to breath",
+              "links": {
+                "release": "https://github.com/octolab/maintainer/releases/tag/v0.6.2"
+              },
+              "project": {
+                "name": "maintainer",
+                "title": "Maintainer",
+                "about": "Contribution assistant.",
+                "description": "Maintainer keeps your checkouts and your backlog in one place.",
+                "emoji": null,
+                "url": null,
+                "kind": "service",
+                "theme": "dev-workflow",
+                "family": "octolab",
+                "status": "experimental",
+                "archived": true,
+                "fork": true,
+                "upstream": "example/maintainer",
+                "license": null
+              },
+              "thumb": "thumb.png",
+              "icon": null,
+              "package": "formula",
+              "service": {
+                "url": null,
+                "open": "maintainer service open"
+              }
+            },
+            "artifact": {
+              "version": "v0.6.2"
+            },
+            "snapshot": "octomation__maintainer"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "pulse",
+          "action": "written",
+          "record": {
+            "schema": 2,
+            "profile": "derived",
+            "publisher": "octomation/brew-action@v0.2.1",
+            "repository_id": 653571204,
+            "repository": "octomation/pulse",
+            "tag": "v0.2.1",
+            "sha": "bc2aa33fec6ebbfa8dcaca34fce748ecd49b4180",
+            "published_at": "2026-11-23T19:49:00Z",
+            "slogan": "Change your mind",
+            "links": {
+              "release": "https://github.com/octomation/pulse/releases/tag/v0.2.1"
+            },
+            "project": {
+              "name": "pulse",
+              "title": "pulse",
+              "about": "The one point of view to all external activities.",
+              "description": "pulse folds the daily, weekly and monthly GitHub trends of trendshift.io and github.com/trending into one page on your computer that shows only the repositories you have not seen yet. Read a repository without leaving the page, keep what matters with a comment, and export your bookmarks with pulsectl.",
+              "emoji": "\ud83d\udcf0",
+              "url": "https://pulse.octolab.org/",
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": null,
+            "icon": "icon.svg"
+          }
+        },
+        {
+          "name": "sushi",
+          "action": "untouched",
+          "refusal": "no-tag",
+          "record": {
+            "schema": 2,
+            "profile": "derived",
+            "publisher": "octomation/brew-action@v0.2.0",
+            "repository_id": 1462596894,
+            "repository": "octopot/sushi",
+            "tag": "v0.3.1",
+            "sha": "6df5e45ea1e0ff2167dc666f9f183c86814bf9b0",
+            "published_at": "2026-11-24T15:34:35Z",
+            "slogan": "Out of your way",
+            "links": {
+              "release": "https://github.com/octopot/sushi/releases/tag/v0.3.1"
+            },
+            "project": {
+              "name": "sushi",
+              "title": "Sushi",
+              "about": "Dead simple prompt composer.",
+              "description": null,
+              "emoji": "\ud83c\udf63",
+              "url": "https://sushi.octolab.org/",
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": null,
+            "icon": "icon.svg",
+            "package": "cask",
+            "service": null
+          }
+        },
+        {
+          "name": "maintainer",
+          "action": "kept",
+          "record": {
+            "schema": 2,
+            "profile": "published",
+            "publisher": "octomation/brew-action@v0.2.0",
+            "repository_id": 325270885,
+            "repository": "octolab/maintainer",
+            "tag": "v0.6.2",
+            "sha": "0f4c2d6e8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+            "published_at": "2026-11-27T18:20:00Z",
+            "slogan": "Room to breath",
+            "links": {
+              "release": "https://github.com/octolab/maintainer/releases/tag/v0.6.2"
+            },
+            "project": {
+              "name": "maintainer",
+              "title": "Maintainer",
+              "about": "Contribution assistant.",
+              "description": "Maintainer keeps your checkouts and your backlog in one place.",
+              "emoji": null,
+              "url": null,
+              "kind": "service",
+              "theme": "dev-workflow",
+              "family": "octolab",
+              "status": "experimental",
+              "archived": true,
+              "fork": true,
+              "upstream": "example/maintainer",
+              "license": null
+            },
+            "thumb": "thumb.png",
+            "icon": null,
+            "package": "formula",
+            "service": {
+              "url": null,
+              "open": "maintainer service open"
+            }
+          }
+        }
+      ],
+      "note": "One run over three tap entities. The sushi package file names v0.3.2, and the repository has no tag of this version (the latest is v0.3.1): a refusal for this entity (a missing tag of the named version), its record stays as it was. The entities before and after it are handled as in the cases `no-record-version-with-release` (a derived record is written) and `published-on-version` (the `published` record stays as it was)."
+    },
+    {
+      "name": "schema-newer",
+      "input": {
+        "package": {
+          "channel": "skills",
+          "publisher": "octomation/skills-action@v0.3.1",
+          "schema": 2,
+          "accepts": [
+            2
+          ]
+        },
+        "entities": [
+          {
+            "name": "maintainer",
+            "previous": {
+              "schema": 3,
+              "profile": "published",
+              "publisher": "octomation/skills-action@v0.4.0",
+              "repository_id": 325270885,
+              "repository": "octolab/maintainer",
+              "tag": "v0.6.2",
+              "card": {
+                "about": "A shape the package does not know."
+              }
+            },
+            "artifact": {
+              "version": "v0.6.2"
+            },
+            "snapshot": "octomation__maintainer"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "maintainer",
+          "action": "skipped",
+          "record": {
+            "schema": 3,
+            "profile": "published",
+            "publisher": "octomation/skills-action@v0.4.0",
+            "repository_id": 325270885,
+            "repository": "octolab/maintainer",
+            "tag": "v0.6.2",
+            "card": {
+              "about": "A shape the package does not know."
+            }
+          }
+        }
+      ],
+      "note": "Skipped: the schema of the record is newer than the package knows (the package writes `schema: 2`). The record is skipped and stays as it was, even though the repository name in it is no longer current."
+    },
+    {
+      "name": "old-generation",
+      "input": {
+        "package": {
+          "channel": "homebrew-tap",
+          "publisher": "octomation/brew-action@v0.2.1",
+          "schema": 2,
+          "accepts": [
+            2
+          ]
+        },
+        "entities": [
+          {
+            "name": "harness",
+            "previous": {
+              "schema": 1,
+              "name": "harness",
+              "repository": "lifeosm/harness",
+              "title": "harness",
+              "emoji": "\ud83e\udea2",
+              "tagline": "Agents that learn from your real work.",
+              "summary": "Start Claude Code or Codex through harness: when the agent exits, you mark the session success, failure or wip, and harness keeps it as a note on your machine.",
+              "site": "https://harness.octolab.org/",
+              "changelog": null,
+              "kind": "tool",
+              "status": "active",
+              "icon": "icon.svg",
+              "og": "og.png",
+              "hub": {},
+              "publisher": "octomation/brew-action@v0.1.0"
+            },
+            "artifact": {
+              "version": "v0.2.3"
+            },
+            "snapshot": "lifeosm__harness"
+          }
+        ]
+      },
+      "expected": [
+        {
+          "name": "harness",
+          "action": "replaced-by-derived",
+          "record": {
+            "schema": 2,
+            "profile": "derived",
+            "publisher": "octomation/brew-action@v0.2.1",
+            "repository_id": 1475521890,
+            "repository": "lifeosm/harness",
+            "tag": "v0.2.3",
+            "sha": "6511eba0b3ec8de4040a4555044bed9979d2dffb",
+            "published_at": "2026-12-03T20:00:15Z",
+            "slogan": "The verdict in the resume list",
+            "links": {
+              "release": "https://github.com/lifeosm/harness/releases/tag/v0.2.3"
+            },
+            "project": {
+              "name": "harness",
+              "title": "harness",
+              "about": "Dead simple harness for Claude Code and Codex.",
+              "description": "A thin harness for Claude Code and Codex that lets them improve on real practice: every session gets your verdict and a note, and next, a cause and the lessons turned into better rules, skills and prompts.",
+              "emoji": "\ud83e\udea2",
+              "url": "https://harness.octolab.org/",
+              "kind": null,
+              "theme": null,
+              "family": null,
+              "status": "active",
+              "archived": false,
+              "fork": false,
+              "upstream": null,
+              "license": "MIT"
+            },
+            "thumb": "thumb.png",
+            "icon": "icon.svg"
+          }
+        }
+      ],
+      "note": "A derived record: a record of an old generation. The tap's `schema: 1` was written before the new contract; the package does not accept it as a record of the new contract. It is replaced whole by a derived record with `schema: 2`; nothing is taken from the previous record. `thumb.png` and `icon.svg` at the tag are fit."
+    }
+  ]
+}

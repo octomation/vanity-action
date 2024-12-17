@@ -1,0 +1,337 @@
+{
+  "note": "The target hypotheses laid over the snapshots: what changes in the core when the publishers declare the axes as topics with a prefix and add docs/public/thumb.png. The values of the axes come from two drafts (sources) with the disputed themes settled; the owner of the projects confirms them. The overlay changes no text (title, about, description). The target core is the reference implementation run over the snapshot: add_topics are added to the real topics, and thumb puts a file made from the snapshot's og.png where docs/public/thumb.png would be. The overlay of a project applies to all of its blocks: the main one, --head and --<tag>.",
+  "sources": {
+    "draft A": "the first draft of the axes: kind, theme, family; no status column",
+    "draft B": "the second draft of the axes: kind · theme · family · status",
+    "settled": "the disputed themes, settled"
+  },
+  "thumb_note": "thumb stands where the snapshot's ref has docs/public/og.png: as if the publisher had made thumb.png from it. from is the source file, actual its real size, resampled the size its copy is resampled to with `sips -z 630 1200 <og.png> --out <thumb.png>` (null: the copy as is, its size already fit). The file is stubs/core/media/<block>/thumb.png and is a fit picture. Resampling changes the aspect ratio from 1.9086 to 1.9048, invisible to the eye; it is a stand-in for mock-ups, not a picture the publisher must take.",
+  "projects": {
+    "octomation/maintainer": {
+      "add_topics": [
+        "kind--service",
+        "theme--dev-workflow",
+        "family--octolab"
+      ],
+      "draft": "draft A: the kind cli, service or tool; service, since its formula has a service block; dev-workflow; octolab",
+      "undeclared": {
+        "status": "draft A has no status"
+      },
+      "thumb": {
+        "from": "docs/public/og.png",
+        "actual": "1733x908",
+        "resampled": "1200x630"
+      }
+    },
+    "octopot/indexit": {
+      "add_topics": [
+        "kind--service",
+        "theme--knowledge",
+        "family--octolab"
+      ],
+      "draft": "draft A: the kind cli, service or tool; service, since its formula has a service block; knowledge; octolab",
+      "undeclared": {
+        "status": "draft A has no status"
+      },
+      "thumb": {
+        "from": "docs/public/og.png",
+        "actual": "1733x908",
+        "resampled": "1200x630"
+      }
+    },
+    "tact-app/reminders": {
+      "add_topics": [
+        "kind--service",
+        "theme--productivity",
+        "family--tact"
+      ],
+      "draft": "draft A: the kind service or tool; productivity; tact",
+      "undeclared": {
+        "status": "draft A has no status"
+      },
+      "thumb": {
+        "from": "docs/public/og.png",
+        "actual": "1200x630",
+        "resampled": null
+      }
+    },
+    "octomation/pulse": {
+      "add_topics": [
+        "kind--service",
+        "theme--dev-workflow",
+        "family--octolab"
+      ],
+      "draft": "draft A: the kind service or tool; the theme \"dev-workflow or productivity\", settled: dev-workflow; octolab",
+      "undeclared": {
+        "status": "draft A has no status"
+      },
+      "thumb": {
+        "from": "docs/public/og.png",
+        "actual": "1733x908",
+        "resampled": "1200x630"
+      }
+    },
+    "lifeosm/harness": {
+      "add_topics": [
+        "kind--cli",
+        "theme--agents",
+        "family--lifeos"
+      ],
+      "draft": "draft A: the kind cli or tool; cli; agents; lifeos",
+      "undeclared": {
+        "status": "draft A has no status"
+      }
+    },
+    "octopot/sushi": {
+      "add_topics": [
+        "kind--app",
+        "theme--agents",
+        "family--octolab"
+      ],
+      "draft": "draft A: the kind app; agents; octolab",
+      "undeclared": {
+        "status": "draft A has no status"
+      },
+      "thumb": {
+        "from": "docs/public/og.png",
+        "actual": "1733x908",
+        "resampled": "1200x630"
+      }
+    },
+    "octolab/pkg": {
+      "add_topics": [
+        "kind--library",
+        "theme--go-toolkit",
+        "family--octolab"
+      ],
+      "draft": "draft A: the kind library; go-toolkit; octolab",
+      "undeclared": {
+        "status": "draft A has no status"
+      }
+    },
+    "octolab/cli": {
+      "add_topics": [
+        "kind--library",
+        "theme--go-toolkit",
+        "family--octolab"
+      ],
+      "draft": "draft A: the kind library; go-toolkit; octolab",
+      "undeclared": {
+        "status": "draft A has no status"
+      }
+    },
+    "octolab/config": {
+      "add_topics": [
+        "kind--library",
+        "theme--go-toolkit",
+        "family--octolab"
+      ],
+      "draft": "draft A: the kind library; go-toolkit; octolab",
+      "undeclared": {
+        "status": "draft A has no status"
+      }
+    },
+    "octomation/go-module": {
+      "add_topics": [
+        "theme--go-toolkit",
+        "family--octolab"
+      ],
+      "draft": "draft A: the kind template, which comes from the flag is_template, so no topic kind--template is added; go-toolkit; octolab",
+      "undeclared": {
+        "status": "draft A has no status"
+      }
+    },
+    "withsparkle/service": {
+      "add_topics": [
+        "kind--service",
+        "theme--knowledge",
+        "family--sparkle"
+      ],
+      "draft": "draft B: service · knowledge? · sparkle · legacy or active?",
+      "undeclared": {
+        "status": "the draft names two values: \"legacy or active?\""
+      }
+    },
+    "octomation/go-service": {
+      "add_topics": [
+        "theme--go-toolkit",
+        "family--octolab"
+      ],
+      "draft": "draft B: template · go-toolkit · octolab · active? The kind comes from the flag is_template; the status active is the default, so no topic is added",
+      "undeclared": {}
+    },
+    "octomation/go-tool": {
+      "add_topics": [
+        "theme--go-toolkit",
+        "family--octolab"
+      ],
+      "draft": "draft B: template · go-toolkit · octolab · active? The kind comes from the flag is_template; the status active is the default, so no topic is added",
+      "undeclared": {}
+    },
+    "octomation/tuna": {
+      "add_topics": [
+        "kind--cli",
+        "theme--agents",
+        "family--octolab",
+        "status--experimental"
+      ],
+      "draft": "draft B: cli · \"dev-workflow or agents?\", settled: agents · octolab · experimental?",
+      "undeclared": {}
+    },
+    "octopot/telemost": {
+      "add_topics": [
+        "kind--service",
+        "theme--agents",
+        "family--octolab",
+        "status--legacy"
+      ],
+      "draft": "draft B: service · productivity?, settled: agents · octolab · legacy",
+      "undeclared": {}
+    },
+    "octopot/tablo": {
+      "add_topics": [
+        "kind--service",
+        "theme--productivity",
+        "family--octolab",
+        "status--legacy"
+      ],
+      "draft": "draft B: service · productivity? · octolab · legacy",
+      "undeclared": {}
+    },
+    "octopot/fiddle": {
+      "add_topics": [
+        "kind--cli",
+        "theme--knowledge",
+        "family--sparkle",
+        "status--legacy"
+      ],
+      "draft": "draft B: cli · knowledge?, settled: knowledge · sparkle · legacy?",
+      "undeclared": {}
+    },
+    "octopot/forma": {
+      "add_topics": [
+        "kind--service",
+        "theme--platform",
+        "family--hugs",
+        "status--legacy"
+      ],
+      "draft": "draft B: service · platform · hugs · legacy",
+      "undeclared": {}
+    },
+    "octopot/guard": {
+      "add_topics": [
+        "kind--service",
+        "theme--platform",
+        "family--hugs",
+        "status--legacy"
+      ],
+      "draft": "draft B: service · platform · hugs · legacy",
+      "undeclared": {}
+    },
+    "octopot/passport": {
+      "add_topics": [
+        "kind--service",
+        "theme--platform",
+        "family--hugs",
+        "status--legacy"
+      ],
+      "draft": "draft B: service · platform · hugs · legacy",
+      "undeclared": {}
+    },
+    "octolab/try": {
+      "add_topics": [
+        "kind--cli",
+        "theme--dev-workflow",
+        "family--octolab",
+        "status--legacy"
+      ],
+      "draft": "draft B: cli · the theme open, settled: dev-workflow · octolab · legacy?",
+      "undeclared": {}
+    },
+    "octolab/parallel": {
+      "add_topics": [
+        "kind--cli",
+        "theme--dev-workflow",
+        "family--octolab",
+        "status--legacy"
+      ],
+      "draft": "draft B: cli · the theme open, settled: dev-workflow · octolab · legacy?",
+      "undeclared": {}
+    },
+    "octolab/breakit": {
+      "add_topics": [
+        "kind--cli",
+        "theme--dev-workflow",
+        "family--octolab",
+        "status--legacy"
+      ],
+      "draft": "draft B: cli · the theme open, settled: dev-workflow · octolab · legacy?",
+      "undeclared": {}
+    },
+    "octolab/testit": {
+      "add_topics": [
+        "kind--cli",
+        "theme--go-toolkit",
+        "family--octolab",
+        "status--legacy"
+      ],
+      "draft": "draft B: cli · the theme open, settled: go-toolkit · octolab · legacy?",
+      "undeclared": {}
+    },
+    "octolab/protocol": {
+      "add_topics": [
+        "kind--library",
+        "theme--go-toolkit",
+        "family--octolab"
+      ],
+      "draft": "draft B: library · go-toolkit · octolab · legacy or active?",
+      "undeclared": {
+        "status": "the draft names two values: \"legacy or active?\""
+      }
+    },
+    "octolab/propaganda": {
+      "add_topics": [
+        "kind--library",
+        "theme--go-toolkit",
+        "family--octolab"
+      ],
+      "draft": "draft B: library · go-toolkit · octolab · legacy or active?",
+      "undeclared": {
+        "status": "the draft names two values: \"legacy or active?\""
+      }
+    },
+    "kamilsk/godownloader": {
+      "add_topics": [
+        "kind--cli",
+        "theme--go-toolkit"
+      ],
+      "draft": "draft B (forks): cli · go-toolkit · the fork origin comes from GitHub · legacy or archived?",
+      "undeclared": {
+        "family": "the draft gives the forks no family",
+        "status": "the draft names \"legacy or archived?\"; archived is a flag of GitHub, not a value of the axis"
+      }
+    },
+    "kamilsk/go-tools": {
+      "add_topics": [
+        "kind--cli",
+        "theme--go-toolkit"
+      ],
+      "draft": "draft B (forks): cli · go-toolkit · the fork origin comes from GitHub · legacy or archived?",
+      "undeclared": {
+        "family": "the draft gives the forks no family",
+        "status": "the draft names \"legacy or archived?\"; archived is a flag of GitHub, not a value of the axis"
+      }
+    },
+    "kamilsk/golangci-lint": {
+      "add_topics": [
+        "kind--cli",
+        "theme--go-toolkit"
+      ],
+      "draft": "draft B (forks): cli · go-toolkit · the fork origin comes from GitHub · legacy or archived?",
+      "undeclared": {
+        "family": "the draft gives the forks no family",
+        "status": "the draft names \"legacy or archived?\"; archived is a flag of GitHub, not a value of the axis"
+      }
+    }
+  }
+}

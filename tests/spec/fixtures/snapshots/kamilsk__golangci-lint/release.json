@@ -1,0 +1,14 @@
+{
+  "tag_name": "v1.57.1",
+  "name": "v1.57.1",
+  "published_at": "2024-03-24T19:03:11Z",
+  "prerelease": false,
+  "sha": "96665873d536b9e36bb4a2a0514e2d6c92c64e85",
+  "tag_object": "annotated",
+  "selection": {
+    "rule": "latest published_at among stable releases; a prerelease only when nothing is stable",
+    "stable": 43,
+    "prerelease": 1,
+    "github_latest": "v1.57.1"
+  }
+}

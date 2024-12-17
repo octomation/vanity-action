@@ -1,0 +1,24 @@
+{
+  "ref": "main",
+  "ref_kind": "default_branch",
+  "ref_sha": "3d225608ba07fa7f41ec06b41ecea9ffcca31f18",
+  "taken_at": "2026-12-05T16:58:43Z",
+  "README.md": {
+    "present": true,
+    "size": 8542,
+    "github_readme_path": "README.md"
+  },
+  "docs/public/thumb.png": {
+    "present": false
+  },
+  "docs/public/og.png": {
+    "present": true,
+    "size": 397316,
+    "width": 1733,
+    "height": 908
+  },
+  "docs/public/icon.svg": {
+    "present": true,
+    "size": 421
+  }
+}

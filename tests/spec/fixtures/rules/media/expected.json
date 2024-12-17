@@ -1,0 +1,968 @@
+{
+  "rule": "docs/public/thumb.png and docs/public/icon.svg \u2192 thumb, icon (the picture and the icon)",
+  "function": "core.thumb(bytes), core.icon(bytes)",
+  "diagnostics": "diagnostics are pairs \"field + class\" of the diagnostics. Implementations are compared by field and class; code and detail are free labels of the reference implementation, not part of the specification. Pairs about thumb and icon, both warnings and form errors, come only from channels that carry the field (channels.json).",
+  "padding": "pad_to: pad the file to this number of bytes before the check: PNG with zero bytes after IEND, SVG with spaces after the root element. So the cases of the size limit need no 2 MiB files in the repository.",
+  "thumb": [
+    {
+      "name": "2400x1260",
+      "file": "thumb-2400x1260.png",
+      "expected": {
+        "thumb": "thumb.png",
+        "diagnostics": []
+      },
+      "note": "The main size."
+    },
+    {
+      "name": "1200x630",
+      "file": "thumb-1200x630.png",
+      "expected": {
+        "thumb": "thumb.png",
+        "diagnostics": []
+      },
+      "note": "The allowed half size."
+    },
+    {
+      "name": "missing",
+      "file": null,
+      "expected": {
+        "thumb": null,
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "warning",
+            "code": "no-file"
+          }
+        ]
+      },
+      "note": "No file: null and a warning."
+    },
+    {
+      "name": "og-size",
+      "file": "thumb-1733x908.png",
+      "expected": {
+        "thumb": null,
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "wrong-size",
+            "detail": "1733x908"
+          }
+        ]
+      },
+      "note": "The size of today's og.png of maintainer, indexit, pulse and sushi: the file exists and is not fit, a form error."
+    },
+    {
+      "name": "portrait",
+      "file": "thumb-630x1200.png",
+      "expected": {
+        "thumb": null,
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "wrong-size",
+            "detail": "630x1200"
+          }
+        ]
+      },
+      "note": "The sides are swapped."
+    },
+    {
+      "name": "not-png",
+      "file": "thumb-not-png.png",
+      "expected": {
+        "thumb": null,
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "not-png"
+          }
+        ]
+      },
+      "note": "A JPEG named thumb.png."
+    },
+    {
+      "name": "first-chunk-not-ihdr",
+      "file": "thumb-first-chunk-not-ihdr.png",
+      "expected": {
+        "thumb": null,
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "not-png"
+          }
+        ]
+      },
+      "note": "The PNG signature is present, but the first chunk is not IHDR."
+    },
+    {
+      "name": "exactly-2-mib",
+      "file": "thumb-1200x630.png",
+      "expected": {
+        "thumb": "thumb.png",
+        "diagnostics": []
+      },
+      "note": "Exactly 2 097 152 bytes, within the limit. The file is padded with zeros to pad_to at the check.",
+      "pad_to": 2097152
+    },
+    {
+      "name": "over-2-mib",
+      "file": "thumb-1200x630.png",
+      "expected": {
+        "thumb": null,
+        "diagnostics": [
+          {
+            "field": "thumb",
+            "class": "form-error",
+            "code": "too-large",
+            "detail": "2097153 bytes"
+          }
+        ]
+      },
+      "note": "One byte over the limit.",
+      "pad_to": 2097153
+    }
+  ],
+  "icon": [
+    {
+      "name": "ok",
+      "file": "icon-ok.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "The gradient, the style and use refer only inside the file; after `url(` spaces and one quote are allowed; an animation of a harmless attribute is allowed."
+    },
+    {
+      "name": "missing",
+      "file": null,
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "warning",
+            "code": "no-file"
+          }
+        ]
+      },
+      "note": "No file: null and a warning."
+    },
+    {
+      "name": "xml-declaration",
+      "file": "icon-xml-declaration.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "The `<?xml \u2026?>` declaration is not a processing instruction."
+    },
+    {
+      "name": "script",
+      "file": "icon-script.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "forbidden-element",
+            "detail": "script"
+          }
+        ]
+      },
+      "note": "A script element."
+    },
+    {
+      "name": "script-uppercase",
+      "file": "icon-script-uppercase.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "forbidden-element",
+            "detail": "script"
+          }
+        ]
+      },
+      "note": "The element name is compared case-insensitively."
+    },
+    {
+      "name": "script-prefixed",
+      "file": "icon-script-prefixed.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "forbidden-element",
+            "detail": "script"
+          }
+        ]
+      },
+      "note": "Names are compared by local name: a prefix saves neither the root nor script."
+    },
+    {
+      "name": "foreign-object",
+      "file": "icon-foreign-object.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "forbidden-element",
+            "detail": "foreignobject"
+          }
+        ]
+      },
+      "note": "A foreignObject element."
+    },
+    {
+      "name": "onload-on-root",
+      "file": "icon-onload.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "event-attribute",
+            "detail": "onload"
+          }
+        ]
+      },
+      "note": "An event handler on the root element."
+    },
+    {
+      "name": "onclick-on-child",
+      "file": "icon-onclick-child.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "event-attribute",
+            "detail": "onclick"
+          }
+        ]
+      },
+      "note": "The attribute name is compared case-insensitively."
+    },
+    {
+      "name": "external-href",
+      "file": "icon-external-href.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "href"
+          }
+        ]
+      },
+      "note": "An external href."
+    },
+    {
+      "name": "external-xlink-href",
+      "file": "icon-external-xlink.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "href"
+          }
+        ]
+      },
+      "note": "xlink:href to another file."
+    },
+    {
+      "name": "external-src",
+      "file": "icon-external-src.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "src"
+          }
+        ]
+      },
+      "note": "An external src."
+    },
+    {
+      "name": "data-uri",
+      "file": "icon-data-uri.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "href"
+          }
+        ]
+      },
+      "note": "An href value may only start with `#`: an embedded data: picture is not fit either."
+    },
+    {
+      "name": "style-url",
+      "file": "icon-style-url.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "style element"
+          }
+        ]
+      },
+      "note": "An external url() in the text of a style element."
+    },
+    {
+      "name": "style-url-cdata",
+      "file": "icon-style-url-cdata.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "style element"
+          }
+        ]
+      },
+      "note": "The text of a style element in a CDATA section is the same text; the quote is followed by something other than `#`."
+    },
+    {
+      "name": "attribute-url",
+      "file": "icon-attribute-url.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "attribute fill"
+          }
+        ]
+      },
+      "note": "An external url() in a presentation attribute."
+    },
+    {
+      "name": "style-attribute-url",
+      "file": "icon-style-attribute-url.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "attribute style"
+          }
+        ]
+      },
+      "note": "An external url() in a style attribute."
+    },
+    {
+      "name": "url-character-reference",
+      "file": "icon-url-character-reference.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "attribute fill"
+          }
+        ]
+      },
+      "note": "The parse decides: the attribute value is taken after character references are expanded, `&#117;rl(` is `url(`."
+    },
+    {
+      "name": "url-spaces-and-quote",
+      "file": "icon-url-spaces-and-quote.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "`url(` is followed by optional spaces U+0020, at most one quote, optional spaces and the `#` sign: `url( ' #g')` is fit."
+    },
+    {
+      "name": "url-two-quotes",
+      "file": "icon-url-two-quotes.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "attribute fill"
+          }
+        ]
+      },
+      "note": "Two quotes stand before `#`: at most one is allowed."
+    },
+    {
+      "name": "text-mentions-url",
+      "file": "icon-text-mentions-url.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "`url(` and `@import` in the text of a text element: only attribute values and the text of style elements are checked."
+    },
+    {
+      "name": "css-import",
+      "file": "icon-import.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "css-import",
+            "detail": "style element"
+          }
+        ]
+      },
+      "note": "@import in the text of a style element."
+    },
+    {
+      "name": "css-import-in-attribute",
+      "file": "icon-import-attribute.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "css-import",
+            "detail": "attribute style"
+          }
+        ]
+      },
+      "note": "@import in a style attribute."
+    },
+    {
+      "name": "css-import-uppercase",
+      "file": "icon-uppercase-import.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "css-import",
+            "detail": "style element"
+          }
+        ]
+      },
+      "note": "The search is case-insensitive: `@Import`."
+    },
+    {
+      "name": "image-set",
+      "file": "icon-image-set.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "image-set",
+            "detail": "style element"
+          }
+        ]
+      },
+      "note": "`image-set(` carries an address without `url(`."
+    },
+    {
+      "name": "image-set-long-s",
+      "file": "icon-image-set-long-s.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "\"Case-insensitive\" folds only ASCII letters (see the definitions): `image-\u017fet(` with the sign U+017F is not `image-set(`, the file is fit."
+    },
+    {
+      "name": "image-set-in-attribute",
+      "file": "icon-image-set-attribute.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "image-set",
+            "detail": "attribute style"
+          }
+        ]
+      },
+      "note": "`image-set(` in an attribute value, in capitals and with a vendor prefix: a substring is searched."
+    },
+    {
+      "name": "css-escape",
+      "file": "icon-css-escape.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "backslash",
+            "detail": "attribute fill"
+          }
+        ]
+      },
+      "note": "The `\\` sign in an attribute value: the CSS escape sequence `u\\72l(` hides `url(`."
+    },
+    {
+      "name": "backslash-in-style",
+      "file": "icon-style-backslash.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "backslash",
+            "detail": "style element"
+          }
+        ]
+      },
+      "note": "The `\\` sign in the text of a style element."
+    },
+    {
+      "name": "backslash-in-plain-attribute",
+      "file": "icon-plain-attribute-backslash.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "backslash",
+            "detail": "attribute data-path"
+          }
+        ]
+      },
+      "note": "The `\\` sign is not fit in the value of any attribute without a namespace prefix, not only where CSS is expected."
+    },
+    {
+      "name": "backslash-in-prefixed-attribute",
+      "file": "icon-inkscape-filename.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "In an attribute with a prefix the `\\` sign is allowed: a Windows path in `inkscape:export-filename`, as the editor leaves it, does not spoil the file."
+    },
+    {
+      "name": "url-in-prefixed-attribute",
+      "file": "icon-prefixed-attribute-url.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "attribute label"
+          }
+        ]
+      },
+      "note": "The relaxation for attributes with a prefix covers only the `\\` sign: an external `url(` is not fit in the value of any attribute."
+    },
+    {
+      "name": "doctype",
+      "file": "icon-doctype.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "doctype"
+          }
+        ]
+      },
+      "note": "A DOCTYPE declaration, as graphics editors write it."
+    },
+    {
+      "name": "doctype-in-comment",
+      "file": "icon-doctype-in-comment.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "The characters `<!DOCTYPE` stand inside a comment: the file has no document type declaration. The parse decides, not a substring search."
+    },
+    {
+      "name": "processing-instruction",
+      "file": "icon-processing-instruction.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "processing-instruction",
+            "detail": "xml-stylesheet"
+          }
+        ]
+      },
+      "note": "An xml-stylesheet processing instruction after the XML declaration."
+    },
+    {
+      "name": "processing-instruction-inside",
+      "file": "icon-processing-instruction-inside.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "processing-instruction",
+            "detail": "render"
+          }
+        ]
+      },
+      "note": "A processing instruction inside the root element."
+    },
+    {
+      "name": "animate-href",
+      "file": "icon-animate-href.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "animated-href",
+            "detail": "href"
+          }
+        ]
+      },
+      "note": "An animation substitutes an address: attributeName with the value href."
+    },
+    {
+      "name": "animate-xlink-href",
+      "file": "icon-animate-xlink-href.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "animated-href",
+            "detail": "xlink:href"
+          }
+        ]
+      },
+      "note": "attributeName with the value xlink:href."
+    },
+    {
+      "name": "animate-href-other-prefix",
+      "file": "icon-animate-other-prefix.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "animated-href",
+            "detail": "x:href"
+          }
+        ]
+      },
+      "note": "The XLink namespace prefix may be any: attributeName whose value ends with `:href`."
+    },
+    {
+      "name": "animate-data-href",
+      "file": "icon-animate-data-href.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "The value `data-href` is not `href` and does not end with `:href`: the animation substitutes no address."
+    },
+    {
+      "name": "attribute-name-uppercase-value",
+      "file": "icon-attribute-name-uppercase-value.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "The value of `attributeName` is compared with `href` and with the ending `:href` case-sensitively: `HREF` is another attribute name, the animation substitutes no address. \"Case-insensitive\" in the rules of the picture and the icon applies to element and attribute names, not to this value."
+    },
+    {
+      "name": "xml-version-2",
+      "file": "icon-xml-version-2.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "xml-version",
+            "detail": "2.0"
+          }
+        ]
+      },
+      "note": "The declaration names version 2.0: the file is not XML 1.0."
+    },
+    {
+      "name": "xml-version-1-1",
+      "file": "icon-xml-version-1-1.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "xml-version",
+            "detail": "1.1"
+          }
+        ]
+      },
+      "note": "The declaration names version 1.1."
+    },
+    {
+      "name": "several-reasons-one-pair",
+      "file": "icon-several-reasons.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "event-attribute",
+            "detail": "onload"
+          }
+        ]
+      },
+      "note": "There are three reasons: an event attribute, a script element, an external reference. There is one pair \"field + class\"; the code names the first one found."
+    },
+    {
+      "name": "undeclared-prefix",
+      "file": "icon-unbound-prefix.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "undeclared-prefix",
+            "detail": "xlink"
+          }
+        ]
+      },
+      "note": "The xlink prefix is not declared: the file is well-formed XML 1.0, but every namespace prefix must be declared."
+    },
+    {
+      "name": "prefix-out-of-scope",
+      "file": "icon-prefix-out-of-scope.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "undeclared-prefix",
+            "detail": "xlink"
+          }
+        ]
+      },
+      "note": "The prefix is declared on a sibling element: a declaration applies to the element and its descendants."
+    },
+    {
+      "name": "undeclared-element-prefix",
+      "file": "icon-undeclared-element-prefix.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "undeclared-prefix",
+            "detail": "x"
+          }
+        ]
+      },
+      "note": "An undeclared prefix in an element name."
+    },
+    {
+      "name": "xml-prefix",
+      "file": "icon-xml-prefix.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "The xml prefix is declared by definition, a file does not declare it: `xml:space` and `xml:lang`, as graphics editors leave them, do not spoil the file."
+    },
+    {
+      "name": "uppercase-url",
+      "file": "icon-uppercase-url.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "external-reference",
+            "detail": "attribute fill"
+          }
+        ]
+      },
+      "note": "The search for `url(` is case-insensitive: `URL(` with an external address is not fit."
+    },
+    {
+      "name": "utf-8-bom",
+      "file": "icon-bom.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "A UTF-8 file with a byte order mark at the start is well-formed XML."
+    },
+    {
+      "name": "encoding-lowercase",
+      "file": "icon-encoding-lowercase.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "The encoding name in the declaration is case-insensitive."
+    },
+    {
+      "name": "latin-1",
+      "file": "icon-latin1.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "not-utf-8",
+            "detail": "bytes"
+          }
+        ]
+      },
+      "note": "An ISO-8859-1 file: the byte E9 is not UTF-8."
+    },
+    {
+      "name": "latin-1-declared",
+      "file": "icon-latin1-declared.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "not-utf-8",
+            "detail": "encoding ISO-8859-1"
+          }
+        ]
+      },
+      "note": "The declaration names ISO-8859-1, and all bytes of the file are ASCII, that is, valid UTF-8. Both conditions are needed: the bytes are valid UTF-8, and the declaration names no other encoding."
+    },
+    {
+      "name": "utf-16",
+      "file": "icon-utf16.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "not-utf-8",
+            "detail": "bytes"
+          }
+        ]
+      },
+      "note": "A UTF-16 file with a byte order mark."
+    },
+    {
+      "name": "root-not-svg",
+      "file": "icon-root-html.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "root-not-svg",
+            "detail": "html"
+          }
+        ]
+      },
+      "note": "The root element is html."
+    },
+    {
+      "name": "not-xml",
+      "file": "icon-not-xml.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "not-xml"
+          }
+        ]
+      },
+      "note": "The file does not parse as XML."
+    },
+    {
+      "name": "exactly-64-kib",
+      "file": "icon-ok.svg",
+      "expected": {
+        "icon": "icon.svg",
+        "diagnostics": []
+      },
+      "note": "Exactly 65 536 bytes, within the limit. The file is padded with spaces to pad_to at the check.",
+      "pad_to": 65536
+    },
+    {
+      "name": "over-64-kib",
+      "file": "icon-ok.svg",
+      "expected": {
+        "icon": null,
+        "diagnostics": [
+          {
+            "field": "icon",
+            "class": "form-error",
+            "code": "too-large",
+            "detail": "65537 bytes"
+          }
+        ]
+      },
+      "note": "One byte over the limit.",
+      "pad_to": 65537
+    }
+  ]
+}
