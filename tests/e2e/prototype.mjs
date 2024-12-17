@@ -79,7 +79,7 @@ if (command === 'check' && args.length === 3) {
   const gh = { rest: (...a) => fake.rest(...a), graphql: (...a) => fake.graphql(...a) }
   const result = await publish(
     { workspace: resolve(dir), token: 'offline', githubToken: 'offline', sourceTag: tag, callerRepository: repository, repositoryId: String(r.repo.id), catalog: CATALOG, name: '', packages: 'auto', dryRun: false, publisher: PUBLISHER, links: linksFile ? readFileSync(linksFile, 'utf8') : '' },
-    { catalogClient: gh, sourceClient: gh, releaseCommit: async () => rel.sha, cue: 'cue', warn: (m) => console.log(`warning: ${m}`) },
+    { catalogClient: gh, sourceClient: gh, releaseCommit: async () => rel.sha, warn: (m) => console.log(`warning: ${m}`) },
   )
   const after = fake.head().files
   const changed = Object.keys(after).filter((p) => !(p in files) || !Buffer.from(after[p]).equals(Buffer.from(files[p])))

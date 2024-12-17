@@ -113,7 +113,7 @@ const quiet = { log: () => {}, notice: () => {}, warn: () => {}, error: () => {}
 
 // runDescribe runs describe over a catalog of files; returns its outputs, the
 // catalog after it and the log.
-export async function runDescribe({ files, state = 'as-is', name = '', gate = GATE, cue = 'cue', private: closed = [] }) {
+export async function runDescribe({ files, state = 'as-is', name = '', gate = GATE, cue, private: closed = [] }) {
   const src = source({ state })
   // repositories the snapshot answers as private now
   for (const repository of closed) Object.assign(src.repos.get(repository).repo, { private: true, visibility: 'private' })
@@ -129,7 +129,7 @@ export async function runDescribe({ files, state = 'as-is', name = '', gate = GA
 
 // runPublish runs publish of one release: the repository's snapshot on the
 // tag, the artifact recorded for it, the catalog of files.
-export async function runPublish({ files, state = 'target', repository, tag, name = '', gate = GATE, cue = 'cue' }) {
+export async function runPublish({ files, state = 'target', repository, tag, name = '', gate = GATE, cue }) {
   const src = source({ state })
   const r = src.repos.get(repository)
   const rel = r.releases.get(tag)

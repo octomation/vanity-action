@@ -33,7 +33,8 @@ scripts/describe.mjs     describe: the cards of the catalog rewritten from GitHu
 scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card (vet)
 scripts/vet-bundle.mjs   builds vet.mjs, the byte check in one file for a catalog
 scripts/note.mjs         what a project provides, a port of changelog-action's note.mjs
-scripts/cue.mjs          cue v0.18.0, downloaded and checked by sha256; the vet of a card and of a catalog
+scripts/cue.mjs          cue v0.18.0, downloaded and checked by sha256; the same file in every hub action
+scripts/schema.mjs       schema/vanity.cue: the vet of a card and of a catalog
 scripts/release-note.mjs cd's check of this repository's own note and picture
 schema/vanity.cue        the contract: the entry, the card and the catalog as a whole
 skills/vanity-action/    the connection skill: AGENTS.md blocks, the workflow, check
@@ -51,8 +52,8 @@ docs/public/thumb.png    the picture of the project, rendered from docs/scripts/
 No npm dependencies and no build: the runner runs the sources on its own
 Node.js 24, so there is no `dist/` to keep in step. The site in `docs/` has
 dependencies of its own, in `docs/package.json`; the action never loads them. Node 22 or later and Go
-1.21 or later locally, with cue v0.18.0 on `PATH`; if it is missing, the
-tests download it like the action does. `scripts/packages.go` imports the
+1.21 or later locally, with cue v0.18.0 on `PATH` (or `CUE_BIN` naming it); if it is missing,
+the tests download it like the action does. `scripts/packages.go` imports the
 standard library only and runs in GOPATH mode, so it needs no `go.mod`.
 `package.json` ships `bin/`, `schema/` and `scripts/`: `npx` runs the entry
 command from them, and a catalog pins `schema/` with an npm dependency on a

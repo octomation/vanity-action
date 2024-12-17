@@ -16,14 +16,17 @@ import { canonical } from '../scripts/card.mjs'
 import { check } from '../scripts/check.mjs'
 import { checkBytes } from '../scripts/bytes.mjs'
 import { bundle } from '../scripts/vet-bundle.mjs'
-import { vetCatalog } from '../scripts/cue.mjs'
+import { ensureCue } from '../scripts/cue.mjs'
+import { vetCatalog } from '../scripts/schema.mjs'
 import { artifact, GATE, HERE, hubFiles, runDescribe, runPublish, source } from './e2e/offline.mjs'
 import { asIs, PUBLISHED, target } from './e2e/run.mjs'
 
 const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v)
 const json = (v) => JSON.parse(Buffer.isBuffer(v) ? v.toString('utf8') : v)
 const cardsOf = (files) => Object.keys(files).filter((p) => /^cards\/.+\/index\.json$/.test(p)).sort()
-const vet = (files) => vetCatalog('cue', new Map(Object.entries(files).map(([p, v]) => [p, Buffer.from(v)])))
+// the pinned cue, the runner's own or a download, as the action takes it
+const CUE = await ensureCue()
+const vet = (files) => vetCatalog(CUE, new Map(Object.entries(files).map(([p, v]) => [p, Buffer.from(v)])))
 const identity = (e) => JSON.stringify([e.name, e.module, e.version, e.commit, e.scope, e.packages])
 
 test('describe over the entries of as-is writes the cards of the catalog stub, one commit, and passes the check', async () => {
