@@ -7,14 +7,15 @@
 //       the working copy, the warnings and the refusals; writes nothing
 //   vanity-action link --tag vX.Y.Z [--path DIR] [--name NAME]
 //                      [--repository OWNER/NAME] [--link-file FILE]
-//       the link the catalog gives its neighbours for the module at the tag
-//       (CONTRACT §11): one JSON object, or nothing when there is none
+//       the link the catalog gives its neighbours for the module at the tag,
+//       as the action's command link writes it: one JSON object, or
+//       nothing when there is none
 //   vanity-action link --hub <catalog dir>
 //       the links of every public card of a catalog checkout, keyed by
 //       repository_id, for the initial fill of the neighbouring hubs
 //   vanity-action describe --hub <catalog dir> --gate <PUB_VANITY file>
 //                          [--links <channel>=<file>]... [--out DIR] [--name NAME]
-//       the initial fill of a catalog, run once and locally (CONTRACT §3):
+//       the initial fill of a catalog, run once and locally:
 //       derived cards with the neighbours of the links files, and the files
 //       of history of the versions the catalog held; writes to --out, or into
 //       the working copy; reads GitHub with GITHUB_TOKEN or GH_TOKEN
@@ -23,7 +24,7 @@
 //       package (repo.json, release.json, README.md, thumb.png), as the
 //       vanity channel carries it, with its diagnostics
 //   vanity-action vet [<catalog dir>]
-//       what cue cannot see in a catalog checkout (CONTRACT §7): canonical
+//       what cue cannot see in a catalog checkout: canonical
 //       ASCII bytes of every entry and card, thumb.png next to a card exactly
 //       when it says so; refuses a directory without modules/
 //   vanity-action entry [--path DIR] [--name NAME] ...

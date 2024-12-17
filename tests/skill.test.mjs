@@ -22,9 +22,9 @@ const OFFLINE = join(tmpdir(), 'vanity-action-no-remote')
 process.env.VANITY_ACTION_REMOTE = OFFLINE
 const SKILL = join(ROOT, 'skills/vanity-action')
 const [COMMON, VANITY] = OURS
-// VANITY_NEIGHBOURS: another directory with the blocks of the neighbour channels, <neighbour>/contract/agents-block.md
+// VANITY_NEIGHBOURS: another directory with the blocks of the neighbour channels, the same files as tests/skill/neighbours
 const NEIGHBOURS = process.env.VANITY_NEIGHBOURS
-const neighbour = (f) => block(readFileSync(NEIGHBOURS ? join(NEIGHBOURS, f.replace(/\.md$/, ''), 'contract/agents-block.md') : join(ROOT, 'tests/skill/neighbours', f), 'utf8'))
+const neighbour = (f) => block(readFileSync(join(NEIGHBOURS || join(ROOT, 'tests/skill/neighbours'), f), 'utf8'))
 const SKILLS = { brew: neighbour('homebrew-tap.md'), install: neighbour('install.md'), skills: neighbour('skills.md'), vanity: VANITY }
 const run = (text, channel) => insert(text, [COMMON, SKILLS[channel]]).text
 const text = (b, level = 2) => b.lines.map((l) => l.replace(/^(#{3,}) /, (_, h) => `${'#'.repeat(level + h.length - 2)} `)).join('\n')
