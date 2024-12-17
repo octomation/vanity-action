@@ -1,5 +1,8 @@
 <!doctype html>
-<!-- The source of public/og.png: render it with scripts/og.mjs. The panes on
+<!-- The source of public/thumb.png: render it with scripts/thumb.mjs at
+     1200×630 CSS pixels and a device scale of 2, a 2400×1260 PNG. The page
+     is laid out at 1733×908 and zoomed to the height of 630; the 2 pixels it
+     is wider are cut at the right edge, on the background. The panes on
      the right are the ones of the landing page (components/release.jsx,
      ReleaseStage), with the styles of app/brand.css and app/landing.css, held
      at the end of the run. -->
@@ -9,7 +12,8 @@
 <link rel="stylesheet" href="../app/brand.css">
 <link rel="stylesheet" href="../app/landing.css">
 <style>
-  html, body { margin: 0; width: 1733px; height: 908px; overflow: hidden; }
+  html { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body { margin: 0; width: 1733px; height: 908px; overflow: hidden; zoom: 0.693833; }
   body {
     position: relative; display: grid; grid-template-columns: 830px 1fr; align-items: center; padding: 0 0 0 96px; box-sizing: border-box;
     background: radial-gradient(110% 90% at 8% 0%, #ffffff 0%, #faf8f5 45%, #f1edf3 100%); color: #1e1830;
@@ -76,6 +80,6 @@
       <p class="va-tag"><span>⌁</span> indexit--v0.4.2</p>
     </section>
   </div></div>
-  <div class="version">v0.1.0</div>
+  <div class="version">v0.2.0</div>
 </body>
 </html>

@@ -10,18 +10,19 @@ publication would write it, and writes nothing. Catalog maintainers seed the
 catalog with it; module authors check their packages before a release.
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.1.0 \
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.0 \
   entry --path . --repository OWNER/NAME --packages all
 ```
 
 It needs Node.js 22 or later, Go 1.21 or later and `git`, and no install:
-`npx` runs the release from GitHub. Outside GitHub Actions, `--repository` is
-required.
+`npx` runs the release from GitHub. `--repository` defaults to
+`GITHUB_REPOSITORY`, then to the GitHub `origin` of `--path`; a plain
+directory without either needs it.
 
 ## Flags
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.1.0 entry --path . \
+npx --yes github:octomation/vanity-action#v0.2.0 entry --path . \
   [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] \
   [--branch B] [--visibility V] [--topics a,b] [--commit SHA] [--version vX.Y.Z]
 ```
@@ -31,7 +32,7 @@ npx --yes github:octomation/vanity-action#v0.1.0 entry --path . \
 | `--path` | `.` | the module: the root of a git checkout, or a plain directory with `--commit` |
 | `--name` | repository name | short name in the catalog |
 | `--packages` | `auto` | `auto`, `all` or `root`, as [the input](/packages/#auto-all-and-root) |
-| `--repository` | `GITHUB_REPOSITORY` | `OWNER/NAME`; required outside GitHub Actions |
+| `--repository` | `GITHUB_REPOSITORY`, then the GitHub `origin` | `OWNER/NAME`; required for a plain directory outside GitHub Actions |
 | `--branch` | from GitHub | the default branch |
 | `--visibility` | from GitHub | `public`, `private` or `internal` |
 | `--topics` | from GitHub | comma-separated topics; `''` for none |
@@ -46,14 +47,14 @@ Branch, visibility and topics not given on flags come from the repository on
 GitHub, read with `GITHUB_TOKEN` or `GH_TOKEN`:
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.1.0 \
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.0 \
   entry --path . --repository octopot/indexit
 ```
 
 Give all three to work offline:
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.1.0 entry --path . \
+npx --yes github:octomation/vanity-action#v0.2.0 entry --path . \
   --repository octopot/indexit --branch main --visibility public --topics go,telegram
 ```
 
@@ -68,23 +69,27 @@ needs `--commit`: the hash of the commit it holds, recorded in the entry.
 
 ## In a workflow
 
-`command: entry` prints the entry of the checked out module in a job, with
-the workflow’s token for the metadata:
+Since v0.2.0 the action has no `command: entry`: `command: check` prints the
+entry of the checked out module in a job, with the preview of its card, and
+needs the tag the next release will get:
 
 ```yaml
-- name: Print the entry
-  id: entry
-  uses: octomation/vanity-action@v0.1.0
+- name: Check the module
+  id: check
+  uses: octomation/vanity-action@v0.2.0
   with:
-    command: entry
+    command: check
+    catalog-repository: octolab/vanity
+    source-tag: v1.2.3
     packages: all
 - run: echo "${ENTRY_PATH}"
   env:
-    ENTRY_PATH: ${{ steps.entry.outputs.entry-path }}
+    ENTRY_PATH: ${{ steps.check.outputs.entry-path }}
 ```
 
-It sets the outputs `decision` (`entry`), `module`, `name` and `entry-path`,
-and writes the step summary.
+It sets the outputs `decision` (`pass` or `refuse`), `module`, `name`,
+`entry-path` and `card-path`, and writes the step summary. On the command
+line, `vanity-action check --tag vX.Y.Z` prints the same.
 
 ## Exit codes
 

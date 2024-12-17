@@ -1,14 +1,14 @@
 ---
 title: Get started
-description: Publish a Go module to go.octolab.org with its next release, step by step. The module path, the Releaser secrets, a signing key GitHub knows, the job in the release workflow, and the first signed tag.
+description: Publish a Go module to go.octolab.org with its next release, step by step. The module path, the Releaser secrets and the admission, a signing key GitHub knows, the job in the release workflow, and the first signed tag.
 ---
 
 # Get started
 
 By the end of this page, your module’s next release tag puts it on
 `go.octolab.org`: `go get go.octolab.org/<path>@vX.Y.Z` resolves to your
-repository, and the catalog has your entry. It takes five steps, and the
-first three are done once per repository.
+repository, and the catalog has your entry and your module's card. It takes
+five steps, and the first three are done once per repository.
 
 ## 1. Declare the module path
 
@@ -24,7 +24,7 @@ repository, and nested modules are not. From major version 2, the
 path ends in the major version, as Go requires: `go.octolab.org/toolset/indexit/v2`
 for `v2.x.y` releases.
 
-## 2. Make the Releaser credentials available
+## 2. Make the Releaser credentials available, and get admitted
 
 The action writes to [octolab/vanity](https://github.com/octolab/vanity) with
 a token of the OctoLab Releaser GitHub App, minted in the job from two secrets:
@@ -39,6 +39,18 @@ repository can see them in **Settings → Secrets and variables → Actions**.
 Elsewhere, ask a catalog maintainer. Without them the job warns and ends
 green, so a release never fails for want of them; see
 [Publish from a module](/publish/#without-the-credentials).
+
+The catalog admits a module by the organization variable `PUB_VANITY`: its
+name, the repository name by default, maps to the id of your repository. An
+owner of octolab adds it once; a release before that fails with the command
+that does it, and a rerun of the job publishes. See
+[The card and the gate](/card/#the-gate).
+
+Optionally, describe the module for its card on the catalog's site: the
+repository's description on GitHub as `<emoji> <what it is>`, an https
+homepage, and a picture `docs/public/thumb.png` of 2400×1260. The same set
+serves the announcements of
+[changelog-action](https://changelog-action.octolab.org/).
 
 ## 3. Sign your tags with a key GitHub knows
 
@@ -94,6 +106,8 @@ release job:
         if: steps.preflight.outputs.ready == 'true'
         uses: actions/setup-go@v7.0.0
         with: { go-version: 1.27.4, cache: false }
+      # no permission-* inputs: the token inherits Variables: read, which
+      # the gate needs to read PUB_VANITY
       - name: Mint the catalog token
         if: steps.preflight.outputs.ready == 'true'
         id: catalog
@@ -103,12 +117,12 @@ release job:
           private-key: ${{ secrets.OCTOLAB_RELEASER_KEY }}
           owner: octolab
           repositories: vanity
-          permission-contents: write
       - name: Publish the module to go.octolab.org
         if: steps.preflight.outputs.ready == 'true'
-        uses: octomation/vanity-action@v0.1.0
+        uses: octomation/vanity-action@v0.2.0
         with:
           token: ${{ steps.catalog.outputs.token }}
+          catalog-repository: octolab/vanity
           packages: all
           # name: ecosystem/tablo # when the repository name is taken or doesn't fit
 ```
@@ -124,14 +138,16 @@ git push origin v0.4.2
 ```
 
 The job’s step summary names the module, the decision, the scope, the number
-of packages and the catalog tag:
+of packages, the catalog tag and the card:
 
 | Module | Decision | Scope | Packages | Catalog tag |
 |:--|:--|:--|--:|:--|
 | `go.octolab.org/toolset/indexit` v0.4.2 | publish | all | 3 | indexit--v0.4.2 |
 
+Card: `cards/indexit/index.json`
+
 In octolab/vanity, `main` has a new commit `chore(indexit): publish v0.4.2`
-signed by the App, tagged `indexit--v0.4.2`. Once the catalog deploys its
+signed by the App, with the entry and the card, tagged `indexit--v0.4.2`. Once the catalog deploys its
 pages, the import path resolves:
 
 ```sh

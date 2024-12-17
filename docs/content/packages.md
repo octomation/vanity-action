@@ -83,5 +83,5 @@ release.
 ## Check it before a release
 
 Print the entry of a checkout with the [entry command](/entry-command/), or
-run the action with `command: entry` in a workflow. Both list the packages
+run the action with `command: check` in a workflow. Both list the packages
 exactly as a publication would, and write nothing.

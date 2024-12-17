@@ -13,6 +13,7 @@ export default {
   packages: 'Which packages are listed',
   referenceGroup: { title: 'Reference', type: 'separator' },
   entry: 'The entry and the catalog',
+  card: 'The card and the gate',
   reference: 'Inputs and outputs',
   'entry-command': 'Print an entry',
   troubleshooting: 'Troubleshooting',

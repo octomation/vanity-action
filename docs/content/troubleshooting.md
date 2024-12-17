@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: What each warning, notice and error of the action means and how to fix it. Credentials, the release tag and its signature, the module path and major version, names, frozen releases and the catalog rules.
+description: What each warning, notice and error of the action means and how to fix it. Credentials, the gate, the card, the release tag and its signature, the module path and major version, names, frozen releases and the catalog rules.
 ---
 
 # Troubleshooting
@@ -15,11 +15,16 @@ with your values in place of `<…>`.
 
 The credentials check of the job found no secrets. Make them available to the
 repository as organization or repository secrets; see
-[Get started](/quick-start/#2-make-the-releaser-credentials-available).
+[Get started](/quick-start/#2-make-the-releaser-credentials-available-and-get-admitted).
 
 **`<tag> is a prerelease: the catalog keeps stable releases only, nothing to publish`**
 
 As intended: `vX.Y.Z-…` tags are not published. The stable release will be.
+
+**`the release <tag> is marked a draft: the catalog keeps stable releases only, nothing to publish`** (or `a prerelease`)
+
+As intended: the GitHub release of the tag is not a stable release. Publish it,
+or clear its pre-release mark, then run the workflow `Hubs` by hand with the tag.
 
 **`<module> is not a go.octolab.org module: nothing to publish.`**
 
@@ -36,6 +41,105 @@ The project still declares its template’s module path. Rename the module in
 
 A `backport`: the catalog serves the newest release, and this older one never
 reached it. Nothing to fix.
+
+## The gate
+
+The gate refuses before anything is written; after the fix, rerun the failed
+job: `gh run rerun <run-id> --failed`.
+
+**`<catalog> does not admit <name> from <repository>. The owner admits it: id="$(gh api repos/<repository> -q .id)" && … Then run the job again.`**
+
+`PUB_VANITY` has no entry for the module’s name. An owner of the catalog’s
+organization runs the printed command with their own `gh`: it adds the name
+with your repository’s id and reads the variable back.
+
+**`<catalog> has no PUB_VANITY shared with it, so it admits no module. The owner of <org> creates it with the first module: …`**
+
+The catalog has no gate yet. Its owner creates the variable with the printed
+command.
+
+**`<catalog> admits <name> for another repository, not <repository>; set the name input to another name, or the owner moves the name`**
+
+The name belongs to another repository’s id. Set the `name` input, or ask the
+owner to move the name, for example to a repository that replaced the old one.
+
+**`<catalog>: the token cannot read the organization variables shared with it (403); grant the App the repository permission Variables: read and mint the token without permission-* inputs, or wait out a rate limit, then run the job again`**
+
+The catalog token can’t read the gate. Drop `permission-contents: write` and
+any other `permission-*` input from the step that mints it, and check that
+the App has Variables: read on the catalog.
+
+**`<catalog>: the organization variables are not readable (404); install the App on it, then run the job again`**, **`<catalog>: the organization variables could not be read (<status>); run the job again`**
+
+The App is not installed on the catalog, or the API didn’t answer. The gate
+never publishes unchecked: fix the installation, or rerun the job.
+
+**`<catalog>: PUB_VANITY is not valid JSON; the owner fixes the variable`**, and the like
+
+The variable is broken. Its owner fixes it: a JSON object of module name to
+repository id.
+
+**`<repository> has id <id>, but the workflow runs in repository <other>`**
+
+The `github-token` reads another repository than the one the workflow runs
+in. Use the workflow’s own token.
+
+## The card
+
+A problem of a text of the card never stops `publish` or `describe`: the
+field is `null` and the log has one line per field and class,
+`<name>: <field>: warning <code>` or `<name>: <field>: form error <code>`.
+`check` refuses the form errors, so fix them before the tag.
+
+**`thumb: warning no-file`**
+
+The module has no picture. Add a PNG of 2400×1260 or 1200×630 at
+`docs/public/thumb.png`.
+
+**`thumb: form error not-png`, `first-chunk-not-ihdr`, `wrong-size (<w>x<h>)`, `too-large`**
+
+The picture is not a PNG, not 2400×1260 or 1200×630, or larger than 2 MiB.
+The next release with a picture that passes brings it.
+
+**`project.emoji: warning no-emoji`**, **`project.about: form error invalid-about`**
+
+Write the repository’s description as `<emoji> <what it is>`, one line,
+with one emoji: not a character that Unicode counts as a letter, a digit or
+a space.
+
+**`project.kind: warning no-declaration`**, **`form error multiple-values`**, **`form error unknown-value`**
+
+Declare the axes with topics: exactly one `kind-<kind>`, one
+`theme-<theme>`, at most one `family-<family>`; the values are in the common
+block of `AGENTS.md`. A topic that starts with a reserved prefix is always a
+declaration.
+
+**`project.title: warning no-heading`**, **`project.description: warning no-paragraph`**, **`too-long`**
+
+Open `README.md` with a `# Name` line and a paragraph of at most 400
+characters before the first subheading.
+
+**`published_at: warning no-release`**
+
+The tag has no GitHub release: the card goes without `published_at`,
+`slogan` and `links.release`. The catalog’s `describe` fills them once the
+release exists.
+
+**`slogan: warning no-slogan`**
+
+Title the GitHub release `<tag> — Slogan.`, with a slogan of at most 48
+characters.
+
+**`the card does not pass schema/vanity.cue: …`**, **`the catalog with these cards does not pass schema/vanity.cue; nothing is written: …`**
+
+The card `publish` built, or the catalog `describe` built, fails its schema, named by `cue vet` below
+the line; nothing was written. Report it: it is a bug of the action, or a
+catalog edited by hand.
+
+**`describe`: `<name>: <repository> has no tag <tag>, the version of the entry`**, **`repository <id> not found`**
+
+Listed in the `failed` output: the module’s card stays as it is and the
+others are written. Restore the tag, or let a maintainer fix the entry.
 
 ## The release tag
 
@@ -166,9 +270,13 @@ can; a custom one needs read access.
 `GET …: 403`, `POST …: 403` or `graphql: …` error
 
 The catalog token can’t read or write the catalog. Mint it as the job does,
-for `owner: octolab`, `repositories: vanity` and
-`permission-contents: write`, and check that the Releaser App is installed on
-the catalog.
+for `owner: octolab` and `repositories: vanity`, without `permission-*`
+inputs, and check that the Releaser App is installed on the catalog.
+
+**`publish needs the input(s): catalog-repository`**
+
+Since v0.2.0 the workflow names its catalog: `catalog-repository:
+octolab/vanity`.
 
 **`go is not on PATH; set it up before the action`**
 

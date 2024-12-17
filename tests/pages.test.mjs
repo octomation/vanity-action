@@ -55,13 +55,13 @@ async function serve(routes) {
 }
 
 const html = (origin, base) => `<html><head><link href="${base}/_next/static/css/a.css" rel="stylesheet"><script src="${base}/_next/static/chunks/a.js"></script>
-<meta property="og:image" content="${origin}${base}/og.png"></head></html>`
+<meta property="og:image" content="${origin}${base}/thumb.png"></head></html>`
 
 function pagesSite(base) {
   return (url, origin) => {
     if (url === `${base}/` || url === `${base}/changelog/`) return { status: 200, headers: { 'content-type': 'text/html' }, body: html(origin, base) }
     if (url.startsWith(`${base}/_next/static/`)) return { status: 200 }
-    if (url === `${base}/og.png`) return { status: 200, headers: { 'content-type': 'image/png' } }
+    if (url === `${base}/thumb.png`) return { status: 200, headers: { 'content-type': 'image/png' } }
     if (url.startsWith('/old/')) return { status: 301, headers: { location: `${origin}${base}/${url.slice(5)}` } }
     return { status: 404, headers: { 'content-type': 'text/html' }, body: html(origin, base) }
   }
@@ -79,7 +79,7 @@ test('smoke passes on a site that serves its pages, assets and 404', async () =>
 test('smoke names a stale base path and a missing redirect', async () => {
   const srv = await serve((url, origin) => {
     if (url === '/site/' || url === '/site/changelog/') return { status: 200, headers: { 'content-type': 'text/html' }, body: html(origin, '/other') }
-    if (url === '/other/og.png') return { status: 200, headers: { 'content-type': 'image/png' } }
+    if (url === '/other/thumb.png') return { status: 200, headers: { 'content-type': 'image/png' } }
     return { status: 404, body: 'not found' }
   })
   try {
@@ -99,13 +99,13 @@ test('smoke names a stale base path and a missing redirect', async () => {
 // HTTP address answers with plain, and whose default URL redirects to it.
 function fakeHTTPS(plain) {
   const site = 'https://docs.example/'
-  const page = `<html><link href="/_next/static/a.css"><script src="/_next/static/a.js"></script><meta property="og:image" content="${site}og.png"></html>`
+  const page = `<html><link href="/_next/static/a.css"><script src="/_next/static/a.js"></script><meta property="og:image" content="${site}thumb.png"></html>`
   return async (url) => {
     if (url.startsWith('http://docs.example/')) return plain(url)
     if (url.startsWith('https://owner.github.io/docs/')) return { status: 301, type: '', location: url.replace('https://owner.github.io/docs/', site), text: '' }
     if (url === site || url === `${site}changelog/`) return { status: 200, type: 'text/html', location: null, text: page }
     if (url.includes('/_next/static/')) return { status: 200, type: 'text/css', location: null, text: '' }
-    if (url === `${site}og.png`) return { status: 200, type: 'image/png', location: null, text: '' }
+    if (url === `${site}thumb.png`) return { status: 200, type: 'image/png', location: null, text: '' }
     return { status: 404, type: 'text/html', location: null, text: page }
   }
 }

@@ -4,7 +4,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "og": "node scripts/og.mjs"
+    "thumb": "node scripts/thumb.mjs"
   },
   "dependencies": {
     "next": "^16.4.6",

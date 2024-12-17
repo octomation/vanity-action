@@ -38,6 +38,8 @@ workflow checked out.
 - The tag must point at the checked out commit, and at a commit, not at a tree
   or another tag.
 - A prerelease `vX.Y.Z-…` is not published: the run ends green with a notice.
+  So is a tag whose GitHub release is marked a draft or a prerelease; a tag
+  without a release is judged by its form alone.
   Build metadata, `+…`, is not a Go module version and is refused.
 
 ### Go’s major version rule

@@ -53,7 +53,7 @@ export function ReleaseStage() {
           <div className="va-job va-beat" style={{ '--d': 2.2 }}>
             <span className="va-job-dot" aria-hidden="true" />
             <span><b>cd</b> · Publishing the module</span>
-            <small>uses: octomation/vanity-action@v0.1.0</small>
+            <small>uses: octomation/vanity-action@v0.2.0</small>
           </div>
         </section>
 
@@ -118,9 +118,10 @@ export function JobFigure() {
         {'    '}- {k('id')}: catalog{'\n'}
         {'      '}{k('uses')}: {s('actions/create-github-app-token@v3.3.0')}{'\n'}
         {'      '}{k('with')}: <span className="c"># the Releaser App, for octolab/vanity</span>{'\n'}
-        <span className="hl">{'    '}- {k('uses')}: {s('octomation/vanity-action@v0.1.0')}</span>{'\n'}
+        <span className="hl">{'    '}- {k('uses')}: {s('octomation/vanity-action@v0.2.0')}</span>{'\n'}
         <span className="hl">{'      '}{k('with')}:</span>{'\n'}
         <span className="hl">{'        '}{k('token')}: {'${{ steps.catalog.outputs.token }}'}</span>{'\n'}
+        <span className="hl">{'        '}{k('catalog-repository')}: octolab/vanity</span>{'\n'}
         <span className="hl">{'        '}{k('packages')}: all</span>
       </pre>
     </figure>

@@ -1,189 +1,202 @@
 # 🤴 Vanity action
 
-A GitHub Action that publishes a Go module's release to
-[octolab/vanity](https://github.com/octolab/vanity), the catalog behind the
-`go.octolab.org` import paths. The module lives and changes in its own
-repository; on a stable release tag its workflow calls this action, which
-lists the module's packages at the released commit and writes one entry,
-`modules/<module path>.json`, into the catalog in one GitHub-signed commit,
-tagged `<name>--vX.Y.Z`. The catalog renders the `go get` and `godoc` pages
-from the entries.
+A GitHub Action that publishes a Go module's release to a catalog of import
+paths, such as [octolab/vanity](https://github.com/octolab/vanity) behind
+`go.octolab.org`. CI runs `check` to show what the module's card will say; a
+stable release tag runs `publish`, which writes the module's entry, card and
+version file into the catalog in one GitHub-signed commit.
+
+On a release, `publish` lists the module's packages at the released commit and
+writes its entry, `modules/<module path>.json`, its card,
+`cards/<name>/index.json` with the module's picture and the links of the
+other hubs, and the file of the version, `history/<name>/<tag>.json`, in one
+commit tagged `<name>--vX.Y.Z`, once the catalog's `PUB_VANITY` admits the
+module. `link` tells the other hubs where the module's page is and how to
+install it. The module lives and changes in its own repository; the catalog
+renders the `go get` and `godoc` pages from the entries, and its site from
+the cards and the version files.
 
 📚 The documentation is at <https://vanity-action.octolab.org/>: a quick
 start, the guides, the reference and the changelog.
 <!-- 🤴 Publish Go modules to go.octolab.org through octolab/vanity. -->
 
+## 🔌 Connect a module
+
+The skill [`skills/vanity-action`](skills/vanity-action/SKILL.md) connects a
+repository in one run: it inserts the hubs' common block and the vanity
+block into `AGENTS.md`, puts the vanity regions into
+`.github/workflows/cd.hub.yml`, the job `hub` into the release workflow and
+the vanity check into CI, names what the people still have to do and shows
+the `check` to run. Until the skills hub serves it, copy it from the tag with
+one command:
+
+```bash
+curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.2.0.tar.gz \
+  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.2.0/skills/vanity-action
+```
+
+then ask the agent to connect the module, or run
+`node ~/.claude/skills/vanity-action/scripts/connect.mjs` in the repository.
+The skill also holds `scripts/revoke.mjs`, which an owner of the catalog's
+organization runs to take a module out of the catalog.
+
 ## 🚀 Publish from a module
 
-Add a job to the workflow that already runs on the release tag, after the
-release job:
+The hubs share one workflow in the module's repository,
+`.github/workflows/cd.hub.yml` (template:
+[`templates/cd.hub.yml`](skills/vanity-action/templates/cd.hub.yml)). The
+release workflow calls it after the release, and it runs by hand to publish
+a tag again. Its job `links` runs each hub's `link`, and each hub has its own
+publishing job. Vanity's part:
 
 ```yaml
-  # a job of its own: if publishing fails after the release is out, rerun
-  # only this job; the catalog keeps stable releases only
-  vanity:
-    name: Publishing the module
-    needs: [ release ]
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-
-    steps:
-      # without the Releaser credentials (a project generated from a template,
-      # a private repository on the Free plan) warn and end successfully
-      - name: Check the Releaser credentials
-        id: preflight
-        env:
-          OCTOLAB_RELEASER_CLIENT_ID: ${{ secrets.OCTOLAB_RELEASER_CLIENT_ID }}
-          OCTOLAB_RELEASER_KEY: ${{ secrets.OCTOLAB_RELEASER_KEY }}
-        run: |
-          if [ -n "${OCTOLAB_RELEASER_CLIENT_ID}" ] && [ -n "${OCTOLAB_RELEASER_KEY}" ]; then
-            echo 'ready=true' >> "${GITHUB_OUTPUT}"
-          else
-            echo '::warning title=Vanity::OCTOLAB_RELEASER_CLIENT_ID and OCTOLAB_RELEASER_KEY are not available to this repository; set them as organization or repository secrets to publish the module to go.octolab.org. Nothing was published.'
-            echo 'ready=false' >> "${GITHUB_OUTPUT}"
-          fi
-      - name: Checkout the repository
-        if: steps.preflight.outputs.ready == 'true'
-        uses: actions/checkout@v7.0.1
-        with: { persist-credentials: false }
-      - name: Set up Go environment
-        if: steps.preflight.outputs.ready == 'true'
+      # hub:link:vanity v1
+      # link lists the module's packages with the go of the runner
+      - name: Set up Go for vanity
+        continue-on-error: true
         uses: actions/setup-go@v7.0.0
-        with: { go-version: 1.27.4, cache: false }
-      - name: Mint the catalog token
-        if: steps.preflight.outputs.ready == 'true'
-        id: catalog
-        uses: actions/create-github-app-token@v3.3.0
         with:
-          client-id: ${{ secrets.OCTOLAB_RELEASER_CLIENT_ID }}
-          private-key: ${{ secrets.OCTOLAB_RELEASER_KEY }}
-          owner: octolab
-          repositories: vanity
-          permission-contents: write
-      - name: Publish the module to go.octolab.org
-        if: steps.preflight.outputs.ready == 'true'
-        uses: octomation/vanity-action@v0.1.0
+          go-version-file: go.mod
+          cache: false
+      - name: Link vanity
+        continue-on-error: true
+        uses: octomation/vanity-action@v0.2.0
         with:
-          token: ${{ steps.catalog.outputs.token }}
+          command: link
+          tag: ${{ needs.tag.outputs.tag }}
+          link-file: .hub-links/vanity.json
+          packages: all
+      # /hub:link:vanity
+```
+
+and the job `vanity`
+([`templates/publish.vanity.yml`](skills/vanity-action/templates/publish.vanity.yml)):
+checkout of the tag, Go, the catalog token of the GitHub App, then
+
+```yaml
+      - uses: octomation/vanity-action@v0.2.0
+        with:
+          command: publish
+          tag: ${{ needs.tag.outputs.tag }}
+          links: ${{ needs.links.outputs.links }}
+          token: ${{ steps.token.outputs.token }}
+          catalog-repository: octolab/vanity
           packages: all
           # name: ecosystem/tablo # when the repository name is taken or doesn't fit
 ```
 
-A repository without such a workflow gets `.github/workflows/cd.yml` with
-the job on its own, and a dispatch to publish a tag again or to try it dry:
-
-```yaml
-name: Continuous delivery
-
-on:
-  push:
-    tags: [ 'v*' ]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: The released tag to publish, e.g. v1.2.3.
-        type: string
-        required: true
-      dry-run:
-        description: Check the publication without writing it.
-        type: boolean
-        default: true
-
-concurrency:
-  group: cd-${{ inputs.tag || github.ref_name }}
-  cancel-in-progress: false
-
-permissions:
-  contents: read
-
-jobs:
-  vanity:
-    name: Publishing the module
-    if: ${{ startsWith(inputs.tag || github.ref_name, 'v') && !contains(inputs.tag || github.ref_name, '-') }}
-    runs-on: ubuntu-24.04
-
-    steps:
-      # the credentials check of the job above
-      - name: Check the Releaser credentials
-        id: preflight
-        env:
-          OCTOLAB_RELEASER_CLIENT_ID: ${{ secrets.OCTOLAB_RELEASER_CLIENT_ID }}
-          OCTOLAB_RELEASER_KEY: ${{ secrets.OCTOLAB_RELEASER_KEY }}
-        run: |
-          if [ -n "${OCTOLAB_RELEASER_CLIENT_ID}" ] && [ -n "${OCTOLAB_RELEASER_KEY}" ]; then
-            echo 'ready=true' >> "${GITHUB_OUTPUT}"
-          else
-            echo '::warning title=Vanity::OCTOLAB_RELEASER_CLIENT_ID and OCTOLAB_RELEASER_KEY are not available to this repository; set them as organization or repository secrets to publish the module to go.octolab.org. Nothing was published.'
-            echo 'ready=false' >> "${GITHUB_OUTPUT}"
-          fi
-      - name: Checkout the release
-        if: steps.preflight.outputs.ready == 'true'
-        uses: actions/checkout@v7.0.1
-        with:
-          ref: refs/tags/${{ inputs.tag || github.ref_name }}
-          persist-credentials: false
-      - name: Set up Go environment
-        if: steps.preflight.outputs.ready == 'true'
-        uses: actions/setup-go@v7.0.0
-        with: { go-version: 1.27.4, cache: false }
-      - name: Mint the catalog token
-        if: steps.preflight.outputs.ready == 'true'
-        id: catalog
-        uses: actions/create-github-app-token@v3.3.0
-        with:
-          client-id: ${{ secrets.OCTOLAB_RELEASER_CLIENT_ID }}
-          private-key: ${{ secrets.OCTOLAB_RELEASER_KEY }}
-          owner: octolab
-          repositories: vanity
-          permission-contents: write
-      - name: Publish the module to go.octolab.org
-        if: steps.preflight.outputs.ready == 'true'
-        uses: octomation/vanity-action@v0.1.0
-        with:
-          token: ${{ steps.catalog.outputs.token }}
-          packages: all
-          source-tag: ${{ inputs.tag || github.ref_name }}
-          dry-run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
-```
+The inputs are what only a Go module has, `name` and `packages`, and where
+it goes. Everything the card shows comes from the repository itself: its
+description, website, topics and license on GitHub, `README.md` and
+`docs/public/thumb.png` at the tag, the name of the tag's GitHub release.
+The common block of `AGENTS.md` lists what to keep in order.
 
 The action runs on the runner's own Node.js and needs `go` and `git` on
 `PATH`: Go 1.21 or later works, the module's `go` directive doesn't matter
-and nothing is downloaded. Pin the action to a release tag; Dependabot proposes
-the next one. Credentials that exist but can't write to the catalog fail the
-job loudly.
+and nothing is downloaded but `cue` v0.18.0, checked by its sha256, when the
+runner has no `cue` of that version. Pin the action to a release tag;
+Dependabot proposes the next one. Credentials that exist but can't write to
+the catalog, or can't read its variables, fail the job loudly.
 
-To publish a tag again, re-run the job, or dispatch a workflow that checks
-the tag out and passes it as `source-tag`, as the second example does: on a
-branch, `github.ref_name` is the branch name.
+To publish a tag again, re-run the job, or run the workflow `Hubs` by hand
+with the tag (empty: the latest stable release): the same tag republishes the
+card and its version file from what GitHub tells now, an older tag writes
+only the file of that version.
 
-| Input | Default | |
-|:------|:--------|:--|
-| `command` | `publish` | `publish`, or `entry` to print the entry of the checked out module |
-| `token` | | token with contents write access to the catalog |
-| `name` | repository name | short name in the catalog, kebab-case segments joined by `/` (`indexit`, `ecosystem/tablo`), unique; the catalog tag is `<name>--vX.Y.Z` |
-| `packages` | `auto` | `all`, `root`, or `auto`: all in a public repository, root only in a private or internal one |
-| `source-tag` | `github.ref_name` | release tag, `vX.Y.Z` |
-| `source-sha` | | optional commit the workflow released; must be the checked out commit |
-| `catalog-repository` | `octolab/vanity` | catalog to publish to |
-| `github-token` | `github.token` | token that reads the module's repository |
-| `dry-run` | `false` | decide and log the entry, write nothing |
+| Input | Commands | Default | |
+|:------|:---------|:--------|:--|
+| `command` | | `publish` | `check`, `link` or `publish` |
+| `name` | all | repository name | short name in the catalog, kebab-case segments joined by `/` (`indexit`, `ecosystem/tablo`), unique; the catalog tag is `<name>--vX.Y.Z` |
+| `packages` | all | `auto` | `all`, `root`, or `auto`: all in a public repository, root only in a private or internal one |
+| `tag` | all | | the release tag, `vX.Y.Z`. `publish`: empty means the tag the workflow runs on, else the tag of the latest stable release, neither a draft nor a prerelease. `link`: the released tag, checked out. `check`: the tag the release will get; empty means the patch after the latest stable one, or the first release when there is none: `v0.1.0`, `vN.0.0` for a module path that ends in `/vN` |
+| `source-tag` | all | `github.ref_name` | the name of `tag` in v0.1.0, read when `tag` is empty |
+| `links` | `publish` | | the links of the other hubs, `needs.links.outputs.links`; the card keeps the declared neighbours only |
+| `link-file` | `link` | | the file `link` writes the link to; no link, no file |
+| `catalog-repository` | `check`, `publish` | | the catalog, `owner/name`, e.g. `octolab/vanity`; required by `publish` |
+| `token` | `publish`; `check` optionally | | token with contents write access to the catalog; it also reads `PUB_VANITY`, so mint it without `permission-*` inputs. `check` checks the admission only with it |
+| `source-sha` | `publish` | | optional commit the workflow released; must be the checked out commit |
+| `github-token` | all | `github.token` | token that reads the module's repository and its release |
+| `dry-run` | `publish` | `false` | decide and log the records, write nothing |
 
-| Output | |
-|:-------|:--|
-| `decision` | `publish`, `tag`, `published`, `backport`, `skip` or `entry`: see below |
-| `changed` | whether this run wrote a catalog commit |
-| `catalog-commit` | catalog commit that holds the release; empty when none |
-| `catalog-tag` | catalog tag of the release, `<name>--vX.Y.Z`; empty when none |
-| `module` | module path, e.g. `go.octolab.org/toolset/indexit` |
-| `name` | short name in the catalog |
-| `entry-path` | `modules/<module path>.json` |
+| Output | Commands | |
+|:-------|:---------|:--|
+| `decision` | all | `publish`, `republish`, `history`, `published` or `skip` (publish: see below); `pass` or `refuse` (check) |
+| `changed` | `publish` | whether this run wrote a catalog commit |
+| `catalog-commit` | `publish` | catalog commit that holds the records; empty when none |
+| `catalog-tag` | `publish` | catalog tag of the release, `<name>--vX.Y.Z`; empty when none |
+| `card-path` | `check`, `publish` | `cards/<name>/index.json`; empty for a module that is not public |
+| `history-path` | `publish` | `history/<name>/<tag>.json`; empty for a module that is not public |
+| `link` | `link` | the link as JSON; empty when there is none |
+| `module` | `check`, `publish` | module path, e.g. `go.octolab.org/toolset/indexit` |
+| `name` | `check`, `publish` | short name in the catalog |
+| `entry-path` | `check`, `publish` | `modules/<module path>.json` |
 
 The step summary shows the module, the decision, the scope, the package
-count and the tag. A publication also logs and summarizes the catalog
-with its entry: how many modules publish themselves and which are still
-seeds (`version: null`) waiting for their first release.
+count and the tag, and the card a publication writes. A publication also
+logs and summarizes the catalog with its entry: how many modules publish
+themselves and which are still seeds (`version: null`) waiting for their
+first release.
+
+## ✅ Check before the tag
+
+`command: check` runs on the working copy as it is, before the tag exists,
+and writes nothing; CI runs it on every pull request and push to `main` with
+the patch after the latest stable tag (the first release, `v0.1.0` or
+`vN.0.0`, when there is none), and the maintainer runs it with the
+tag a release will get before every tag. It prints the module's entry with
+the version of `tag` and a preview of the card: `repository_id`, `repository`,
+`project` (with `name`), `thumb`, `module`, `main_packages`, without the
+fields a release fills (`profile`, `publisher`, `tag`, `sha`,
+`published_at`, `slogan`, `links`). Then one line per problem, a field and
+its class:
+
+```text
+warning: maintainer: project.kind: warning no-declaration
+warning: maintainer: thumb: warning no-file
+admission: not checked: no token of the catalog
+```
+
+A warning doesn't stop anything. A form error, such as two `kind--` topics,
+refuses, after a count of the topics (`topics: 3 of 20 taken; …`), and so do
+a tag that breaks the major version rule, a prerelease tag, a module outside
+`go.octolab.org` and, given the catalog token, a name `PUB_VANITY` doesn't
+admit. `publish` would write the same fields as `null` with the same warning:
+a text never stops a release.
+
+Outside a workflow: `npx --yes github:octomation/vanity-action#v0.2.0 check --tag vX.Y.Z`
+(see [the command line](#-the-command-line)).
+
+## 🔁 Describe once, locally
+
+`describe` is no longer a command of the action and runs on no schedule. It
+stays on the command line for the initial fill of a catalog: over a checkout
+of the catalog, it writes a `derived` card and the version files for every
+public module without a `published` card, with the links of the other hubs
+from their files, and leaves `published` cards alone; a maintainer commits
+the result:
+
+```bash
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.0 \
+  describe --hub ../vanity --gate gate.json --links brew=brew.json --links install=install.json --links skills=skills.json --out out
+```
+
+The repository is found by its id, from the card or from `--gate`, never by
+name. A card updates without a release by running the workflow `Hubs` by
+hand: the same tag is published again.
+
+## 🗑️ Revoke a module
+
+`skills/vanity-action/scripts/revoke.mjs --reason "…" NAME…`, run with the
+owner's `gh`, takes the names out of `PUB_VANITY`, then deletes the card,
+its picture and the version files in one commit to the catalog, keeps the
+entry so the import path still resolves, and writes the mark
+`revoked/<name>.json`: the site hides the module and `publish` refuses it.
+The catalog is checked before the push; a second run finishes an
+interrupted one. `--hub DIR` names a checkout of the catalog: on `main`, with
+an origin that fetches from and pushes to `octolab/vanity` on github.com, and
+no other commits ahead of it, or nothing is done. `--dry-run` changes nothing:
+no fetch, no merge, no write; without `--hub` it reads a temporary clone,
+removed at the end.
 
 ## 📜 What a module promises
 
@@ -207,9 +220,12 @@ first three on every release:
 
 1. Checks the inputs (exit 2 on a usage error) and that `go` and `git` are
    on `PATH`; a prerelease tag ends here, successfully, as `skip`.
-2. Reads the repository's default branch, visibility and topics with
-   `github-token`, and requires the release tag to be annotated, signed,
-   verified by GitHub and to point at the checked out commit.
+2. Reads the repository (id, default branch, visibility, topics,
+   description, homepage, flags, license) and the tag's GitHub release with
+   `github-token`, and requires the id to be the workflow's and the release
+   tag to be annotated, signed, verified by GitHub and to point at the
+   checked out commit. A tag without a GitHub release is published, with
+   the release fields of the card `null` and a warning.
 3. Lists the packages from a fresh copy of the commit's tracked files, not
    from the working directory: build outputs, untracked or modified files
    don't count, `export-ignore`'d ones do. A directory is a package when it
@@ -223,17 +239,23 @@ first three on every release:
    catalog gives it to the template. So a project generated from
    go-module, go-service or go-tool keeps a green release until it declares
    a module of its own; then it publishes like any other.
-4. Reads the catalog's `main` and decides, in up to five attempts when
+4. Asks the gate: the catalog's organization variable `PUB_VANITY` must
+   admit the module's name for this repository's id. A refusal, or a gate
+   that can't be read, fails the run before anything is written, a dry run
+   too; see [The gate](#-the-gate).
+5. Reads the catalog's `main` and decides, in up to five attempts when
    `main` moves meanwhile:
 
 | State of the catalog | Result |
 |:--|:--|
-| `<name>--vX.Y.Z` exists with the same release | `published`: success, nothing written |
-| `<name>--vX.Y.Z` exists with another release, or off `main` | failure: the release is frozen |
-| no entry, a seeded entry (`version: null`), or an older version | `publish`: writes the entry, tags the commit |
-| the same version on `main`, its tag missing | `tag`: tags the commit that published it, if GitHub verifies it and `octolab-releaser[bot]` wrote it |
-| a newer version on `main`, this one published once, its tag missing | `tag`: the same repair |
-| a newer version on `main`, this one never published | `backport`: success, a notice, nothing written |
+| `<name>--vX.Y.Z` exists with the same release, nothing to change | `published`: success, nothing written |
+| `<name>--vX.Y.Z` exists with the same release; the card or its version file would change | `republish`: writes the card and the version file, no new tag |
+| `<name>--vX.Y.Z` exists with another release, or off `main`; a version file of the tag with another commit | failure: the release is frozen |
+| no entry, a seeded entry (`version: null`), or an older version | `publish`: writes the entry, the card and the version file, tags the commit |
+| the same version on `main`, its tag missing | `republish` or `published`: a repeat never tags the catalog; the version keeps its file of history |
+| a newer version on `main` | `history`: writes the version file of this tag only, or `published` when it is there as it is |
+| a prerelease tag, or a release marked a draft or a prerelease | `skip`: success, a notice, nothing written |
+| the module is revoked (`revoked/<name>.json`) | failure |
 | the entry belongs to another repository or name | failure: a maintainer moves or renames it |
 | the result breaks a catalog rule | failure, naming the rule |
 
@@ -244,7 +266,9 @@ refreshes them.
 
 The catalog commit is made with GraphQL `createCommitOnBranch`, so GitHub
 signs it as the token's App, `chore(<name>): publish vX.Y.Z`, with the source
-commit, module, scope and publisher in its body. The tag is created only
+commit, module, scope, card and publisher in its body. The publisher is
+`octomation/vanity-action@v<version>`, the version of the action's
+`package.json`, whatever ref the workflow pins. The tag is created only
 after GitHub reports the commit verified.
 
 ## 📄 The entry
@@ -303,10 +327,192 @@ of another (`a--v1.0.0` beside `a/b--v1.0.0`).
 A private repository published with `packages: all` makes its package paths
 public; `auto` publishes only the root of a private or internal one.
 
-## 🧑‍🔧 Print an entry
+## 🪪 The card
+
+`cards/<name>/index.json` is the card of the module that the catalog's site
+shows. Its common part, the core, is the same in all four OctoLab hubs and
+is a pure function of what GitHub and the repository say; vanity adds the
+module and its commands. Two profiles:
+
+- `published`: written by `publish`, in the commit of the entry; the next
+  release replaces it, and a run by hand on the same tag rewrites it
+  (`republish`); a tag repair or an older tag writes none.
+- `derived`: written by `describe`, locally and once, for a module whose
+  card `publish` didn't write: a seed, or a module published by v0.1.0.
+  The module's next `publish` replaces it.
+
+A module that is not public gets no card: the catalog is public.
+
+```json
+{
+  "schema": 1,
+  "profile": "published",
+  "repository_id": 325270885,
+  "repository": "octomation/maintainer",
+  "tag": "v0.6.2",
+  "sha": "8b73de35768ff20dada7cd4930983e92c0513ba4",
+  "published_at": "2026-11-27T18:25:27Z",
+  "slogan": "Room to breathe",
+  "links": {
+    "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
+  },
+  "publisher": "octomation/vanity-action@v0.2.0",
+  "project": {
+    "name": "maintainer",
+    "title": "I'm a maintainer",
+    "about": "Contribution assistant for open-source projects.",
+    "description": null,
+    "emoji": "👨‍🔧",
+    "url": "https://maintainer.octolab.org/",
+    "kind": null,
+    "theme": null,
+    "family": null,
+    "status": "active",
+    "archived": false,
+    "fork": false,
+    "upstream": null,
+    "license": "MIT"
+  },
+  "thumb": null,
+  "module": "go.octolab.org/toolset/maintainer",
+  "main_packages": [
+    "go.octolab.org/toolset/maintainer"
+  ]
+}
+```
+
+| Field | Source |
+|:--|:--|
+| `schema`, `profile` | `1`; `published` or `derived` |
+| `repository_id`, `repository` | the repository by its id, its current `owner/name` |
+| `tag`, `sha` | the release tag and its commit; for `derived` the entry's `version` and `commit`, `null` for a seed |
+| `published_at` | the tag's GitHub release, UTC to the second; `null` for a tag without a release |
+| `slogan` | the release name `<tag> — Slogan.`: the slogan without the final period, at most 48 characters, or `null` |
+| `links.release` | `https://github.com/<repository>/releases/tag/<tag>` when the release exists, else `null` |
+| `publisher` | `octomation/vanity-action@vX.Y.Z` that wrote the card |
+| `project.name` | the entry's `name`, also the card's directory |
+| `project.title`, `project.description` | `README.md` at the tag: the `# Title` line and the paragraph under it, at most 400 characters |
+| `project.emoji`, `project.about` | the repository description `<emoji> <what it is>` |
+| `project.url` | the website, when it is an https URL |
+| `project.kind`, `theme`, `family`, `status` | topics `kind-…`, `theme-…`, `family-…`, `status-…`, and the Template flag (`kind: template`); `status` is `active` without a topic |
+| `project.archived`, `fork`, `upstream`, `license` | the repository's flags, the parent of a fork, the SPDX id |
+| `thumb` | `thumb.png` when `docs/public/thumb.png` at the tag is a PNG of 2400×1260 or 1200×630 of at most 2 MiB, written next to the card; else `null` |
+| `module` | the module path, the entry's `module` |
+| `main_packages` | the packages named `main` at the tag that a user installs: the module root and `cmd/<name>`, full paths, sorted; may be `[]` |
+
+A value that breaks its rule is `null`, and the run prints one line per field
+and class, such as `thumb: form error wrong-size (1733x908)` or
+`project.emoji: warning no-emoji`; `check` refuses the form errors, `publish`
+and `describe` never do. The rules are the same in all hubs and the action
+reproduces the cases of the shared specification in its tests
+(`tests/spec.test.mjs`, data in `tests/spec/`).
+
+The bytes are canonical: two-space JSON, keys in this order, every character
+from U+007F on escaped as `\uXXXX`, a final newline. The action owns the
+format, [`schema/vanity.cue`](schema/vanity.cue), and checks with `cue vet`
+before it writes anything: `publish` the card against `#Card` and the
+version file against `#History`, `describe` the whole catalog. What fails writes nothing.
+
+## 🚧 The gate
+
+The catalog admits a module by one organization variable of its owner,
+`PUB_VANITY`: a JSON object of module name, the entry's `name`, to the id of
+the repository that releases it, shared with the catalog repository alone.
+Keyed by the id, a moved or renamed repository stays admitted:
+
+```json
+{"pkg": 123456789, "indexit": 865234102, "ecosystem/tablo": 556677889}
+```
+
+The action reads it with the catalog token, so the App needs the repository
+permission **Variables: read** and the token is minted without `permission-*`
+inputs. A refusal names its cause and ends with the command that fixes it:
+
+```text
+octolab/vanity does not admit indexit from octopot/indexit. The owner admits it: id="$(gh api repos/octopot/indexit -q .id)" && v="$(gh variable get PUB_VANITY --org octolab)" && … && gh variable set PUB_VANITY --org octolab --visibility selected --repos vanity --body "$v" && gh variable get PUB_VANITY --org octolab | jq -e … Then run the job again.
+```
+
+An owner of the catalog's organization runs it with their own `gh`; it adds
+the pair and reads the variable back to confirm it survived a concurrent
+edit. Then rerun the failed job: `gh run rerun <run-id> --failed`. Other
+refusals:
+
+- `admits <name> for another repository`: the name belongs to someone else;
+  set the `name` input, or the owner moves the name;
+- `cannot read the organization variables` (401, 403): grant the App
+  Variables: read, mint the token without `permission-*`, or wait out a rate
+  limit;
+- `not readable (404)`, `could not be read`: install the App on the catalog,
+  or run the job again. The gate never publishes unchecked.
+
+The gate states intent and stops mistakes. It is not an access boundary:
+anyone who can mint a token for the catalog can write past it, and the
+catalog checks every publication again before it deploys.
+
+## 🏠 What a catalog repository provides
+
+- **A branch `main`** that the action commits to and tags.
+- **The schema.** Entries and cards follow `schema/vanity.cue` of the action
+  version the catalog pins, for example with an npm dependency on a tag,
+  `"vanity-action": "github:octomation/vanity-action#v0.2.0"`. One command
+  checks the whole catalog: every entry, card, version file and mark, and
+  the links between them (the card's directory and name, its entry, one card
+  per module, a card only for a public module, the card's tag not newer than
+  the entry's version, a version file next to its card, not newer than the
+  entry's version and, at the entry's version, equal to a card of that
+  version, a mark with its entry and without a card):
+
+  ```sh
+  cue vet -c schema/vanity.cue --with-context -l '"files"' -l filename \
+    $(git ls-files 'modules/*.json' 'cards/*/index.json' 'history/*.json' 'revoked/*.json')
+  ```
+
+  and a second one checks what CUE cannot see: canonical ASCII bytes of every
+  record, `thumb.png` next to a card exactly when it says so; it
+  refuses a directory without `modules/`:
+
+  ```sh
+  npx --yes github:octomation/vanity-action#v0.2.0 vet .
+  ```
+
+- **The gate**, `PUB_VANITY`, above, and publishers allowed to write
+  `modules/<module path>.json`, `cards/<name>/index.json`,
+  `cards/<name>/thumb.png` and `history/<name>/<tag>.json`.
+- **A GitHub App** installed on the catalog, with Contents: write and
+  Variables: read; its key is available to the modules as secrets.
+## ⬆️ From v0.1.0
+
+v0.2.0 is a minor release: the publication moves into the hubs' workflow,
+and the catalog admits a module before it writes anything.
+
+- Run the skill: it writes `cd.hub.yml` with the vanity regions, the job
+  `hub` in the release workflow and the check in CI, and names the old job
+  that called the action; remove that job.
+- The catalog admits a module by `PUB_VANITY`, an organization variable of
+  the catalog's owner; the catalog token needs Variables: read, and each
+  module is admitted once.
+- `command: entry` is `check` now, with the card's preview; the decisions
+  `tag` and `backport` are gone (a repeat never tags the catalog, an older
+  version writes its file of history).
+- `tag` replaces `source-tag`, which still works. `check` without a tag
+  checks the next patch, or the first release.
+- `publish` takes `links`, writes the card and the file of the version, and
+  refuses a revoked module; new outputs: `card-path`, `history-path`, and
+  `link` of `command: link`.
+
+## 🧑‍🔧 The command line
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.1.0 entry --path . \
+npx --yes github:octomation/vanity-action#v0.2.0 check --tag vX.Y.Z \
+  [--path DIR] [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME]
+```
+
+prints what `command: check` prints for the working copy at `--path`; the
+repository defaults to `GITHUB_REPOSITORY`, then to the GitHub `origin` of
+the checkout, and is read with `GITHUB_TOKEN` when it is set.
+
+```bash
+npx --yes github:octomation/vanity-action#v0.2.0 entry --path . \
   [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] \
   [--branch B] [--visibility V] [--topics a,b] [--commit SHA] [--version vX.Y.Z]
 ```
@@ -314,8 +520,32 @@ npx --yes github:octomation/vanity-action#v0.1.0 entry --path . \
 prints the canonical entry of the module at `--path`: the root of a git
 checkout, listed at `--commit` (HEAD by default), or a plain directory with
 `--commit`. Metadata not given on flags comes from the repository with
-`GITHUB_TOKEN`; `--repository` defaults to `GITHUB_REPOSITORY`, `--name` to
-the repository name, `--version` to `null`. Exit codes: 0 done, 1 refused,
-2 usage.
+`GITHUB_TOKEN`; `--repository` defaults to `GITHUB_REPOSITORY`, then to the
+GitHub `origin`, `--name` to
+the repository name, `--version` to `null`.
+
+```bash
+npx --yes github:octomation/vanity-action#v0.2.0 vet [<catalog dir>]
+```
+
+checks the bytes of a catalog checkout, as above, and warns about a card
+whose version has no file of history.
+
+```bash
+npx --yes github:octomation/vanity-action#v0.2.0 link --tag vX.Y.Z [--path DIR] [--link-file FILE]
+npx --yes github:octomation/vanity-action#v0.2.0 link --hub <catalog dir>
+```
+
+prints the link of the module at the tag, or the links of every public card
+of a catalog checkout by repository id, for the initial fill of the other
+hubs.
+
+```bash
+npx --yes github:octomation/vanity-action#v0.2.0 core <snapshot dir>...
+```
+
+prints the core block and its diagnostics for a snapshot in the layout of
+the shared specification (`repo.json`, `release.json`, `README.md`,
+`thumb.png`). Exit codes: 0 done, 1 refused, 2 usage.
 
 <p align="right">made with ❤️ for everyone by <a href="https://www.octolab.org/">OctoLab</a></p>
