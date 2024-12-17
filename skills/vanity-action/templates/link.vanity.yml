@@ -1,0 +1,18 @@
+      # hub:link:vanity v1
+      # link lists the module's packages with the go of the runner
+      - name: Set up Go for vanity
+        continue-on-error: true
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Link vanity
+        continue-on-error: true
+        uses: octomation/vanity-action@v0.2.0
+        with:
+          command: link
+          tag: ${{ needs.tag.outputs.tag }}
+          link-file: .hub-links/vanity.json
+          packages: all
+          # name: ecosystem/tablo # when the repository name is taken or doesn't fit
+      # /hub:link:vanity

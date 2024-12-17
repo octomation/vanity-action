@@ -1,0 +1,35 @@
+name: CD
+on:
+  push:
+    tags: [ 'v*' ]
+permissions:
+  contents: read
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      # --notes-from-tag reads the annotation of the local tag: a full
+      # checkout keeps the tag annotated
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "the release $TAG is there already"
+          else
+            gh release create "$TAG" --verify-tag --notes-from-tag
+          fi
+  hub:
+    needs: [ release ]
+    uses: ./.github/workflows/cd.hub.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

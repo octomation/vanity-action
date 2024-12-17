@@ -1,0 +1,56 @@
+# hub:cd.hub v1 — the hub actions' skills manage the hub: blocks; edit outside them freely
+name: Hubs
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The released tag to publish again; empty means the latest stable vX.Y.Z
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  tag:
+    name: Tag
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [ -z "$TAG" ]; then
+            TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate \
+              --jq '.[] | select(.draft | not) | select(.prerelease | not) | .tag_name' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          fi
+          [ -n "$TAG" ] || { echo "::error::no stable vX.Y.Z release"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+  links:
+    name: Links
+    needs: tag
+    runs-on: ubuntu-24.04
+    outputs:
+      links: ${{ steps.merge.outputs.links }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+          persist-credentials: false
+      # hub:links begin
+      # hub:links end
+      - id: merge
+        name: Merge the links
+        run: |
+          mkdir -p .hub-links
+          links=$(jq -cn 'reduce inputs as $l ({}; . + {(input_filename | split("/")[-1] | rtrimstr(".json")): $l})' .hub-links/*.json 2>/dev/null || echo '{}')
+          echo "links=$links" >> "$GITHUB_OUTPUT"
+  # hub:publish begin
+  # hub:publish end
