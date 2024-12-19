@@ -79,6 +79,18 @@ export async function latestRelease(rest, repository) {
   return best
 }
 
+// releasedTag is the tag publish and link work on: the input tag, else the
+// tag of the latest stable release of the repository the workflow runs in,
+// read from the API. Never the ref the workflow runs on.
+async function releasedTag(env, deps, command) {
+  const given = input('tag', env)
+  if (given) return given
+  const tag = await latestRelease((deps.sourceClient || client(input('github-token', env))).rest, env.GITHUB_REPOSITORY)
+  if (!tag) throw new UsageError(`${env.GITHUB_REPOSITORY} has no stable vX.Y.Z release to ${command}`)
+  console.log(`tag: ${tag}, the latest stable release`)
+  return tag
+}
+
 // nextPatch is the tag check assumes when none is given: the patch after
 // the latest stable tag, v0.1.0 (vN.0.0 on a /vN path) for the first one.
 export function nextPatch(latest, module = '') {
@@ -98,14 +110,7 @@ export async function main(env = process.env, deps = {}) {
       case 'publish': {
         const missing = ['token', 'catalog-repository'].filter((n) => !input(n, env))
         if (missing.length) throw new UsageError(`publish needs the input(s): ${missing.join(', ')}`)
-        // the tag: the input, else the tag the workflow runs on, else the
-        // tag of the latest stable release
-        let tag = input('tag', env) || input('source-tag', env) || (env.GITHUB_REF_TYPE === 'tag' ? env.GITHUB_REF_NAME : '')
-        if (!tag) {
-          tag = await latestRelease((deps.sourceClient || client(input('github-token', env))).rest, env.GITHUB_REPOSITORY)
-          if (!tag) throw new UsageError(`${env.GITHUB_REPOSITORY} has no stable vX.Y.Z release to publish`)
-          console.log(`tag: ${tag}, the latest stable release`)
-        }
+        const tag = await releasedTag(env, deps, 'publish')
         // the gate admits a repository id: the one the workflow runs in
         if (!/^[1-9]\d*$/.test(env.GITHUB_REPOSITORY_ID || '')) throw new UsageError('GITHUB_REPOSITORY_ID is not set; publish runs in GitHub Actions')
         const dry = input('dry-run', env) || 'false'
@@ -137,7 +142,7 @@ export async function main(env = process.env, deps = {}) {
         if (!catalog) throw new UsageError('check needs the input catalog-repository')
         // the tag the release will get; in CI, the patch after the latest
         // stable tag
-        let tag = input('tag', env) || input('source-tag', env)
+        let tag = input('tag', env)
         if (!tag) {
           const latest = await latestStable((deps.sourceClient || client(input('github-token', env))).rest, env.GITHUB_REPOSITORY)
           // no stable tag yet: the first release, by the major version of the module path
@@ -158,18 +163,17 @@ export async function main(env = process.env, deps = {}) {
             { sourceClient: deps.sourceClient || client(input('github-token', env)), catalogClient: token ? deps.catalogClient || client(token) : null, ...deps },
           )
         } catch (err) {
-          if (err.out) writeOutputs(err.out, env)
+          if (err.out) writeOutputs({ ...err.out, changed: false }, env)
           throw err
         }
-        writeOutputs(out, env)
+        writeOutputs({ ...out, changed: false }, env)
         writeSummary({ ...out, scope: out.entry.scope, packageCount: out.entry.packages.length, version: tag }, env, false)
         break
       }
       case 'link': {
         // the link never fails the publication: the step runs with
         // continue-on-error, and "no link" is no file
-        const tag = input('tag', env) || input('source-tag', env) || (env.GITHUB_REF_TYPE === 'tag' ? env.GITHUB_REF_NAME : '')
-        if (!tag) throw new UsageError('link needs the input tag: the released tag checked out')
+        const tag = await releasedTag(env, deps, 'link')
         const file = input('link-file', env)
         const workspace = env.GITHUB_WORKSPACE || process.cwd()
         const target = file ? resolve(workspace, file) : ''
@@ -180,7 +184,7 @@ export async function main(env = process.env, deps = {}) {
         )
         if (!out.link) {
           console.log(`::notice::no link for ${tag}: ${escape(out.reason)}`)
-          writeOutputs({ decision: 'none', link: '' }, env)
+          writeOutputs({ decision: 'none', changed: false, link: '' }, env)
           break
         }
         const bytes = linkBytes(out.link)
@@ -189,7 +193,7 @@ export async function main(env = process.env, deps = {}) {
           mkdirSync(dirname(target), { recursive: true })
           writeFileSync(target, bytes)
         }
-        writeOutputs({ decision: 'link', link: JSON.stringify(out.link), module: out.module }, env)
+        writeOutputs({ decision: 'link', changed: false, link: JSON.stringify(out.link), module: out.module }, env)
         break
       }
       default:

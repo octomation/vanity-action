@@ -80,14 +80,14 @@ needs the tag the next release will get:
   with:
     command: check
     catalog-repository: octolab/vanity
-    source-tag: v1.2.3
+    tag: v1.2.3
     packages: all
 - run: echo "${ENTRY_PATH}"
   env:
     ENTRY_PATH: ${{ steps.check.outputs.entry-path }}
 ```
 
-It sets the outputs `decision` (`pass` or `refuse`), `module`, `name`,
+It sets the outputs `decision` (`pass` or `refuse`), `changed` (`false`), `module`, `name`,
 `entry-path` and `card-path`, and writes the step summary. On the command
 line, `vanity-action check --tag vX.Y.Z` prints the same.
 

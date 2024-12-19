@@ -16,10 +16,11 @@
 // stable vX.Y.Z, a module outside go.octolab.org. link reads neither the
 // catalog nor any other repository: the checkout and GET /repos of its own.
 // linkHub prints the links of every public card of a catalog checkout, for
-// the initial fill of the neighbours.
+// the initial fill of the neighbours: one link per repository, the main
+// module's.
 
 import { canonical, mainPackagesOf } from './card.mjs'
-import { checkName, isStable, localModule, parseVersion } from './entry.mjs'
+import { checkName, compareStable, isStable, localModule, parseVersion } from './entry.mjs'
 import { RefusedError, UsageError, checkoutRoot } from './go.mjs'
 import { releaseMark, repositoryByName } from './snapshot.mjs'
 
@@ -71,24 +72,49 @@ export async function link(opts, deps = {}) {
 // linkHub reads the files of a catalog checkout (path to bytes, as
 // readCatalogDir gives them) and returns { "<repository_id>": link with
 // repository }, every public card, keys in ascending order of the id. An
-// entry without a card (a module that is not public) gives none.
-export function linkHub(files) {
+// entry without a card (a module that is not public) gives none. Several
+// modules of one repository give the link of the main one: the module whose
+// name equals the repository name (ASCII case ignored), else the one with
+// the newest tag, a tie by name; notice names the others.
+export function linkHub(files, notice = () => {}) {
   const entries = new Map()
   for (const [p, b] of files) {
     if (!/^modules\/.+\.json$/.test(p)) continue
     const e = JSON.parse(Buffer.from(b).toString('utf8'))
     entries.set(e.module, e)
   }
-  const out = {}
+  const byId = new Map()
   for (const [p, b] of files) {
     if (!/^cards\/.+\/index\.json$/.test(p)) continue
     const c = JSON.parse(Buffer.from(b).toString('utf8'))
     if (c.schema !== 1) continue
     const e = entries.get(c.module)
     if (!e || e.visibility !== 'public') continue
-    out[String(c.repository_id)] = { repository: c.repository, ...linkOf({ module: c.module, mainPackages: c.main_packages, tag: c.tag }) }
+    const id = String(c.repository_id)
+    if (!byId.has(id)) byId.set(id, [])
+    byId.get(id).push({ name: e.name, card: c })
+  }
+  const out = {}
+  for (const [id, all] of byId) {
+    const main = mainOf(all)
+    if (all.length > 1) notice(`${main.card.repository}: ${all.length} modules of one repository; the link is ${main.name}'s, not ${all.filter((x) => x !== main).map((x) => x.name).join(', ')}'s`)
+    const c = main.card
+    out[id] = { repository: c.repository, ...linkOf({ module: c.module, mainPackages: c.main_packages, tag: c.tag }) }
   }
   return Object.fromEntries(Object.entries(out).sort((a, b) => Number(a[0]) - Number(b[0])))
+}
+
+// mainOf picks the main module of one repository among [{ name, card }].
+export function mainOf(all) {
+  const repoName = (c) => String(c.repository || '').split('/').pop()
+  const lower = (s) => s.replace(/[A-Z]/g, (ch) => ch.toLowerCase())
+  const byName = [...all].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  const named = byName.find((x) => lower(x.name) === lower(repoName(x.card)))
+  if (named) return named
+  const newer = (a, b) => (!b ? !!a : !!a && compareStable(a, b) > 0)
+  let best = byName[0]
+  for (const x of byName.slice(1)) if (newer(x.card.tag, best.card.tag)) best = x
+  return best
 }
 
 export const linkBytes = (value) => canonical(value)

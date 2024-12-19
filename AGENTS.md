@@ -4,8 +4,10 @@ This repository is the publisher of the
 [octolab/vanity](https://github.com/octolab/vanity) catalog behind
 `go.octolab.org`: the action that a module's release workflow calls to write
 its entry and its card into the catalog the workflow names (`check` before
-the tag, `publish` on it, `describe` in the catalog on a schedule), and the
-command line that prints an entry or a card's preview for maintainers. The catalog holds only data and
+the tag, `link` for the neighbouring hubs, `publish` on it), and the
+command line that prints an entry or a card's preview for maintainers. The
+local `describe` of the command line fills a catalog once, when it is
+prepared; nothing rewrites the cards on a schedule. The catalog holds only data and
 renders the pages. The action owns the card format, `schema/vanity.cue`, and
 follows the model of
 [octomation/changelog-action](https://github.com/octomation/changelog-action):
@@ -15,21 +17,25 @@ passed in the call. Read this before changing anything.
 ## Layout
 
 ```text
-action.yml               node24 action: command check, publish or describe
+action.yml               node24 action: command check, link or publish
 scripts/action.mjs       the action's entry point: inputs, outputs, step summary
-bin/vanity-action.mjs    the command line for maintainers (npx): check, core, entry
+bin/vanity-action.mjs    the command line for maintainers (npx): check, link, describe, core, vet, entry
 scripts/cli.mjs          the entry command: flags and repository metadata
 scripts/entry.mjs        the entry: canonical bytes, rules, catalog invariants, versions
 scripts/go.mjs           git and go: the commit's tree, the module path, the packages
 scripts/packages.go      the package lister, run with the runner's go
 scripts/github.mjs       REST and GraphQL on fetch
-scripts/publish.mjs      the publication through the GitHub API: gate, entry, card, commit, tag
+scripts/publish.mjs      the publication through the GitHub API: gate, entry, card, history, commit, tag
+scripts/link.mjs         link: what the catalog tells its neighbours about a module; link --hub for a catalog
+scripts/neighbors.mjs    the links of the other hubs laid into a card: the rules the hub actions share
+scripts/history.mjs      the version file history/<name>/<tag>.json of a card
 scripts/gate.mjs         PUB_VANITY: parsing, decisions, the command that admits a module
 scripts/core.mjs         the core of a card: pure functions of a snapshot, the hubs' shared rules (tests/spec/)
 scripts/snapshot.mjs     the snapshot: the repository, the release and the files, by API, working copy or clone
 scripts/card.mjs         the card: its path, its profiles, the preview, its canonical bytes
 scripts/check.mjs        check: the entry and the card's preview of a working copy, before the tag
-scripts/describe.mjs     describe: the cards of the catalog rewritten from GitHub, one commit
+scripts/describe.mjs     describe: the initial fill of a catalog, derived cards and version files
+scripts/fill.mjs         describe on a working copy of a catalog, run once and locally; writes files, never commits
 scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card (vet)
 scripts/vet-bundle.mjs   builds vet.mjs, the byte check in one file for a catalog
 scripts/note.mjs         what a project provides, a port of changelog-action's note.mjs
@@ -37,7 +43,7 @@ scripts/cue.mjs          cue v0.18.0, downloaded and checked by sha256; the same
 scripts/schema.mjs       schema/vanity.cue: the vet of a card and of a catalog
 scripts/release-note.mjs cd's check of this repository's own note and picture
 schema/vanity.cue        the contract: the entry, the card and the catalog as a whole
-skills/vanity-action/    the connection skill: AGENTS.md blocks, the workflow, check
+skills/vanity-action/    the connection skill: AGENTS.md blocks, the workflows, check, revoke
 tests/                   unit and end-to-end tests on a fake GitHub
 tests/fixtures/module/   a module with every kind of directory the lister meets
 tests/spec/              data of the shared specification (REVISION); VANITY_SPEC points elsewhere
@@ -46,7 +52,7 @@ docs/                    the site at vanity-action.octolab.org: Nextra, see docs
 docs/content/changelog/  the release notes, also the bodies of the GitHub releases and the announcements
 docs/public/thumb.png    the picture of the project, rendered from docs/scripts/thumb.html
 .github/scripts/pages.mjs  the Pages guardrails of cd.docs and doctor
-.github/settings.json    the Pages domain, with HTTPS enforced
+.github/settings.json    the Pages domain, with HTTPS enforced; SHA pins required for Actions
 ```
 
 No npm dependencies and no build: the runner runs the sources on its own
@@ -56,8 +62,8 @@ dependencies of its own, in `docs/package.json`; the action never loads them. No
 the tests download it like the action does. `scripts/packages.go` imports the
 standard library only and runs in GOPATH mode, so it needs no `go.mod`.
 `package.json` ships `bin/`, `schema/` and `scripts/`: `npx` runs the entry
-command from them, and a catalog pins `schema/` with an npm dependency on a
-tag.
+command from them, and a catalog runs `vet` and checks with `schema/` of
+one commit of a tag, pinned by SHA with the version in a comment.
 
 The entry format and the catalog invariants are defined twice, here in
 `scripts/entry.mjs` and in the catalog's `bin/catalog.py`; a change of one is
@@ -98,7 +104,8 @@ actionlint
 The tests need `go` and `git` on `PATH`; they run git with no user
 configuration and the action against a fake GitHub, in process and over
 HTTP. `ci` runs actionlint, the tests and the action itself (`command:
-entry` on the fixture) on every push and pull request, and monthly. `cd`
+check` on the fixture, then the command line's `entry`) on every push and
+pull request, and monthly. `cd`
 publishes the release of a version tag and announces it with
 changelog-action; see Releasing. Its job `hub` then calls
 `cd.hub.yml`, which publishes this repository's own skill to the skills hub
@@ -115,19 +122,27 @@ issues and pull requests daily (`status: pending` exempts one), and
 `cleanup.runs` deletes completed workflow runs monthly. Every workflow
 reports to Slack through `.github/actions/notify` with the organization
 secret `SLACK_WEBHOOK`, except `ci` and `cd.docs` on pull requests; an empty
-secret skips the message. Dependabot proposes updates of the actions daily,
-and of the site's npm packages in `docs/`.
+secret skips the message. Dependabot proposes updates of the actions and of
+the site's npm packages in `docs/` weekly, on Monday.
 
 Workflow rules: `permissions: contents: read` at the top, wider only on the
-job that needs it; actions pinned to exact patch versions, Node.js and Go
-too; `persist-credentials: false` on every checkout; no `${{ }}` inside
-`run:`, values reach the shell through `env:`.
+job that needs it; Node.js and Go pinned to exact patch versions;
+`persist-credentials: false` on every checkout; no `${{ }}` inside `run:`,
+values reach the shell through `env:`.
+
+Every `uses:` in the workflows and templates is pinned to a full commit SHA
+with the version in a comment (`@<sha> # vX.Y.Z`); `npx
+github:owner/repo#<sha>` likewise. Dependabot moves the `uses:` pins; the
+connection skill writes the publisher's pins on the action itself.
+`.github/settings.json` requires SHA pins for the repository's Actions.
 
 ## Versions
 
-A release is a signed tag `vX.Y.Z`, never moved or deleted. Consumers pin the
-tag and Dependabot proposes the next one, so tag every change that consumers
-should get, and only those. No floating major tag: nothing pins it.
+A release is a signed tag `vX.Y.Z`, never moved or deleted. Consumers pin
+the commit of the tag by SHA, with the version in a comment: the skill
+writes that pin when it connects a project, and Dependabot proposes the
+next one. Tag every change that consumers should get, and only those. No
+floating major tag: nothing pins it.
 
 The version describes the contract for the workflows that call the action:
 its inputs, outputs, the entry it writes and what it accepts. The series
@@ -238,7 +253,8 @@ used again; our own rule is stricter: releases and tags stay.
    tag; `-f dry-run=true` builds and checks the record without writing it.
    Read changelog-action's "A changelog repository refused the
    announcement" for a refusal.
-6. Update the pin in the modules' workflows, or let Dependabot do it.
+6. Move the SHA pin in the modules' workflows (the skill run again, or
+   Dependabot).
 
 Until `cd` publishes the release, the tag is not locked: if `cd` fails, fix
 the cause and dispatch it again, or delete the tag before anyone pins it.

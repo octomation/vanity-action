@@ -2,7 +2,7 @@
 // Revokes modules from the catalog, run by an owner of the
 // organization through an agent, with the owner's gh:
 //
-//   node revoke.mjs --reason TEXT [--hub DIR] [--check CMD] [--dry-run] NAME...
+//   node revoke.mjs <name>... --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]
 //
 // 1. removes the names from the organization variable PUB_VANITY (the token
 //    of gh needs the right to write the variables of the organization);
@@ -13,18 +13,21 @@
 //    describe writes no derived card and publish refuses the name;
 // 3. runs the check of the catalog (--check, by default the one the build
 //    runs: vanity-action vet) and pushes main; the push passes the gates of
-//    the catalog like any other.
+//    the catalog like any other. --no-push stops after the commit: main of
+//    the checkout is ahead, and a later run pushes it.
 //
 // The reason is one line: the commit and the mark carry it, the audit is the
 // commit. A second run finishes an interrupted one: a name already out of
 // PUB_VANITY is skipped, a name already marked has nothing to delete, a
 // commit not yet pushed is pushed.
 //
-// The catalog is the checkout at --hub, else a clone into a temporary folder.
-// The checkout is on main and its origin fetches from and pushes to the
-// catalog on github.com, or nothing is done. --dry-run changes nothing: it
-// reads the checkout as it is, with no fetch, no merge and no write; without
-// --hub it reads a temporary clone, removed at the end.
+// The catalog is the checkout at --hub, else a clone into a temporary folder
+// (kept with --no-push, so the commit is not lost). The checkout is on main
+// and its origin fetches from and pushes to the catalog on github.com, or
+// nothing is done. --dry-run changes nothing: it prints the plan (the change
+// of PUB_VANITY, the files removed, the commit message) from the checkout as
+// it is, with no fetch, no merge and no write; without --hub it reads a
+// temporary clone, removed at the end.
 // No dependencies: Node.js 22 or later, git and gh. Exit codes: 0 done,
 // 1 refused, 2 usage.
 
@@ -115,10 +118,16 @@ export function stateFile(catalog, env = process.env) {
   return join(base, `revoke.${catalog.replace(/\//g, '--')}.json`)
 }
 
+// messageOf is the commit message of a revocation.
+export function messageOf(changed, reason) {
+  const list = changed.map((p) => `- ${p.name} (${p.found?.entry.module ?? p.mark.module}, repository ${p.id})`).join('\n')
+  return `chore(revoke): revoke ${changed.map((p) => p.name).join(', ')}\n\nReason: ${reason}\n\n${list}\n\nThe card, its picture and the version files are deleted; the entry stays\nfor the import path, revoked/<name>.json marks it.\n`
+}
+
 // revoke runs the three steps; returns the lines of its report.
 export function revoke(opts, deps = {}) {
   const d = { ...defaults, ...deps }
-  const { names, reason, dryRun = false } = opts
+  const { names, reason, dryRun = false, noPush = false } = opts
   const catalog = opts.catalog || CATALOG
   const [org] = catalog.split('/')
   const out = []
@@ -129,6 +138,7 @@ export function revoke(opts, deps = {}) {
   // the catalog: the checkout given, else a clone
   let hub = opts.hub ? resolve(opts.hub) : null
   let temp = null
+  let kept = false
   if (!hub) {
     temp = mkdtempSync(join(tmpdir(), 'vanity-revoke-'))
     hub = join(temp, 'vanity')
@@ -257,8 +267,10 @@ export function revoke(opts, deps = {}) {
       const pending = dirty.some((f) => ownOf(p.name, f))
       if (gone.length || pending) changed.push({ ...p, gone })
       out.push(gone.length ? `${p.name}: ${gone.filter((g) => !g.startsWith('+')).length} file(s) deleted, ${p.mark ? 'marked before' : `${markPath} written`}; ${p.found ? `${p.found.path} stays` : 'no entry'}` : pending ? `${p.name}: the changes of an unfinished run are committed now` : `${p.name}: revoked already`)
+      if (dryRun) for (const g of gone) out.push(g.startsWith('+') ? `  write ${g.slice(1)}` : `  delete ${g}`)
     }
     if (dryRun) {
+      if (changed.length) out.push(`commit message:\n${messageOf(changed, reason).trimEnd().replace(/^/gm, '  ')}`)
       out.push('dry run: nothing written, nothing pushed')
       return out
     }
@@ -282,12 +294,17 @@ export function revoke(opts, deps = {}) {
       const added = mine.filter((f) => existsSync(join(hub, f)))
       if (gone.length) d.git(hub, 'rm', '--cached', '--quiet', '--ignore-unmatch', '--', ...gone)
       if (added.length) d.git(hub, 'add', '--', ...added)
-      const list = changed.map((p) => `- ${p.name} (${p.found?.entry.module ?? p.mark.module}, repository ${p.id})`).join('\n')
-      const message = `chore(revoke): revoke ${changed.map((p) => p.name).join(', ')}\n\nReason: ${reason}\n\n${list}\n\nThe card, its picture and the version files are deleted; the entry stays\nfor the import path, revoked/<name>.json marks it.\n`
-      d.git(hub, 'commit', '--quiet', '-m', message)
+      d.git(hub, 'commit', '--quiet', '-m', messageOf(changed, reason))
       out.push(`commit ${d.git(hub, 'rev-parse', '--short', 'HEAD')}: revoke ${changed.map((p) => p.name).join(', ')}`)
     }
-    if (Number(d.git(hub, 'rev-list', '--count', 'origin/main..HEAD'))) {
+    const unpushed = Number(d.git(hub, 'rev-list', '--count', 'origin/main..HEAD'))
+    if (noPush) {
+      // the commit stays local, and so does the plan: a later run pushes it
+      if (temp) kept = true
+      out.push(unpushed ? `${catalog}: not pushed (--no-push); main of ${hub} is ${unpushed} commit(s) ahead, a run without --no-push pushes it` : `${catalog}: nothing to push`)
+      return out
+    }
+    if (unpushed) {
       d.git(hub, 'push', '--quiet', 'origin', 'HEAD:main')
       out.push(`${catalog}: main pushed`)
     } else out.push(`${catalog}: nothing to push`)
@@ -299,19 +316,20 @@ export function revoke(opts, deps = {}) {
     }
     return out
   } finally {
-    if (temp && !opts.keep) rmSync(temp, { recursive: true, force: true })
+    if (temp && !opts.keep && !kept) rmSync(temp, { recursive: true, force: true })
   }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
-  const opts = { names: [], dryRun: false }
-  const usage = 'usage: node revoke.mjs --reason TEXT [--hub DIR] [--check CMD] [--dry-run] NAME...'
+  const opts = { names: [], dryRun: false, noPush: false }
+  const usage = 'usage: node revoke.mjs <name>... --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]'
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--reason') opts.reason = args[++i]
     else if (args[i] === '--hub') opts.hub = args[++i]
     else if (args[i] === '--check') opts.check = args[++i]
     else if (args[i] === '--dry-run') opts.dryRun = true
+    else if (args[i] === '--no-push') opts.noPush = true
     else if (args[i].startsWith('-')) {
       console.error(usage)
       process.exit(2)

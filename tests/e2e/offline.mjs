@@ -120,9 +120,21 @@ export async function runDescribe({ files, state = 'as-is', name = '', gate = GA
   const fake = new FakeGitHub({ files, source: src.handler, registry: gate })
   const lines = []
   const gh = { rest: (...a) => fake.rest(...a), graphql: (...a) => fake.graphql(...a) }
+  // the catalog as the local run gives it: the files of the head, and the
+  // changes written as one commit of the fake
+  const kept = ['modules/', 'cards/', 'history/', 'revoked/']
+  const read = async () => ({ oid: fake.head().oid, files: new Map(Object.entries(fake.head().files).filter(([p]) => kept.some((d) => p.startsWith(d))).map(([p, v]) => [p, Buffer.from(v)])) })
+  const commit = async (changes, message) => {
+    const next = { ...fake.head().files }
+    for (const c of changes) {
+      if (c.delete) delete next[c.path]
+      else next[c.path] = c.path.endsWith('.png') ? Buffer.from(c.bytes) : Buffer.from(c.bytes).toString()
+    }
+    return fake.push(next, `${message.headline}\n\n${message.body}`)
+  }
   const out = await describe(
     { catalog: CATALOG, gate, name, publisher: PUBLISHER },
-    { catalogClient: gh, sourceClient: gh, artifact, cue, ...quiet, log: (m) => lines.push(m), warn: (m) => lines.push(`warning: ${m}`), error: (m) => lines.push(`error: ${m}`) },
+    { sourceClient: gh, artifact, cue, state: read, commit, ...quiet, log: (m) => lines.push(m), warn: (m) => lines.push(`warning: ${m}`), error: (m) => lines.push(`error: ${m}`) },
   )
   return { out, files: fake.head().files, log: lines, fake }
 }

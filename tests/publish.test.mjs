@@ -55,9 +55,10 @@ test('a retry of a published release is a no-op', async () => {
   const { gh, run } = setup()
   await run()
   const out = await run()
-  assert.equal(out.decision, 'published')
+  assert.equal(out.decision, 'unchanged')
   assert.equal(out.progress, undefined)
   assert.equal(out.changed, false)
+  assert.equal(out['catalog-commit'], '')
   assert.equal(out['catalog-tag'], 'fixture--v1.0.0')
   assert.equal(gh.calls.graphql, 1)
 })
@@ -66,11 +67,11 @@ test('changed repository metadata never fails a retry', async () => {
   const { gh, run } = setup()
   await run()
   gh.metadata = { ...gh.metadata, default_branch: 'trunk', topics: ['zz', 'aa'], visibility: 'public' }
-  assert.equal((await run()).decision, 'published')
+  assert.equal((await run()).decision, 'unchanged')
   // and with the tag lost too: a repeat never tags, nothing rewritten
   delete gh.tags['fixture--v1.0.0']
   const out = await run()
-  assert.equal(out.decision, 'published')
+  assert.equal(out.decision, 'unchanged')
   assert.equal(gh.tags['fixture--v1.0.0'], undefined)
   assert.equal(gh.calls.graphql, 1)
 })
@@ -123,12 +124,12 @@ test('a concurrent run of the same release wins the race', async () => {
     gh.tags['fixture--v1.0.0'] = oid
   }
   const out = await run()
-  assert.equal(out.decision, 'republish')
+  assert.equal(out.decision, 'publish')
   assert.equal(gh.calls.graphql, 2)
   assert.match(gh.head().message, /^chore\(fixture\): republish v1\.0\.0\n/)
   assert.ok(gh.head().files['history/fixture/v1.0.0.json'])
   // and once more: nothing changed, no commit
-  assert.equal((await run()).decision, 'published')
+  assert.equal((await run()).decision, 'unchanged')
   assert.equal(gh.calls.graphql, 2)
 })
 
@@ -162,7 +163,7 @@ test('an older release writes only its history; a lost catalog tag stays missing
   const h = JSON.parse(after['history/fixture/v1.0.0.json'])
   assert.equal(h.profile, 'published')
   assert.equal(h.sha, olderSha)
-  assert.equal((await run({ workspace: older.dir, sourceTag: 'v1.0.0' })).decision, 'published')
+  assert.equal((await run({ workspace: older.dir, sourceTag: 'v1.0.0' })).decision, 'unchanged')
 
   // v1.0.0 published, its tag lost, then v1.1.0: the retry of v1.0.0 finds
   // its file of history as it is and tags nothing
@@ -173,7 +174,7 @@ test('an older release writes only its history; a lost catalog tag stays missing
   await g2.run({ workspace: repo.dir, sourceTag: 'v1.1.0' })
   g2.gh.pushEntry({ ...ROOT_ENTRY, topics: ['later'] })
   const again = await g2.run()
-  assert.equal(again.decision, 'published')
+  assert.equal(again.decision, 'unchanged')
   assert.equal(g2.gh.tags['fixture--v1.0.0'], undefined)
 })
 
@@ -184,7 +185,7 @@ test('the version on main without its tag stays untagged: a repeat never tags', 
   // a maintainer edits the topics afterwards: the publication commit stays
   gh.pushEntry(entry({ version: 'v1.0.0', commit: repo.sha, topics: ['edited'] }), 'edit topics')
   const out = await run()
-  assert.equal(out.decision, 'published')
+  assert.equal(out.decision, 'unchanged')
   assert.equal(out['catalog-tag'], '')
   assert.equal(gh.tags['fixture--v1.0.0'], undefined)
 })
@@ -192,7 +193,7 @@ test('the version on main without its tag stays untagged: a repeat never tags', 
 test('a version on main that the Releaser did not write is republished, never tagged', async () => {
   const { gh, run } = setup({ entries: [ROOT_ENTRY, entry({ version: 'v1.0.0', commit: repo.sha })] })
   const out = await run()
-  assert.equal(out.decision, 'republish')
+  assert.equal(out.decision, 'publish')
   assert.ok(gh.head().files['cards/fixture/index.json'] && gh.head().files['history/fixture/v1.0.0.json'])
   assert.deepEqual(gh.tags, {})
 })
@@ -288,7 +289,7 @@ test('dry-run decides and logs without writing', async () => {
   await publish(options, gh.clients())
   delete gh.tags['fixture--v1.0.0']
   const repeat = await publish({ ...options, dryRun: true }, gh.clients())
-  assert.equal(repeat.decision, 'published')
+  assert.equal(repeat.decision, 'unchanged')
   assert.equal(gh.tags['fixture--v1.0.0'], undefined)
 })
 
@@ -350,18 +351,18 @@ test('with packages auto, a visibility change never fails a retry', async () => 
   gh.metadata = { ...gh.metadata, visibility: 'private' }
   // the republication reads the visibility again: the card and its history
   // leave the public catalog, the entry stays
-  assert.equal((await run()).decision, 'republish')
+  assert.equal((await run()).decision, 'publish')
   assert.equal(gh.head().files['cards/fixture/index.json'], undefined)
   assert.equal(gh.head().files['history/fixture/v1.0.0.json'], undefined)
   assert.equal(gh.entryAt('main').visibility, 'private')
-  assert.equal((await run()).decision, 'published')
+  assert.equal((await run()).decision, 'unchanged')
   // public again: the card and its history come back, the entry follows
   gh.metadata = { ...gh.metadata, visibility: 'public' }
-  assert.equal((await run()).decision, 'republish')
+  assert.equal((await run()).decision, 'publish')
   assert.equal(gh.entryAt('main').visibility, 'public')
   assert.ok(gh.head().files['cards/fixture/index.json'] && gh.head().files['history/fixture/v1.0.0.json'])
   gh.metadata = { ...gh.metadata, visibility: 'private' }
-  assert.equal((await run()).decision, 'republish')
+  assert.equal((await run()).decision, 'publish')
   // an explicit scope is part of the release: root is another release
   await assert.rejects(run({ packages: 'root' }), /frozen/)
   // the next release follows the new visibility
@@ -378,9 +379,9 @@ test('an entry above 1 MB is read back through the blob API', async () => {
   const first = await publish(options, deps)
   assert.equal(first.decision, 'publish')
   assert.ok(Buffer.byteLength(gh.head().files[PATH]) > 1024 * 1024)
-  assert.equal((await publish(options, deps)).decision, 'published')
+  assert.equal((await publish(options, deps)).decision, 'unchanged')
   delete gh.tags['fixture--v1.0.0']
-  assert.equal((await publish(options, deps)).decision, 'published')
+  assert.equal((await publish(options, deps)).decision, 'unchanged')
 })
 
 test('an older version is checked against its publication however long the history of the entry', async () => {
@@ -393,7 +394,7 @@ test('an older version is checked against its publication however long the histo
   await run({ workspace: repo.dir, sourceTag: 'v1.1.0' })
   for (let i = 0; i < 620; i++) gh.pushEntry(entry({ version: 'v1.1.0', commit: repo.sha, topics: [`t${i}`] }))
   const out = await run()
-  assert.equal(out.decision, 'published')
+  assert.equal(out.decision, 'unchanged')
   assert.equal(gh.tags['fixture--v1.0.0'], undefined)
   assert.ok(first)
   // another commit under the same version is still frozen
@@ -417,7 +418,7 @@ test('repository metadata the entry rules refuse fails only a write', async () =
   const { gh, run } = setup()
   await run()
   gh.metadata = { ...gh.metadata, default_branch: 'main+next' }
-  assert.equal((await run()).decision, 'published')
+  assert.equal((await run()).decision, 'unchanged')
   const next = makeRepo({ edit: (dir) => writeFileSync(join(dir, 'next.go'), 'package fixture\n') })
   gh.tagRelease('v1.1.0', next.sha)
   await assert.rejects(run({ workspace: next.dir, sourceTag: 'v1.1.0' }), /branch is not a valid branch name/)
@@ -432,7 +433,7 @@ test('a name with segments publishes under a tag with segments', async () => {
   assert.equal(gh.tags['ecosystem/fixture--v1.0.0'], gh.head().oid)
   assert.match(gh.head().message, /^chore\(ecosystem\/fixture\): publish v1\.0\.0/)
   assert.equal(gh.entryAt('main').name, 'ecosystem/fixture')
-  assert.equal((await run()).decision, 'published')
+  assert.equal((await run()).decision, 'unchanged')
   assert.ok(gh.calls.rest.includes('GET /repos/octolab/vanity/git/ref/tags/ecosystem/fixture--v1.0.0'))
   await assert.rejects(setup({ name: 'ecosystem//fixture' }).run(), /kebab-case segments/)
 })

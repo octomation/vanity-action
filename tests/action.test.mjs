@@ -42,7 +42,7 @@ function action(inputs, { workspace = repo.dir, env = {} } = {}) {
     // a pin by commit: the version comes from the action's package.json
     GITHUB_ACTION_REF: 'a'.repeat(40),
     RUNNER_TEMP: tmp,
-    'INPUT_SOURCE-TAG': 'v1.0.0',
+    INPUT_TAG: 'v1.0.0',
     'INPUT_CATALOG-REPOSITORY': CATALOG,
     'INPUT_GITHUB-TOKEN': 'source-token',
     INPUT_PACKAGES: 'auto',
@@ -104,7 +104,7 @@ test('end to end: dry run, publish, retry, frozen conflict', async () => {
 
   const again = await action({ token: 'catalog-token' })
   assert.equal(again.status, 0, again.stdout)
-  assert.equal(again.outputs.decision, 'published')
+  assert.equal(again.outputs.decision, 'unchanged')
   assert.equal(again.outputs.changed, 'false')
   assert.equal(gh.calls.graphql, 1)
 
@@ -114,10 +114,31 @@ test('end to end: dry run, publish, retry, frozen conflict', async () => {
   assert.equal(frozen.status, 1)
   assert.match(frozen.stdout, /::error::fixture--v1\.0\.0 already exists/)
   gh.tagRelease('v1.0.0', repo.sha)
+
+  // an empty tag is the latest stable release, never the ref the run is on
+  gh.releases['v1.0.0'] = { name: 'v1.0.0', published_at: null }
+  gh.releases['v1.1.0'] = { name: 'v1.1.0', published_at: null, prerelease: true }
+  try {
+    const latest = await action({ token: 'catalog-token', tag: '' }, { env: { GITHUB_REF_TYPE: 'tag', GITHUB_REF_NAME: 'v9.9.9' } })
+    assert.equal(latest.status, 0, latest.stdout)
+    assert.match(latest.stdout, /tag: v1\.0\.0, the latest stable release/)
+    assert.ok(['publish', 'unchanged'].includes(latest.outputs.decision), latest.outputs.decision)
+    const linked = await action({ command: 'link', tag: '' }, { env: { GITHUB_REF_TYPE: 'tag', GITHUB_REF_NAME: 'v9.9.9' } })
+    assert.equal(linked.status, 0, linked.stdout)
+    assert.match(linked.stdout, /tag: v1\.0\.0, the latest stable release/)
+    assert.equal(linked.outputs.decision, 'link')
+    assert.equal(linked.outputs.changed, 'false')
+    // the action reads only tag: an old source-tag input is not read
+    const old = await action({ command: 'link', tag: '', 'source-tag': 'v9.9.9' })
+    assert.match(old.stdout, /tag: v1\.0\.0, the latest stable release/)
+  } finally {
+    delete gh.releases['v1.0.0']
+    delete gh.releases['v1.1.0']
+  }
 })
 
 test('end to end: prerelease skip, usage and refusals', async () => {
-  const pre = await action({ token: 'catalog-token', 'source-tag': 'v2.0.0-rc.1' })
+  const pre = await action({ token: 'catalog-token', tag: 'v2.0.0-rc.1' })
   assert.equal(pre.status, 0)
   assert.match(pre.stdout, /::notice::v2\.0\.0-rc\.1 is a prerelease/)
   assert.equal(pre.outputs.decision, 'skip')
@@ -127,11 +148,11 @@ test('end to end: prerelease skip, usage and refusals', async () => {
   assert.equal(hubless.status, 2)
   assert.match(hubless.stdout, /::error::publish needs the input\(s\): catalog-repository/)
   // check without a tag takes the patch after the latest stable one (CI)
-  const next = await action({ command: 'check', 'source-tag': '' })
+  const next = await action({ command: 'check', tag: '' })
   assert.equal(next.status, 0, next.stdout)
   assert.match(next.stdout, /tag: v1\.0\.1, the patch after v1\.0\.0/)
   // a branch name is no tag
-  assert.equal((await action({ command: 'check', 'source-tag': 'main' }, { env: { GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'main' } })).status, 1)
+  assert.equal((await action({ command: 'check', tag: 'main' }, { env: { GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'main' } })).status, 1)
   assert.equal((await action({ token: 't', 'dry-run': 'yes' })).status, 2)
   assert.equal((await action({ token: 't', packages: 'some' })).status, 2)
 
@@ -142,11 +163,11 @@ test('end to end: prerelease skip, usage and refusals', async () => {
     },
   })
   gh.tagRelease('v1.0.1', nested.sha)
-  const nonRoot = await action({ token: 't', 'source-tag': 'v1.0.1' }, { workspace: nested.dir })
+  const nonRoot = await action({ token: 't', tag: 'v1.0.1' }, { workspace: nested.dir })
   assert.equal(nonRoot.status, 1)
   assert.match(nonRoot.stdout, /::error::no go\.mod at the repository root/)
 
-  const major = await action({ token: 't', 'source-tag': 'v2.0.0' })
+  const major = await action({ token: 't', tag: 'v2.0.0' })
   assert.equal(major.status, 1)
 
   const noGo = await action({ token: 't' }, { env: { PATH: '/nonexistent' } })
@@ -168,9 +189,10 @@ test('end to end: prerelease skip, usage and refusals', async () => {
 
 test('end to end: check prints the entry and the preview of the working copy, and writes nothing', async () => {
   const commits = gh.commits.length
-  const res = await action({ command: 'check', 'source-tag': 'v1.2.0', name: 'fixture' })
+  const res = await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })
   assert.equal(res.status, 0, res.stdout + res.stderr)
   assert.equal(res.outputs.decision, 'pass')
+  assert.equal(res.outputs.changed, 'false')
   assert.equal(res.outputs['entry-path'], `modules/${MODULE}.json`)
   assert.equal(res.outputs['card-path'], 'cards/fixture/index.json')
   assert.match(res.stdout, /"version": "v1\.2\.0"/)
@@ -183,14 +205,14 @@ test('end to end: check prints the entry and the preview of the working copy, an
   assert.equal(gh.commits.length, commits)
 
   // with the catalog token the admission is checked
-  const admitted = await action({ command: 'check', 'source-tag': 'v1.2.0', token: 'catalog-token' })
+  const admitted = await action({ command: 'check', tag: 'v1.2.0', token: 'catalog-token' })
   assert.equal(admitted.status, 0, admitted.stdout)
   assert.match(admitted.stdout, /admission: octolab\/vanity admits fixture/)
 
   // a form error refuses, after the topics are counted
   gh.metadata.topics = ['go', 'kind--cli', 'kind--app']
   try {
-    const refused = await action({ command: 'check', 'source-tag': 'v1.2.0' })
+    const refused = await action({ command: 'check', tag: 'v1.2.0' })
     assert.equal(refused.status, 1)
     assert.equal(refused.outputs.decision, 'refuse')
     assert.match(refused.stdout, /topics: 3 of 20 taken; the declarations need 1 more/)
@@ -199,8 +221,8 @@ test('end to end: check prints the entry and the preview of the working copy, an
     gh.metadata.topics = ['go']
   }
   // the major version rule, before the tag exists
-  assert.equal((await action({ command: 'check', 'source-tag': 'v2.0.0' })).status, 1)
-  assert.equal((await action({ command: 'check', 'source-tag': 'v1.2.0-rc.1' })).status, 1)
+  assert.equal((await action({ command: 'check', tag: 'v2.0.0' })).status, 1)
+  assert.equal((await action({ command: 'check', tag: 'v1.2.0-rc.1' })).status, 1)
 })
 
 test('the version of the action is its newest release, or the next one', () => {

@@ -1,6 +1,6 @@
 ---
 title: What the action decides
-description: The steps of a publication in order, what each one checks, the gate, the decision the state of the catalog leads to, and what the action writes there; the commit with the entry and the card, its message and the catalog tag.
+description: The steps of a publication in order, what each one checks, the gate, the decision the state of the catalog leads to, and what the action writes there; the commit with the entry, the card and the version file, its message and the catalog tag.
 ---
 
 # What the action decides
@@ -58,18 +58,24 @@ gate as well. [The card and the gate](/card/#the-gate) has every refusal.
 ## 5. The catalog
 
 The action reads the catalog’s `main`, every entry under `modules/`, the
-files of the module’s card `cards/<name>/`, and its tags, and decides:
+files of the module’s card `cards/<name>/`, its version files
+`history/<name>/`, and its tags, and decides:
 
 | State of the catalog | Decision |
 |:--|:--|
-| `<name>--vX.Y.Z` exists with the same release | `published`: success, nothing written |
-| `<name>--vX.Y.Z` exists with another release, or off `main` | failure: the release is frozen |
-| no entry, a seeded entry (`version: null`), or an older version | `publish`: writes the entry and the card, tags the commit |
-| the same version on `main`, its tag missing | `tag`: tags the commit that published it, if GitHub verifies it and `octolab-releaser[bot]` wrote it |
-| a newer version on `main`, this one published once, its tag missing | `tag`: the same repair |
-| a newer version on `main`, this one never published | `backport`: success, a notice, nothing written |
+| `<name>--vX.Y.Z` exists with the same release, nothing to change | `unchanged`: success, nothing written |
+| `<name>--vX.Y.Z` exists with the same release; the card or its version file would change | `publish`: writes the card and the version file again, no new tag |
+| `<name>--vX.Y.Z` exists with another release, or off `main`; a version file of the tag with another commit | failure: the release is frozen |
+| no entry, a seeded entry (`version: null`), or an older version | `publish`: writes the entry, the card and the version file, tags the commit |
+| the same version on `main`, its tag missing | `publish` or `unchanged`: a repeat never tags the catalog |
+| a newer version on `main` | `history`: writes the version file of this tag only, or `unchanged` when it is there as it is |
+| the module is revoked (`revoked/<name>.json`) | failure |
 | the entry belongs to another repository or name | failure: a maintainer moves or renames it |
 | the result breaks a catalog rule | failure, naming the rule |
+
+The words are the same in every hub action: `publish` when something was
+written, `unchanged` when nothing was, `history` for an older tag and
+`skip` for a release the catalog does not take.
 
 “The same release” is the same name, module, version, source commit, scope
 and packages. Branch, visibility and topics are repository metadata: they
@@ -83,12 +89,15 @@ same release.
 ## What a publication writes
 
 One commit and one tag in the catalog, and nothing else. The commit holds
-the entry `modules/<module path>.json` and the card `cards/<name>/index.json`,
-with `cards/<name>/thumb.png` when the release has a picture; a card file
-whose bytes are the same is not sent again, and a picture the release no
-longer has is removed. The card is checked against `schema/vanity.cue` first:
-a card that fails writes nothing. [The card and the gate](/card/) has its
-format.
+the entry `modules/<module path>.json`, the card `cards/<name>/index.json`,
+with `cards/<name>/thumb.png` when the release has a picture, and the
+version file `history/<name>/<tag>.json`; a file whose bytes are the same is
+not sent again, and a picture the release no longer has is removed. The
+card and the version file are checked against `schema/vanity.cue` first: a
+record that fails writes nothing. [The card and the gate](/card/) has their
+format. A tag published again writes the card and its version file, the
+entry only when its visibility changed, and never a new tag;
+`catalog-commit` is empty when nothing was committed.
 
 The commit is made with GraphQL `createCommitOnBranch` on `main`, from the
 head the action read, so GitHub signs it as the token’s App:
@@ -100,6 +109,7 @@ Source: octopot/indexit@9f41c0e8d2f4… (v0.4.2)
 Module: go.octolab.org/toolset/indexit
 Scope: all (3 packages)
 Card: cards/indexit/index.json with cards/indexit/thumb.png
+History: history/indexit/v0.4.2.json
 Publisher: octomation/vanity-action@v0.2.0
 ```
 

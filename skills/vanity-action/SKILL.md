@@ -30,7 +30,7 @@ The catalog [octolab/vanity](https://github.com/octolab/vanity) serves the impor
 
    An unclosed pair of markers or a region met twice refuses, and that file stays as it is. A job that calls `octomation/vanity-action` outside the regions, and `vars.PUB_VANITY` passed to a step, are named: remove them, `cd.hub.yml` publishes now.
 
-   The templates and the block hold the version of the action only; the script resolves it to the commit of its tag at GitHub (`git ls-remote`, an annotated tag dereferenced) and writes `octomation/vanity-action@<sha> # vX.Y.Z` and `npx …#<sha> … # vX.Y.Z`. Without the network or before the tag exists it pins by the tag and says so; run it again later to pin the SHA. A SHA already pinned for the same version is kept offline.
+   The templates and the block hold the version of the action only; the script resolves it to the commit of its tag at GitHub (`git ls-remote`, an annotated tag dereferenced) and pins the action and its `npx` commands to that commit, with the version in a comment (`@<sha> # vX.Y.Z`, `#<sha> … # vX.Y.Z`). Without the network or before the tag exists it pins by the tag, marked on the same line (`octomation/vanity-action@vX.Y.Z # pin: sha after release`), and says so; run it again later with the network to pin the SHA. A SHA already pinned for the same version is kept offline.
 
    In the action's own repository (`action.yml` at the root, origin `octomation/vanity-action`) the vanity regions call the action by path, `uses: ./`: a commit cannot pin its own SHA, and `./` is the code of the release commit. The regions of other channels keep their pins. Without `go.mod` at the root the script says so: the channel publishes Go modules, and `check` refuses there.
 
@@ -50,7 +50,9 @@ The catalog [octolab/vanity](https://github.com/octolab/vanity) serves the impor
 
 ## What publish does
 
-On a stable tag, `publish` writes the entry, the card, the version file `history/<name>/<tag>.json` and the catalog tag `<name>--vX.Y.Z`, in one commit. On the same tag again, run by hand from the workflow `Hubs`, it rewrites the card and the version file from what GitHub tells now; on an older tag, only that version's file. A prerelease tag is skipped: a notice, and the step stays green.
+On a stable tag, `publish` writes the entry, the card, the version file `history/<name>/<tag>.json` and the catalog tag `<name>--vX.Y.Z`, in one commit (`decision: publish`).
+
+Between releases the catalog does not follow the repository. To bring the card up to date without a release (a new description, topics, website, or the neighbours), run the `Hubs` workflow (`cd.hub.yml`) by hand with the tag, or with an empty tag for the latest stable release. The same tag published again rewrites the card and its version file from what GitHub tells now, where the data changed (`decision: publish`, no new catalog tag); a run with nothing new writes nothing (`decision: unchanged`). A tag older than the catalog's current version writes only its version file (`decision: history`). A prerelease tag, or a tag whose GitHub release is a draft or a prerelease: `publish` ends with `decision: skip`, a notice and a green step, nothing written, and `link` gives no link (`decision: none`).
 
 It fails only on identity, admission, signature and the artifact:
 
@@ -62,3 +64,27 @@ It fails only on identity, admission, signature and the artifact:
 A module outside `go.octolab.org`, and a template's module in a project generated from it, are skipped: the run stays green with a warning.
 
 A problem of a text — description, topics, homepage, README, picture or the name of the release — leaves that field `null` and becomes a warning. The links of the other hubs that cannot be read are dropped with a warning. The release goes out anyway.
+
+## Promises and trade-offs
+
+Say them to the user when they matter:
+
+1. The catalog does not follow the repository: a change of the description, topics, website, archived flag, name or release text reaches the card only when the project publishes again (the `Hubs` workflow by hand, an empty tag for the latest stable release).
+2. What the card says about the neighbours is what the publisher passed at the time of publishing; it may differ from the neighbour's catalog (a publish failed there, the neighbour was revoked). Publishing again fixes it.
+3. No data about a neighbour, no neighbour block: a missing link is not an error for the card, the build or the publish.
+4. A revoked module disappears from the catalog: its card and version files go, and the site shows no page for it. The entry stays, so the import path keeps resolving for those who already depend on the module; what was already spread is revoked by Go's own means (a `retract` directive in `go.mod` of a new version).
+5. The App token of the publish step is minted without `permission-*` and gets all the permissions of the App installation: it needs them to read the admission variable `PUB_VANITY`. The risk is accepted: every publisher is in the owner's own organizations.
+
+## Revoke
+
+Only when the owner asks. Under the owner's `gh` login (writing organization variables needs `admin:org`):
+
+```sh
+node <skill>/scripts/revoke.mjs <name>... --reason <text> [--hub <dir>] [--dry-run] [--no-push]
+```
+
+The names are positional, at least one; `--reason` is required, one line. `--hub` is a local clone of the catalog `octolab/vanity`; without it the script clones the catalog into a temporary directory. `--dry-run` prints the plan (the change of `PUB_VANITY`, the files removed, the commit message) and writes nothing; without it the script acts. `--no-push` commits locally and does not push; a later run without it pushes the commit.
+
+The catalog's own option: `--check <cmd>`, the check of the catalog that runs before the commit; by default the one the catalog's build runs, `vanity-action vet` of this version, pinned by the commit of its tag.
+
+In this order, each step skipped when it is done already, so a second run finishes an interrupted one: the names leave `PUB_VANITY`; in the clone one commit deletes `cards/<name>/` and `history/<name>/` and writes the mark `revoked/<name>.json` with the reason, while the entry `modules/<module path>.json` stays for the import path; the check of the catalog runs, then the push. The message names what is revoked and why: the commit is the audit. `publish` refuses a revoked name. Neighbours' records keep their links to it until their next publication.

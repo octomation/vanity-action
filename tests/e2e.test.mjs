@@ -122,7 +122,7 @@ test('the check of the catalog passes on every state of the stubs, mixed ones in
   const t = hubFiles({ state: 'target' })
   for (const [name] of PUBLISHED) for (const f of ['index.json', 'thumb.png']) if (t[`cards/${name}/${f}`]) mixed[`cards/${name}/${f}`] = t[`cards/${name}/${f}`]
   assert.deepEqual(vet(mixed), [])
-  // public modules without a card yet: the first scheduled run has not passed
+  // public modules without a card yet: the initial fill has not run
   assert.deepEqual(vet(hubFiles({ state: 'as-is', cards: false })), [])
 })
 

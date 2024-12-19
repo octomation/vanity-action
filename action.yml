@@ -6,8 +6,8 @@ description: >-
   history/<name>/<tag>.json. check runs in CI and before the tag on the
   working copy; link gives the neighbouring hubs the module's link; publish
   runs on a released tag, once the catalog's PUB_VANITY admits the module,
-  and adds the catalog tag <name>--vX.Y.Z to a new version. Run on the same
-  tag again, publish rewrites the card from what GitHub tells now; on an
+  and adds the catalog tag <name>--vX.Y.Z to a new version. Published again
+  on the same tag, it rewrites the card from what GitHub tells now; on an
   older tag, only that version's file of history.
 author: OctoLab
 
@@ -23,8 +23,8 @@ inputs:
       release, profile and publisher; refuse what the release would publish
       wrong), link (the link this catalog gives the neighbouring hubs for
       the tag, into link-file) or publish (on a released tag: the first
-      publication of a version, its republication, or an older version's
-      file of history).
+      publication of a version, the same version published again, or an
+      older version's file of history).
     required: false
     default: publish
   # --- the channel: what only a Go module has ------------------------------------
@@ -46,7 +46,7 @@ inputs:
   catalog-repository:
     description: >-
       check, publish. The catalog repository, owner/name, e.g.
-      octolab/vanity. Required: unlike v0.1.0 there is no default.
+      octolab/vanity. Required: the workflow names its catalog.
     required: false
   token:
     description: >-
@@ -57,17 +57,15 @@ inputs:
     required: false
   tag:
     description: >-
-      check, link, publish. Release tag of the module, vX.Y.Z. publish: a
-      released tag, annotated, signed and verified by GitHub, checked out in
-      the workspace; empty means the tag the workflow runs on, else the tag
-      of the latest stable release (not a draft, not a prerelease). link: the released tag
-      checked out. check: the tag the release will get, its form and the
-      major version rule; empty means the next patch after the latest stable
-      tag, or the first release without one: v0.1.0, vN.0.0 for a module
-      path that ends in /vN.
-    required: false
-  source-tag:
-    description: The name of tag in v0.1.0, read when tag is empty.
+      check, link, publish. Release tag of the module, vX.Y.Z. publish and
+      link: a released tag, checked out in the workspace (publish: annotated,
+      signed and verified by GitHub); empty means the tag of the latest
+      stable GitHub release of the repository (not a draft, not a
+      prerelease), read from the API, never the ref the workflow runs on.
+      check: the tag the release will get, its form and the major version
+      rule; empty means the next patch after the latest stable tag, or the
+      first release without one: v0.1.0, vN.0.0 for a module path that ends
+      in /vN.
     required: false
   links:
     description: >-
@@ -98,16 +96,16 @@ outputs:
   decision:
     description: >-
       What the run did. publish: publish (a new version: the entry, the
-      card, its file of history and the catalog tag), republish (the current
-      version again: the card and its file of history, where the data
-      changed), history (an older version: its file of history only),
-      published (the same tag again and nothing changed; a repeat never
-      tags the catalog), skip (a prerelease, or a release marked a draft or
-      a prerelease,
-      a module outside go.octolab.org, or a template's module in a project
-      generated from it). check: pass or refuse. link: link or none.
+      card, its file of history and the catalog tag; or the current version
+      published again whose card or file of history changed, written
+      without a catalog tag), unchanged (published again and nothing
+      changed: no commit), history (a tag older than the catalog's current
+      version: its file of history only), skip (a prerelease, or a release
+      marked a draft or a prerelease, a module outside go.octolab.org, or a
+      template's module in a project generated from it). check: pass or
+      refuse. link: link or none.
   changed:
-    description: publish. Whether this run wrote a catalog commit.
+    description: check, link, publish. Whether this run wrote a catalog commit; always false for check and link.
   catalog-commit:
     description: publish. Catalog commit that holds this run's records; empty when none.
   catalog-tag:

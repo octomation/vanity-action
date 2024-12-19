@@ -32,9 +32,9 @@ export async function check(opts, deps = {}) {
   const log = deps.log || console.log
   const warn = deps.warn || ((m) => log(`::warning title=Vanity::${m}`))
   const tag = opts.tag
-  if (!tag) throw new UsageError('source-tag is required: check runs before the tag, name the tag the release will get')
+  if (!tag) throw new UsageError('tag is required: check runs before the tag, name the tag the release will get')
   const v = parseVersion(tag)
-  if (!v || v.pre.length || !isStable(tag)) throw new RefusedError(`source-tag ${tag}: the catalog publishes stable releases, vX.Y.Z`)
+  if (!v || v.pre.length || !isStable(tag)) throw new RefusedError(`tag ${tag}: the catalog publishes stable releases, vX.Y.Z`)
   const repository = opts.repository
   if (!repository || !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(repository)) throw new UsageError(`the repository ${repository} is not owner/name`)
   const repoName = repository.split('/')[1]

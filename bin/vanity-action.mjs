@@ -12,7 +12,8 @@
 //       nothing when there is none
 //   vanity-action link --hub <catalog dir>
 //       the links of every public card of a catalog checkout, keyed by
-//       repository_id, for the initial fill of the neighbouring hubs
+//       repository_id, for the initial fill of the neighbouring hubs; of
+//       several modules of one repository, the main one's, with a notice
 //   vanity-action describe --hub <catalog dir> --gate <PUB_VANITY file>
 //                          [--links <channel>=<file>]... [--out DIR] [--name NAME]
 //       the initial fill of a catalog, run once and locally:
@@ -101,7 +102,7 @@ try {
           console.error(`${root}: no modules/ here: not the root of a catalog`)
           process.exit(1)
         }
-        process.stdout.write(linkBytes(linkHub(files)))
+        process.stdout.write(linkBytes(linkHub(files, (m) => console.error(`notice: ${m}`))))
         break
       }
       requireTools()

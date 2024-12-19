@@ -147,10 +147,10 @@ test('a retry, a lost tag and an older version leave the card as it is', async (
   const repo = release(png())
   await run(repo, 'v1.1.0')
   const card = gh.head().files[CARD]
-  assert.equal((await run(repo, 'v1.1.0')).decision, 'published')
+  assert.equal((await run(repo, 'v1.1.0')).decision, 'unchanged')
   delete gh.tags['fixture--v1.1.0']
   const again = await run(repo, 'v1.1.0')
-  assert.equal(again.decision, 'published')
+  assert.equal(again.decision, 'unchanged')
   assert.equal(again['card-path'], CARD)
   assert.equal(gh.tags['fixture--v1.1.0'], undefined)
   const old = release(null, 'old')
@@ -346,7 +346,7 @@ test('a retry of a published release stays green after a maintainer moved the en
   const repo = release(null)
   await run(repo, 'v1.0.0')
   gh.pushEntry({ ...JSON.parse(gh.head().files[`modules/${MODULE}.json`]), repository: 'https://github.com/octopot/other' })
-  assert.equal((await run(repo, 'v1.0.0')).decision, 'published')
+  assert.equal((await run(repo, 'v1.0.0')).decision, 'unchanged')
   // a new release from the old repository is refused by the loop
   await assert.rejects(run(release(null, 'b'), 'v1.1.0'), /is claimed by https:\/\/github\.com\/octopot\/other/)
 })

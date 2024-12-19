@@ -35,10 +35,10 @@ import { Reveal } from '../components/reveal'
   <section className="va-feature">
     <Reveal className="va-feature-copy">
       <p className="eyebrow">01 / ONE JOB</p>
-      <h2>Add one job to the workflow you release with.</h2>
-      <p>The job runs after your release: it checks the Releaser credentials, checks out the tag, sets up Go, mints a token for the catalog and calls the action. Pin the action to a release tag, and Dependabot proposes the next one.</p>
-      <p>A repository without such a workflow takes a <code>cd.yml</code> with this job alone, and a dispatch to publish a tag again or to try it dry.</p>
-      <Link className="va-more" href="/publish/">The whole job, two ways <span aria-hidden="true">→</span></Link>
+      <h2>One workflow for every hub, called by your release.</h2>
+      <p>The skill of the action writes the job <code>vanity</code> into <code>.github/workflows/cd.hub.yml</code>, the hubs’ shared workflow, which your release workflow calls with the tag. The job checks out the tag, sets up Go, mints a token for the catalog and calls the action, pinned to the commit of a release tag; Dependabot proposes the next one.</p>
+      <p>A repository without a release workflow gets a minimal <code>cd.yml</code>, and the workflow <code>Hubs</code> runs by hand to publish a tag again.</p>
+      <Link className="va-more" href="/publish/">The layout and the job <span aria-hidden="true">→</span></Link>
     </Reveal>
     <JobFigure />
   </section>
@@ -47,7 +47,7 @@ import { Reveal } from '../components/reveal'
     <Reveal className="va-feature-copy">
       <p className="eyebrow">02 / THE DECISION</p>
       <h2>Run it twice. Nothing breaks.</h2>
-      <p>Before it writes, the action reads the catalog’s <code>main</code> and decides. A new version is published, a finished release is left alone, a missing catalog tag is repaired, an older version that never reached the catalog is a green no-op.</p>
+      <p>Before it writes, the action reads the catalog’s <code>main</code> and decides. A new version is published, a finished release is left alone, a release published again follows what GitHub tells now, an older version gets only its own page.</p>
       <p>A rerun is never the reason a job fails: a release that would change a published one, an entry the catalog would refuse, or a <code>main</code> that keeps moving is. Pick a state of the catalog and see what a run of <code>v0.4.2</code> does with it.</p>
       <Link className="va-more" href="/decisions/">Every state and its decision <span aria-hidden="true">→</span></Link>
     </Reveal>
@@ -96,7 +96,7 @@ import { Reveal } from '../components/reveal'
     <div>
       <p className="eyebrow">GET STARTED</p>
       <h2>One job, one pin, one tag.</h2>
-      <p>Put the job in the module’s release workflow, then push a signed tag. Catalog maintainers can print any module’s entry without a release.</p>
+      <p>Connect the module with the skill, then push a signed tag. Catalog maintainers can print any module’s entry without a release.</p>
     </div>
     <div className="install">
       <Command label="the action" prompt="">{'uses: octomation/vanity-action@v0.2.0'}</Command>

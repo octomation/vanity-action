@@ -5,9 +5,10 @@
 // `github:octomation/vanity-action#<sha>` in npx. An annotated tag is
 // dereferenced: its own object is not a commit and cannot be pinned.
 //
-// Without the network or without the tag the pin stays the tag, and a note
-// says so; a SHA already pinned for the same version is kept. Connecting
-// again replaces the tag with the SHA.
+// Without the network or without the tag the pin stays the tag, marked on
+// the same line, `octomation/vanity-action@vX.Y.Z # pin: sha after release`,
+// and a note says so; a SHA already pinned for the same version is kept.
+// Connecting again with the network replaces the tag with the SHA.
 
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -17,6 +18,8 @@ export const ACTION = 'octomation/vanity-action'
 // VANITY_ACTION_REMOTE: another remote of the action, a local path in tests
 export const REMOTE = () => process.env.VANITY_ACTION_REMOTE || `https://github.com/${ACTION}.git`
 const SHA = /^[0-9a-f]{40}$/
+// the mark of a pin by the tag, on the line of uses, until the SHA is known
+export const PIN_MARK = '# pin: sha after release'
 
 // version reads metadata.version of the skill: the tag of the action it
 // connects, with v.
@@ -68,15 +71,16 @@ export function resolve(tag, { texts = [], agents = '', remote = REMOTE(), ls = 
   if (sha) return { tag, sha, note: null }
   const kept = held(texts, tag, agents)
   if (kept) return { tag, sha: kept, note: `${ACTION}: ${tag} could not be resolved to a commit now (no network or no tag); the SHA already pinned for it, ${kept}, is kept` }
-  return { tag, sha: null, note: `${ACTION}: ${tag} could not be resolved to a commit (no network or no tag): pinned by the tag for now; connect again to pin its SHA` }
+  return { tag, sha: null, note: `${ACTION}: ${tag} could not be resolved to a commit (no network or no tag): pinned by the tag for now, marked ${PIN_MARK}; connect again with the network to pin its SHA` }
 }
 
 // apply puts the pin into a text of the skill: @vX.Y.Z of uses becomes
 // @<sha> # vX.Y.Z; #vX.Y.Z of npx becomes #<sha>, with # vX.Y.Z at the end
 // of its command.
 export function apply(text, { tag, sha }) {
-  if (!sha) return text
   const t = tag.replace(/\./g, '\\.')
+  // no SHA: uses keeps the tag, marked; npx keeps the tag as it is
+  if (!sha) return text.replace(new RegExp(`(${ACTION.replace('/', '\\/')})@${t}[ \\t]*$`, 'gm'), `$1@${tag} ${PIN_MARK}`)
   return text
     .replace(new RegExp(`(${ACTION.replace('/', '\\/')})@${t}(?=\\s|$)`, 'gm'), `$1@${sha} # ${tag}`)
     // npx: the commit, and the tag as a comment at the end of the command,

@@ -270,14 +270,14 @@ export async function publish(opts, deps = {}) {
   const v = parseVersion(tag)
   if (v?.pre.length) {
     notice(`${tag} is a prerelease: the catalog keeps stable releases only, nothing to publish`)
-    return { decision: 'skip', changed: false }
+    return { decision: 'skip', changed: false, 'catalog-commit': '' }
   }
   // a GitHub release marked a draft or a prerelease is not a stable release
   // either; a tag without a release is judged by its form alone
   const mark = v ? await releaseMark(src.rest, caller, tag) : null
   if (mark) {
     notice(`the release ${tag} is marked a ${mark}: the catalog keeps stable releases only, nothing to publish`)
-    return { decision: 'skip', changed: false }
+    return { decision: 'skip', changed: false, 'catalog-commit': '' }
   }
 
   if (opts.name) checkName(opts.name)
@@ -316,7 +316,7 @@ export async function publish(opts, deps = {}) {
     }
   }
 
-  if (!v) throw new UsageError(`source-tag ${tag}: release tags look like vX.Y.Z`)
+  if (!v) throw new UsageError(`tag ${tag}: release tags look like vX.Y.Z`)
   const name = checkName(opts.name || caller.split('/')[1], opts.name ? null : caller.split('/')[1])
   const released = deps.releaseCommit ? await deps.releaseCommit(caller, tag) : await releaseCommit(src.rest, caller, tag)
   if (released !== head) refuse(`${tag} points at ${released}, but the checkout is at ${head}; check out the tag`)
@@ -469,7 +469,7 @@ export async function publish(opts, deps = {}) {
         // stands, and the card is not this repository's to rewrite
         if (tagged) {
           warn(`${entry.module} is claimed by ${current.repository} now; ${ctag} stays, nothing is republished from ${entry.repository}`)
-          return done('published', { 'catalog-commit': tagged, 'catalog-tag': ctag })
+          return done('unchanged', { 'catalog-tag': ctag })
         }
         refuse(`${entry.module} is claimed by ${current.repository}; a maintainer moves it to ${entry.repository}`)
       }
@@ -564,7 +564,7 @@ export async function publish(opts, deps = {}) {
         log(`${path}: ${current.visibility} is ${entry.visibility} now; the entry follows, the artifact stays`)
         put(path, Buffer.from(format({ ...current, visibility: entry.visibility })), raw)
       } else if (format(current) !== format(entry)) log(`${path}: the repository metadata changed since ${tag} was published; the entry is the artifact and stays`)
-      decision = 'republish'
+      decision = 'again'
     } else {
       // a new version: the entry, the card, its file of history, the tag
       const bytes = format(entry)
@@ -611,7 +611,7 @@ export async function publish(opts, deps = {}) {
       const h = c?.tag && c.tag === e?.version ? after(historyPath(name, c.tag)) : null
       if (c && h) {
         const want = historyOf(c, {})
-        const differ = ['profile', 'sha', 'published_at', 'slogan', 'links', 'publisher', 'module', 'main_packages'].filter((k) => JSON.stringify(k === 'links' ? { release: h.links?.release } : h[k]) !== JSON.stringify(want[k]))
+        const differ = ['profile', 'repository_id', 'tag', 'sha', 'published_at', 'slogan', 'links', 'notes', 'publisher', 'module', 'main_packages'].filter((k) => JSON.stringify(k === 'links' ? { release: h.links?.release } : h[k]) !== JSON.stringify(want[k]))
         if (differ.length) refuse(`${historyPath(name, c.tag)} would differ from ${cardPath(name)} in ${differ.join(', ')}; a maintainer has to look at it`)
       }
     }
@@ -620,12 +620,16 @@ export async function publish(opts, deps = {}) {
     const outPaths = { 'card-path': order >= 0 ? cpath : '', 'history-path': public_ ? hpath : '' }
     if (!additions.length && !deletions.length) {
       log(`${entry.module} ${tag}: nothing changed`)
-      return done('published', { ...outPaths, 'catalog-commit': tagged || '', 'catalog-tag': tagged ? ctag : '' })
+      return done('unchanged', { ...outPaths, 'catalog-tag': tagged ? ctag : '' })
     }
-    if (opts.dryRun) return done(decision, { ...outPaths, progress: base.progress })
+    // the decision says what the run wrote: a version published again whose
+    // record changed is a publish as well; the commit and the log tell
+    // the two apart
+    const outcome = decision === 'again' ? 'publish' : decision
+    if (opts.dryRun) return done(outcome, { ...outPaths, progress: base.progress })
 
     const packages = scope === 'root' ? 'root (1 package)' : `all (${entry.packages.length} packages)`
-    const verb = { publish: 'publish', republish: 'republish', history: 'add the history of' }[decision]
+    const verb = { publish: 'publish', again: 'republish', history: 'add the history of' }[decision]
     let created
     try {
       const data = await cat.graphql(CREATE_COMMIT, {
@@ -658,8 +662,8 @@ export async function publish(opts, deps = {}) {
     await requireVerified(cat.rest, catalog, created.oid, wait)
     // a repeat never tags: the catalog tag belongs to the first publication
     if (decision !== 'publish') {
-      log(`${decision === 'history' ? 'added the history in' : 'republished in'} ${created.url}`)
-      return done(decision, { ...outPaths, changed: true, 'catalog-commit': created.oid, 'catalog-tag': decision === 'republish' && tagged ? ctag : '' })
+      log(`${decision === 'history' ? 'added the history in' : 'published again in'} ${created.url}`)
+      return done(outcome, { ...outPaths, changed: true, 'catalog-commit': created.oid, 'catalog-tag': decision === 'again' && tagged ? ctag : '' })
     }
     const oid = await createTag(cat.rest, catalog, ctag, created.oid, entry.module, (e) => identity(e) === identity(entry))
     log(`published ${created.url} as ${ctag}`)

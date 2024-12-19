@@ -68,20 +68,3 @@ export function preview({ core, name, module, mainPackages }) {
 export const canonical = (value) =>
   JSON.stringify(value, null, 2).replace(/[\u007f-￿]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`) + '\n'
 
-// The fields describe rewrites in place on a published card of the current
-// version: the repository, the release and
-// the fields of REFRESHED_PROJECT. Everything else stays.
-export const REFRESHED_PROJECT = ['about', 'emoji', 'url', 'kind', 'theme', 'family', 'status', 'archived', 'fork', 'upstream', 'license']
-
-export function refreshed(held, core) {
-  const project = { ...held.project }
-  for (const k of REFRESHED_PROJECT) project[k] = core.project[k]
-  return {
-    ...held,
-    repository: core.repository,
-    published_at: core.published_at,
-    slogan: core.slogan,
-    links: { ...held.links, release: core.links.release },
-    project,
-  }
-}

@@ -8,10 +8,15 @@ description: Every input and output of the action, the three commands check, lin
 ```yaml
 - uses: octomation/vanity-action@v0.2.0
   with:
-    token: ${{ steps.catalog.outputs.token }}
+    command: publish
+    tag: ${{ needs.tag.outputs.tag }}
+    links: ${{ needs.links.outputs.links }}
+    token: ${{ steps.token.outputs.token }}
     catalog-repository: octolab/vanity
     packages: all
 ```
+
+`<sha>` is the commit of the release tag; the skill writes the pin.
 
 ## Commands
 
@@ -22,7 +27,8 @@ description: Every input and output of the action, the three commands check, lin
 | `publish`, the default | the module, on the tag | publishes the checked out release: the entry, the card, its version file and the catalog tag |
 
 The catalog rewrites nothing on a schedule: to refresh a card without a
-release, run the workflow `Hubs` by hand, and `publish` republishes the tag.
+release, run the workflow `Hubs` by hand, and `publish` publishes the tag
+again.
 
 The inputs are what only a Go module has, `name` and `packages`, and where
 the records go. There is no input for a text of the card: it comes from the
@@ -37,24 +43,25 @@ repository (see [the card](/card/)).
 | `packages` | all | `auto` | `all`, `root`, or `auto`: all in a public repository, the root only in a private or internal one |
 | `catalog-repository` | `check`, `publish` | | the catalog, `owner/name`, e.g. `octolab/vanity`; required, there is no default |
 | `token` | `publish`; `check` optionally | | a token with contents write access to the catalog; it also reads `PUB_VANITY`, so mint it without `permission-*` inputs. `check` checks the admission only with it |
-| `tag` | all | | the release tag, `vX.Y.Z`. `publish`: empty means the tag the workflow runs on, else the tag of the latest stable GitHub release, neither a draft nor a prerelease. `link`: the released tag, checked out. `check`: the tag the release will get; empty means the patch after the latest stable tag, or the first release: `v0.1.0`, `vN.0.0` for a module path that ends in `/vN` |
-| `source-tag` | all | | the name of `tag` in v0.1.0, read when `tag` is empty |
-| `links` | `publish` | | the links of the neighbouring hubs, the JSON object the job `links` of `cd.hub.yml` merges; empty or invalid, the card has no neighbours and a warning says why |
+| `tag` | all | | the release tag, `vX.Y.Z`. `publish` and `link`: the released tag, checked out; empty means the tag of the latest stable GitHub release of the repository, neither a draft nor a prerelease, read from the API, never the ref the workflow runs on. `check`: the tag the release will get; empty means the patch after the latest stable tag, or the first release: `v0.1.0`, `vN.0.0` for a module path that ends in `/vN` |
+| `links` | `publish` | | the links of the neighbouring hubs, the JSON object the job `links` of `cd.hub.yml` merges; empty or invalid, the card has no neighbours and a warning says why; see [the neighbours](/card/#the-neighbours) |
 | `link-file` | `link` | | the file the link goes to, `.hub-links/vanity.json` in `cd.hub.yml`; no link, no file |
 | `source-sha` | `publish` | | optional commit the workflow released; must be the checked out commit |
 | `github-token` | all | `github.token` | a token that reads the module’s repository and its release |
 | `dry-run` | `publish` | `false` | decide and log the records, write nothing |
 
-v0.2.0 has no `kind`, `thumb` or `notes-url` input: the kind comes from a
-`kind-…` topic, the picture from `docs/public/thumb.png`, and the card links
-the GitHub release.
+There is no `kind`, `thumb` or `notes-url` input: the kind comes from a
+`kind--…` topic, the picture from `docs/public/thumb.png`, and the card links
+the GitHub release. The input `source-tag` of v0.1.0 is gone: a workflow
+that still passes it gets the runner’s warning about an unexpected input,
+and the action reads only `tag`.
 
 ## Outputs
 
 | Output | Commands | |
 |:-------|:---------|:--|
-| `decision` | all | publish: `publish`, `republish`, `history`, `published` or `skip`; check: `pass` or `refuse`; link: `link` or `none` |
-| `changed` | `publish` | whether this run wrote a catalog commit |
+| `decision` | all | publish: `publish`, `unchanged`, `history` or `skip`; check: `pass` or `refuse`; link: `link` or `none` |
+| `changed` | all | whether this run wrote a catalog commit; `false` for `check` and `link` |
 | `catalog-commit` | `publish` | the catalog commit that holds this run’s records; empty when none |
 | `catalog-tag` | `publish` | the catalog tag of the release, `<name>--vX.Y.Z`; empty when none |
 | `history-path` | `publish` | `history/<name>/<tag>.json`, the version file this run wrote or kept; empty for a module that is not public |
@@ -68,10 +75,9 @@ The decisions of `publish`:
 
 | `decision` | Meaning | `changed` |
 |:--|:--|:--|
-| `publish` | a new version: the entry, the card, its version file and the catalog tag; in a dry run, would have | `true`, `false` in a dry run |
-| `republish` | the current version again: the card and its version file, where the data changed | `true` when something changed |
-| `history` | an older version: its version file only | `true` when it was written |
-| `published` | the same tag again and nothing changed; a repeat never tags the catalog | `false` |
+| `publish` | a new version: the entry, the card, its version file and the catalog tag; or the current version published again whose card or version file changed, written without a catalog tag; in a dry run, would have | `true`, `false` in a dry run |
+| `unchanged` | published again and nothing changed: no commit, `catalog-commit` empty | `false` |
+| `history` | a tag older than the catalog’s current version: its version file only | `true` when it was written |
 | `skip` | a prerelease, a release marked a draft or a prerelease, a module outside `go.octolab.org`, or a template’s module in a project generated from it | `false` |
 
 ## check
@@ -100,9 +106,17 @@ internal repository, a prerelease tag, a tag whose GitHub release is marked
 a draft or a prerelease, or a module outside `go.octolab.org`. It never
 fails the release: the step in `cd.hub.yml` continues on error.
 
+On the command line, `vanity-action link --hub <catalog dir>` prints the
+links of every public card of a catalog checkout by repository id, for the
+initial fill of the other hubs. Several modules of one repository give one
+link, the main module’s: the module whose name is the repository’s name
+(ASCII case ignored), else the one with the newest tag, a tie by name; a
+notice names the others.
+
 A `skip` sets only some of them: a prerelease, and a release marked a draft
-or a prerelease, set `decision` and `changed`; the other skips add `module` and empty `entry-path`, `catalog-commit`,
-`catalog-tag` and `card-path`. A refusal of `check` sets `decision: refuse`
+or a prerelease, set `decision`, `changed` and an empty `catalog-commit`;
+the other skips add `module` and empty `entry-path`, `catalog-tag` and
+`card-path`. A refusal of `check` sets `decision: refuse`
 and the paths. Any other failure sets no outputs: the step fails, and an `::error::`
 annotation names the reason. [Troubleshooting](/troubleshooting/) lists them.
 
@@ -113,7 +127,9 @@ Use the outputs in a later step:
   id: vanity
   uses: octomation/vanity-action@v0.2.0
   with:
-    token: ${{ steps.catalog.outputs.token }}
+    command: publish
+    tag: ${{ needs.tag.outputs.tag }}
+    token: ${{ steps.token.outputs.token }}
     catalog-repository: octolab/vanity
 - name: Announce the release
   if: steps.vanity.outputs.changed == 'true'

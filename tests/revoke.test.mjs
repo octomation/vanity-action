@@ -113,6 +113,27 @@ test('revoke: a refused check commits nothing; an interrupted run is finished by
   assert.equal(git(second.origin, 'rev-list', '--count', 'main'), '2')
 })
 
+test('revoke: a dry run prints the plan with the commit message; --no-push commits locally and a later run pushes', () => {
+  const { hub, origin } = catalog()
+  const registry = { value: { x: 7, y: 8 } }
+  const { gh } = fakeGh(registry)
+  const plan = revoke({ names: ['x'], reason: 'Gone', hub, dryRun: true }, deps(gh))
+  assert.ok(plan.includes('PUB_VANITY: x removed (dry run)'), plan.join('\n'))
+  assert.ok(plan.includes('  delete cards/x/index.json') && plan.includes('  delete history/x/v1.0.0.json') && plan.includes('  write revoked/x.json'), plan.join('\n'))
+  assert.ok(plan.some((l) => /^commit message:\n  chore\(revoke\): revoke x\n  \n  Reason: Gone\n/.test(l)), plan.join('\n'))
+  assert.deepEqual(registry.value, { x: 7, y: 8 })
+  assert.equal(git(hub, 'status', '--porcelain'), '')
+
+  const out = revoke({ names: ['x'], reason: 'Gone', hub, noPush: true }, deps(gh))
+  assert.deepEqual(registry.value, { y: 8 })
+  assert.equal(git(origin, 'rev-list', '--count', 'main'), '1')
+  assert.equal(git(hub, 'rev-list', '--count', 'origin/main..HEAD'), '1')
+  assert.ok(out.some((l) => /^octolab\/vanity: not pushed \(--no-push\)/.test(l)), out.join('\n'))
+  const pushed = revoke({ names: ['x'], reason: 'Gone', hub }, deps(gh))
+  assert.ok(pushed.includes('x: revoked already') && pushed.includes('octolab/vanity: main pushed'), pushed.join('\n'))
+  assert.equal(git(origin, 'rev-list', '--count', 'main'), '2')
+})
+
 test('revoke of foo leaves foo/bar alone; a run that stopped before its commit is finished, the id kept from the saved plan', () => {
   const { hub, origin } = catalog()
   const files = {

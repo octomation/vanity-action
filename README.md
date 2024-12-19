@@ -54,7 +54,7 @@ publishing job. Vanity's part:
       # link lists the module's packages with the go of the runner
       - name: Set up Go for vanity
         continue-on-error: true
-        uses: actions/setup-go@v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: false
@@ -94,23 +94,24 @@ The common block of `AGENTS.md` lists what to keep in order.
 The action runs on the runner's own Node.js and needs `go` and `git` on
 `PATH`: Go 1.21 or later works, the module's `go` directive doesn't matter
 and nothing is downloaded but `cue` v0.18.0, checked by its sha256, when the
-runner has no `cue` of that version. Pin the action to a release tag;
-Dependabot proposes the next one. Credentials that exist but can't write to
-the catalog, or can't read its variables, fail the job loudly.
+runner has no `cue` of that version. Pin the action to the commit of a
+release tag, with the version in a comment, `@<sha> # vX.Y.Z`: the skill
+writes the pin, and Dependabot proposes the next one. Credentials that exist
+but can't write to the catalog, or can't read its variables, fail the job
+loudly.
 
 To publish a tag again, re-run the job, or run the workflow `Hubs` by hand
-with the tag (empty: the latest stable release): the same tag republishes the
-card and its version file from what GitHub tells now, an older tag writes
-only the file of that version.
+with the tag (empty: the latest stable release): the same tag is published
+again, the card and its version file follow what GitHub tells now; an older
+tag writes only the file of that version.
 
 | Input | Commands | Default | |
 |:------|:---------|:--------|:--|
 | `command` | | `publish` | `check`, `link` or `publish` |
 | `name` | all | repository name | short name in the catalog, kebab-case segments joined by `/` (`indexit`, `ecosystem/tablo`), unique; the catalog tag is `<name>--vX.Y.Z` |
 | `packages` | all | `auto` | `all`, `root`, or `auto`: all in a public repository, root only in a private or internal one |
-| `tag` | all | | the release tag, `vX.Y.Z`. `publish`: empty means the tag the workflow runs on, else the tag of the latest stable release, neither a draft nor a prerelease. `link`: the released tag, checked out. `check`: the tag the release will get; empty means the patch after the latest stable one, or the first release when there is none: `v0.1.0`, `vN.0.0` for a module path that ends in `/vN` |
-| `source-tag` | all | `github.ref_name` | the name of `tag` in v0.1.0, read when `tag` is empty |
-| `links` | `publish` | | the links of the other hubs, `needs.links.outputs.links`; the card keeps the declared neighbours only |
+| `tag` | all | | the release tag, `vX.Y.Z`. `publish` and `link`: the released tag, checked out; empty means the tag of the latest stable GitHub release of the repository, neither a draft nor a prerelease, read from the API, never the ref the workflow runs on. `check`: the tag the release will get; empty means the patch after the latest stable one, or the first release when there is none: `v0.1.0`, `vN.0.0` for a module path that ends in `/vN` |
+| `links` | `publish` | | the links of the other hubs, `needs.links.outputs.links`; the card keeps the declared neighbours only, see [Neighbours](#-neighbours) |
 | `link-file` | `link` | | the file `link` writes the link to; no link, no file |
 | `catalog-repository` | `check`, `publish` | | the catalog, `owner/name`, e.g. `octolab/vanity`; required by `publish` |
 | `token` | `publish`; `check` optionally | | token with contents write access to the catalog; it also reads `PUB_VANITY`, so mint it without `permission-*` inputs. `check` checks the admission only with it |
@@ -120,8 +121,8 @@ only the file of that version.
 
 | Output | Commands | |
 |:-------|:---------|:--|
-| `decision` | all | `publish`, `republish`, `history`, `published` or `skip` (publish: see below); `pass` or `refuse` (check) |
-| `changed` | `publish` | whether this run wrote a catalog commit |
+| `decision` | all | `publish`, `unchanged`, `history` or `skip` (publish: see below); `pass` or `refuse` (check); `link` or `none` (link) |
+| `changed` | all | whether this run wrote a catalog commit; `false` for `check` and `link` |
 | `catalog-commit` | `publish` | catalog commit that holds the records; empty when none |
 | `catalog-tag` | `publish` | catalog tag of the release, `<name>--vX.Y.Z`; empty when none |
 | `card-path` | `check`, `publish` | `cards/<name>/index.json`; empty for a module that is not public |
@@ -186,17 +187,23 @@ hand: the same tag is published again.
 
 ## 🗑️ Revoke a module
 
-`skills/vanity-action/scripts/revoke.mjs --reason "…" NAME…`, run with the
-owner's `gh`, takes the names out of `PUB_VANITY`, then deletes the card,
-its picture and the version files in one commit to the catalog, keeps the
-entry so the import path still resolves, and writes the mark
-`revoked/<name>.json`: the site hides the module and `publish` refuses it.
-The catalog is checked before the push; a second run finishes an
-interrupted one. `--hub DIR` names a checkout of the catalog: on `main`, with
-an origin that fetches from and pushes to `octolab/vanity` on github.com, and
-no other commits ahead of it, or nothing is done. `--dry-run` changes nothing:
-no fetch, no merge, no write; without `--hub` it reads a temporary clone,
-removed at the end.
+```sh
+node skills/vanity-action/scripts/revoke.mjs <name>... --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]
+```
+
+run with the owner's `gh`, takes the names out of `PUB_VANITY`, then
+deletes the card, its picture and the version files in one commit to the
+catalog, keeps the entry so the import path still resolves, and writes the
+mark `revoked/<name>.json`: the site hides the module and `publish` refuses
+it. The catalog is checked before the push (`--check`, by default
+`vanity-action vet` of the skill's version); a second run finishes an
+interrupted one. `--hub <dir>` names a checkout of the catalog: on `main`,
+with an origin that fetches from and pushes to `octolab/vanity` on
+github.com, and no other commits ahead of it, or nothing is done; without it
+the script clones the catalog into a temporary folder. `--dry-run` prints
+the plan (the change of `PUB_VANITY`, the files removed, the commit
+message) and changes nothing: no fetch, no merge, no write. `--no-push`
+commits locally and does not push; a later run pushes the commit.
 
 ## 📜 What a module promises
 
@@ -248,12 +255,12 @@ first three on every release:
 
 | State of the catalog | Result |
 |:--|:--|
-| `<name>--vX.Y.Z` exists with the same release, nothing to change | `published`: success, nothing written |
-| `<name>--vX.Y.Z` exists with the same release; the card or its version file would change | `republish`: writes the card and the version file, no new tag |
+| `<name>--vX.Y.Z` exists with the same release, nothing to change | `unchanged`: success, nothing written |
+| `<name>--vX.Y.Z` exists with the same release; the card or its version file would change | `publish`: writes the card and the version file, no new tag |
 | `<name>--vX.Y.Z` exists with another release, or off `main`; a version file of the tag with another commit | failure: the release is frozen |
 | no entry, a seeded entry (`version: null`), or an older version | `publish`: writes the entry, the card and the version file, tags the commit |
-| the same version on `main`, its tag missing | `republish` or `published`: a repeat never tags the catalog; the version keeps its file of history |
-| a newer version on `main` | `history`: writes the version file of this tag only, or `published` when it is there as it is |
+| the same version on `main`, its tag missing | `publish` or `unchanged`: a repeat never tags the catalog; the version keeps its file of history |
+| a newer version on `main` | `history`: writes the version file of this tag only, or `unchanged` when it is there as it is |
 | a prerelease tag, or a release marked a draft or a prerelease | `skip`: success, a notice, nothing written |
 | the module is revoked (`revoked/<name>.json`) | failure |
 | the entry belongs to another repository or name | failure: a maintainer moves or renames it |
@@ -336,12 +343,15 @@ module and its commands. Two profiles:
 
 - `published`: written by `publish`, in the commit of the entry; the next
   release replaces it, and a run by hand on the same tag rewrites it
-  (`republish`); a tag repair or an older tag writes none.
+  (`publish` again); a tag repair or an older tag writes none.
 - `derived`: written by `describe`, locally and once, for a module whose
   card `publish` didn't write: a seed, or a module published by v0.1.0.
   The module's next `publish` replaces it.
 
 A module that is not public gets no card: the catalog is public.
+
+The card may carry `neighbors`, what the other hubs said about the module
+when it was published; see [Neighbours](#-neighbours).
 
 ```json
 {
@@ -394,7 +404,7 @@ A module that is not public gets no card: the catalog is public.
 | `project.title`, `project.description` | `README.md` at the tag: the `# Title` line and the paragraph under it, at most 400 characters |
 | `project.emoji`, `project.about` | the repository description `<emoji> <what it is>` |
 | `project.url` | the website, when it is an https URL |
-| `project.kind`, `theme`, `family`, `status` | topics `kind-…`, `theme-…`, `family-…`, `status-…`, and the Template flag (`kind: template`); `status` is `active` without a topic |
+| `project.kind`, `theme`, `family`, `status` | topics of the form `<axis>--<value>`: `kind--…`, `theme--…`, `family--…`, `status--…`, one value each, and the Template flag (`kind: template`); `status` is `active` without a topic; the Archived flag, not a topic, declares an archived project |
 | `project.archived`, `fork`, `upstream`, `license` | the repository's flags, the parent of a fork, the SPDX id |
 | `thumb` | `thumb.png` when `docs/public/thumb.png` at the tag is a PNG of 2400×1260 or 1200×630 of at most 2 MiB, written next to the card; else `null` |
 | `module` | the module path, the entry's `module` |
@@ -412,6 +422,38 @@ from U+007F on escaped as `\uXXXX`, a final newline. The action owns the
 format, [`schema/vanity.cue`](schema/vanity.cue), and checks with `cue vet`
 before it writes anything: `publish` the card against `#Card` and the
 version file against `#History`, `describe` the whole catalog. What fails writes nothing.
+
+## 🤝 Neighbours
+
+The job `links` of `cd.hub.yml` runs each hub's `link` and merges the
+links into one JSON object, `{ <channel>: <link> }`, which `publish` takes
+as `links`. The four hub actions accept a link by the same rules:
+
+- an empty input, not JSON or not an object: the card has no `neighbors`,
+  and one warning says why;
+- only the neighbours this catalog declares are kept, `brew`, `changelog`,
+  `install` and `skills`; its own channel, an undeclared channel and an
+  unknown field of a link go without a word;
+- `url` is required: an `https://` URL, one line, at most 2048 characters;
+  a link without a good one is dropped whole, with a warning;
+- `install` is a list of `{ id, command }`: an element without a string
+  `id` is dropped with a warning, one of an id outside the
+  open list (`brew`, `curl`, `go-install`, `go-get`, `claude`, `codex`,
+  `skills`, `binary`) is skipped without a word, one of a known id with a
+  command that is not one line of at most 512 characters is dropped with a
+  warning; not a list, `install` is dropped with a warning;
+- the facts are optional, and a bad one is dropped alone, with a warning:
+  `since` (a stable `vX.Y.Z` without leading zeros), `platforms`
+  (`os/arch`, unique), `skills` (kebab-case, at most 64 characters,
+  unique), `name`, `service` (a boolean), `service_url` and
+  `slogan` (one line of at most 48 characters, without a single closing
+  period);
+- then the link is cut to the fields declared for its neighbour: `brew`
+  `url`, `install`, `service`; `changelog` `url`, `slogan`; `install`
+  `url`, `install`, `since`; `skills` `url`, `skills`.
+
+A bad link never fails the publication. The release note of the
+`changelog` neighbour is also the `notes` of the version file.
 
 ## 🚧 The gate
 
@@ -453,8 +495,8 @@ catalog checks every publication again before it deploys.
 
 - **A branch `main`** that the action commits to and tags.
 - **The schema.** Entries and cards follow `schema/vanity.cue` of the action
-  version the catalog pins, for example with an npm dependency on a tag,
-  `"vanity-action": "github:octomation/vanity-action#v0.2.0"`. One command
+  version the catalog pins by the commit of its tag, with the version in a
+  comment. One command
   checks the whole catalog: every entry, card, version file and mark, and
   the links between them (the card's directory and name, its entry, one card
   per module, a card only for a public module, the card's tag not newer than
@@ -480,6 +522,19 @@ catalog checks every publication again before it deploys.
   `cards/<name>/thumb.png` and `history/<name>/<tag>.json`.
 - **A GitHub App** installed on the catalog, with Contents: write and
   Variables: read; its key is available to the modules as secrets.
+## ⬆️ From v0.2.0
+
+- The input `source-tag` is gone: the action reads only `tag`. A workflow
+  that still passes it gets the runner's warning about an unexpected input.
+- An empty `tag` of `publish` and `link` is the latest stable GitHub
+  release of the repository, never the ref the workflow runs on.
+- The decisions of `publish` are those of every hub action: `republish` is
+  `publish`, `published` is `unchanged`, and `catalog-commit` is empty when
+  nothing was committed. `changed` is set for `check` and `link` too.
+- The links of the other hubs follow the rules every hub shares (see
+  [Neighbours](#-neighbours)), and `link --hub` gives one link per
+  repository, the main module's.
+
 ## ⬆️ From v0.1.0
 
 v0.2.0 is a minor release: the publication moves into the hubs' workflow,
@@ -538,7 +593,9 @@ npx --yes github:octomation/vanity-action#v0.2.0 link --hub <catalog dir>
 
 prints the link of the module at the tag, or the links of every public card
 of a catalog checkout by repository id, for the initial fill of the other
-hubs.
+hubs. Several modules of one repository give one link, the main module's:
+the module whose name is the repository's name (ASCII case ignored), else
+the one with the newest tag, a tie by name; a notice names the others.
 
 ```bash
 npx --yes github:octomation/vanity-action#v0.2.0 core <snapshot dir>...

@@ -105,5 +105,6 @@ jobs:
           catalog-repository: octolab/skills
           token: ${{ steps.hub-token.outputs.token }}
           tool: vanity-action
+          platforms: macos linux windows
   # /hub:publish:skills
   # hub:publish end

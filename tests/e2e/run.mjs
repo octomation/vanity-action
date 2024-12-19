@@ -13,7 +13,7 @@
 //                                          of a catalog checkout, with GitHub
 //                                          answering from the snapshots of the
 //                                          state: exit 0 when it writes nothing
-//                                          (the first scheduled run is
+//                                          (the initial fill is
 //                                          idempotent), 1 with the changes
 //
 // No network: GitHub is the fake of offline.mjs.
@@ -43,8 +43,8 @@ function writeTree(dir, files) {
   }
 }
 
-// asIs is describe over the entries of as-is with no card yet: the first
-// scheduled run after the catalog pins the new action.
+// asIs is describe over the entries of as-is with no card yet: the initial
+// fill of the catalog.
 export async function asIs() {
   return runDescribe({ files: hubFiles({ state: 'as-is', cards: false }) })
 }

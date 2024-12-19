@@ -81,7 +81,7 @@ jobs:
         with:
           command: check
           catalog-repository: octolab/vanity
-          source-tag: v1.0.0
+          tag: v1.0.0
           packages: all
           name: fixture
       - name: Compare the entry
@@ -135,5 +135,6 @@ jobs:
         with:
           command: check
           tool: vanity-action
+          platforms: macos linux windows
       # /hub:check:skills
       # hub:check end

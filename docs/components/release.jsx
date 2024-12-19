@@ -52,7 +52,7 @@ export function ReleaseStage() {
           </div>
           <div className="va-job va-beat" style={{ '--d': 2.2 }}>
             <span className="va-job-dot" aria-hidden="true" />
-            <span><b>cd</b> · Publishing the module</span>
+            <span><b>Hubs</b> · Vanity</span>
             <small>uses: octomation/vanity-action@v0.2.0</small>
           </div>
         </section>
@@ -104,23 +104,26 @@ const s = (x) => <span className="s">{x}</span>
 
 export function JobFigure() {
   return (
-    <figure className="va-tile" aria-label="The vanity job of a release workflow, shortened">
+    <figure className="va-tile" aria-label="The vanity job of the hubs' workflow cd.hub.yml, shortened">
       <pre className="va-yaml" tabIndex={0}>
         {k('vanity')}:{'\n'}
-        {'  '}{k('name')}: Publishing the module{'\n'}
-        {'  '}{k('needs')}: [ release ]{'\n'}
+        {'  '}{k('name')}: Vanity{'\n'}
+        {'  '}{k('needs')}: [ tag, links ]{'\n'}
         {'  '}{k('runs-on')}: ubuntu-24.04{'\n'}
         {'  '}{k('steps')}:{'\n'}
-        {'    '}- {k('uses')}: {s('actions/checkout@v7.0.1')}{'\n'}
-        {'      '}{k('with')}: {'{ persist-credentials: false }'}{'\n'}
-        {'    '}- {k('uses')}: {s('actions/setup-go@v7.0.0')}{'\n'}
-        {'      '}{k('with')}: {'{ go-version: 1.27.4, cache: false }'}{'\n'}
-        {'    '}- {k('id')}: catalog{'\n'}
-        {'      '}{k('uses')}: {s('actions/create-github-app-token@v3.3.0')}{'\n'}
+        {'    '}- {k('uses')}: {s('actions/checkout@3d3c42e… # v7.0.1')}{'\n'}
+        {'      '}{k('with')}: {'{ ref: ${{ needs.tag.outputs.tag }} }'}{'\n'}
+        {'    '}- {k('uses')}: {s('actions/setup-go@d8cbb80… # v7.1.0')}{'\n'}
+        {'      '}{k('with')}: {'{ go-version-file: go.mod, cache: false }'}{'\n'}
+        {'    '}- {k('id')}: token{'\n'}
+        {'      '}{k('uses')}: {s('actions/create-github-app-token@f418cff… # v3.4.0')}{'\n'}
         {'      '}{k('with')}: <span className="c"># the Releaser App, for octolab/vanity</span>{'\n'}
         <span className="hl">{'    '}- {k('uses')}: {s('octomation/vanity-action@v0.2.0')}</span>{'\n'}
         <span className="hl">{'      '}{k('with')}:</span>{'\n'}
-        <span className="hl">{'        '}{k('token')}: {'${{ steps.catalog.outputs.token }}'}</span>{'\n'}
+        <span className="hl">{'        '}{k('command')}: publish</span>{'\n'}
+        <span className="hl">{'        '}{k('tag')}: {'${{ needs.tag.outputs.tag }}'}</span>{'\n'}
+        <span className="hl">{'        '}{k('links')}: {'${{ needs.links.outputs.links }}'}</span>{'\n'}
+        <span className="hl">{'        '}{k('token')}: {'${{ steps.token.outputs.token }}'}</span>{'\n'}
         <span className="hl">{'        '}{k('catalog-repository')}: octolab/vanity</span>{'\n'}
         <span className="hl">{'        '}{k('packages')}: all</span>
       </pre>
@@ -148,20 +151,19 @@ const CASES = [
     result: 'Writes the new version over the old one. indexit--v0.4.1 stays where it is.',
   },
   {
-    id: 'published', label: 'Already published', state: 'indexit--v0.4.2 exists and holds this very release.',
-    decision: 'published', changed: false, tag: 'indexit--v0.4.2', tone: 'ok',
+    id: 'unchanged', label: 'Already published', state: 'indexit--v0.4.2 exists and holds this very release; nothing on GitHub changed since.',
+    decision: 'unchanged', changed: false, tag: 'indexit--v0.4.2', tone: 'ok',
     result: 'Nothing to write. Rerunning a finished job is safe, even after the topics or the default branch changed.',
   },
   {
-    id: 'tag', label: 'The tag is missing', state: 'v0.4.2 reached main, but its catalog tag was never created.',
-    decision: 'tag', changed: false, tag: 'indexit--v0.4.2', tone: 'ok',
-    result: 'Tags the commit that published it, once GitHub verifies it and octolab-releaser[bot] wrote it.',
+    id: 'again', label: 'Published again', state: 'indexit--v0.4.2 holds this release, and the description on GitHub changed since.',
+    decision: 'publish', changed: true, tag: 'indexit--v0.4.2', tone: 'ok',
+    result: 'Rewrites the card and its version file from what GitHub tells now, in one commit; the catalog tag stays where it is.',
   },
   {
-    id: 'backport', label: 'A newer version', state: 'main holds v0.5.0, and v0.4.2 never reached the catalog.',
-    decision: 'backport', changed: false, tag: '', tone: 'note',
-    log: `::notice::octolab/vanity already holds ${MODULE} v0.5.0; v0.4.2 is older and was never published, nothing to do`,
-    result: 'A notice and a green run: the catalog serves the newest release.',
+    id: 'history', label: 'A newer version', state: 'main holds v0.5.0; v0.4.2 is an older release.',
+    decision: 'history', changed: true, tag: '', tone: 'note',
+    result: 'Writes only history/indexit/v0.4.2.json, the page of that version; the entry and the card stay on v0.5.0.',
   },
   {
     id: 'frozen', label: 'Another release', state: 'indexit--v0.4.2 exists, with another commit or other packages.',

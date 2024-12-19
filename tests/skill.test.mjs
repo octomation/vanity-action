@@ -13,6 +13,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { block, checkArgs, connect, insert, OURS } from '../skills/vanity-action/scripts/connect.mjs'
+import { apply } from '../skills/vanity-action/scripts/pin.mjs'
 import { readTemplates, region } from '../skills/vanity-action/scripts/workflows.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -176,6 +177,8 @@ test('the common block is the canonical text, verbatim', () => {
 })
 
 const TEMPLATES = readTemplates(join(SKILL, 'templates'))
+// the templates as connect writes them without the network: the tag, marked
+const WRITTEN = Object.fromEntries(Object.entries(TEMPLATES).map(([f, t]) => [f, apply(t, { tag: 'v0.2.0', sha: null })]))
 const wf = (dir, f) => readFileSync(join(dir, '.github/workflows', f), 'utf8')
 function repo(files = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'vanity-connect-'))
@@ -193,11 +196,11 @@ test('connect on a bare repository: AGENTS.md, cd.hub.yml from the frame, the mi
   assert.ok(first.lines.some((l) => /PUB_VANITY/.test(l)))
   assert.ok(first.lines.some((l) => /check --tag vX\.Y\.Z/.test(l)))
   const hub = wf(dir, 'cd.hub.yml')
-  assert.ok(hub.startsWith(TEMPLATES['cd.hub.yml'].split('# hub:links begin')[0]))
-  assert.ok(hub.includes(`      # hub:links begin\n${TEMPLATES['link.vanity.yml']}      # hub:links end\n`))
-  assert.ok(hub.includes(`  # hub:publish begin\n${TEMPLATES['publish.vanity.yml']}  # hub:publish end\n`))
-  assert.equal(wf(dir, 'cd.yml'), TEMPLATES['cd.yml'])
-  assert.equal(wf(dir, 'ci.hub.yml'), TEMPLATES['ci.hub.yml'].replace('      # hub:check end\n', `${TEMPLATES['check.vanity.yml']}      # hub:check end\n`))
+  assert.ok(hub.startsWith(WRITTEN['cd.hub.yml'].split('# hub:links begin')[0]))
+  assert.ok(hub.includes(`      # hub:links begin\n${WRITTEN['link.vanity.yml']}      # hub:links end\n`))
+  assert.ok(hub.includes(`  # hub:publish begin\n${WRITTEN['publish.vanity.yml']}  # hub:publish end\n`))
+  assert.equal(wf(dir, 'cd.yml'), WRITTEN['cd.yml'])
+  assert.equal(wf(dir, 'ci.hub.yml'), WRITTEN['ci.hub.yml'].replace('      # hub:check end\n', `${WRITTEN['check.vanity.yml']}      # hub:check end\n`))
   const again = connect({ path: dir })
   assert.equal(again.changed, false)
   assert.ok(again.lines.includes('AGENTS.md: up to date'))
@@ -246,9 +249,9 @@ jobs:
 test('connect on a project with its release and CI: the job hub after the release, hub-check at the end of CI, the old job named', () => {
   const dir = repo({ '.github/workflows/cd.yml': RELEASE, '.github/workflows/ci.yml': CI })
   const r = connect({ path: dir })
-  assert.equal(wf(dir, 'cd.yml'), RELEASE + '\n' + TEMPLATES['hub.job.yml'].replaceAll('<job>', 'release'))
+  assert.equal(wf(dir, 'cd.yml'), RELEASE + '\n' + WRITTEN['hub.job.yml'].replaceAll('<job>', 'release'))
   assert.ok(wf(dir, 'cd.yml').includes("if: ${{ !cancelled() && needs.release.result == 'success' && startsWith(github.ref, 'refs/tags/') }}"))
-  assert.equal(wf(dir, 'ci.yml'), CI + '\n' + TEMPLATES['hub-check.job.yml'].replace('      # hub:check end\n', `${TEMPLATES['check.vanity.yml']}      # hub:check end\n`))
+  assert.equal(wf(dir, 'ci.yml'), CI + '\n' + WRITTEN['hub-check.job.yml'].replace('      # hub:check end\n', `${WRITTEN['check.vanity.yml']}      # hub:check end\n`))
   assert.ok(r.lines.some((l) => /cd\.yml:14: the job vanity calls octomation\/vanity-action outside the regions/.test(l)), r.lines.join('\n'))
   assert.ok(r.lines.some((l) => /cd\.yml:\d+: vars\.PUB_VANITY reaches a step/.test(l)))
   assert.equal(connect({ path: dir }).lines.filter((l) => /added|inserted|written/.test(l)).length, 0)
@@ -256,7 +259,7 @@ test('connect on a project with its release and CI: the job hub after the releas
   // the empty lines that end the file do not multiply; one newline ends it
   const tail = repo({ '.github/workflows/cd.yml': RELEASE + '\n\n', '.github/workflows/ci.yml': CI.replace(/\n$/, '') })
   connect({ path: tail })
-  assert.equal(wf(tail, 'cd.yml'), RELEASE + '\n' + TEMPLATES['hub.job.yml'].replaceAll('<job>', 'release'))
+  assert.equal(wf(tail, 'cd.yml'), RELEASE + '\n' + WRITTEN['hub.job.yml'].replaceAll('<job>', 'release'))
   assert.ok(wf(tail, 'ci.yml').startsWith(CI + '\n  hub-check:\n') && wf(tail, 'ci.yml').endsWith('      # hub:check end\n'))
 
   // another top-level key after jobs: one empty line before it
@@ -294,7 +297,7 @@ test('the regions: an edited one is replaced with its diff, a newer one stays, a
   assert.ok(connect({ path: dir }).lines.some((l) => /hub:publish:vanity v2 is newer/.test(l)))
   assert.equal(wf(dir, 'cd.hub.yml'), newer)
 
-  for (const broken of [hub.replace('      # hub:links end\n', ''), hub.replace('  # /hub:publish:vanity\n', ''), hub.replace('  # hub:publish end\n', `${TEMPLATES['publish.vanity.yml']}  # hub:publish end\n`)]) {
+  for (const broken of [hub.replace('      # hub:links end\n', ''), hub.replace('  # /hub:publish:vanity\n', ''), hub.replace('  # hub:publish end\n', `${WRITTEN['publish.vanity.yml']}  # hub:publish end\n`)]) {
     writeFileSync(join(dir, '.github/workflows/cd.hub.yml'), broken)
     // the other files are not written either: AGENTS.md, the release workflow, CI
     const agents = readFileSync(join(dir, 'AGENTS.md'), 'utf8')
@@ -305,7 +308,7 @@ test('the regions: an edited one is replaced with its diff, a newer one stays, a
     assert.equal(readFileSync(join(dir, 'AGENTS.md'), 'utf8'), '# Fresh\n')
     assert.ok(!existsSync(join(dir, '.github/workflows/ci.hub.yml')))
     writeFileSync(join(dir, 'AGENTS.md'), agents)
-    writeFileSync(join(dir, '.github/workflows/ci.hub.yml'), TEMPLATES['ci.hub.yml'].replace('      # hub:check end\n', `${TEMPLATES['check.vanity.yml']}      # hub:check end\n`))
+    writeFileSync(join(dir, '.github/workflows/ci.hub.yml'), WRITTEN['ci.hub.yml'].replace('      # hub:check end\n', `${WRITTEN['check.vanity.yml']}      # hub:check end\n`))
   }
 })
 
@@ -393,8 +396,9 @@ test('connect pins the action by the commit of its tag, an annotated tag derefer
     // offline first: the tag and a note; connected again, the SHA
     const later = repo()
     const tagged = connect({ path: later })
-    assert.ok(tagged.lines.some((l) => /pinned by the tag for now; connect again/.test(l)))
-    assert.ok(wf(later, 'cd.hub.yml').includes('uses: octomation/vanity-action@v0.2.0\n'))
+    assert.ok(tagged.lines.some((l) => /pinned by the tag for now, marked # pin: sha after release; connect again with the network/.test(l)))
+    assert.ok(wf(later, 'cd.hub.yml').includes('uses: octomation/vanity-action@v0.2.0 # pin: sha after release\n'))
+    assert.ok(!/vanity-action@v0\.2\.0\n/.test(wf(later, 'cd.hub.yml') + wf(later, 'ci.hub.yml')), 'never a bare tag')
     assert.ok(readFileSync(join(later, 'AGENTS.md'), 'utf8').includes('github:octomation/vanity-action#v0.2.0 check'))
     process.env.VANITY_ACTION_REMOTE = r.dir
     const pinned = connect({ path: later })

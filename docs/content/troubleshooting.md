@@ -11,12 +11,6 @@ with your values in place of `<…>`.
 
 ## Green, but nothing was published
 
-**`OCTOLAB_RELEASER_CLIENT_ID and OCTOLAB_RELEASER_KEY are not available to this repository`**
-
-The credentials check of the job found no secrets. Make them available to the
-repository as organization or repository secrets; see
-[Get started](/quick-start/#2-make-the-releaser-credentials-available-and-get-admitted).
-
 **`<tag> is a prerelease: the catalog keeps stable releases only, nothing to publish`**
 
 As intended: `vX.Y.Z-…` tags are not published. The stable release will be.
@@ -37,10 +31,17 @@ vanity job.
 The project still declares its template’s module path. Rename the module in
 `go.mod`, or remove the vanity job.
 
-**`octolab/vanity already holds <module> <newer>; <tag> is older and was never published, nothing to do`**
+**`<module> <tag> is older than <current>, and the module is <visibility>: no file of history`**
 
-A `backport`: the catalog serves the newest release, and this older one never
-reached it. Nothing to fix.
+A tag older than the catalog’s current version of a module that is not
+public: `history`, and nothing to write, since only a public module has
+version files. Nothing to fix.
+
+**`decision: unchanged`**
+
+The tag was published again and nothing on GitHub changed since: no commit,
+`catalog-commit` is empty. Change the description, topics or release
+first, then run `Hubs` again.
 
 ## The gate
 
@@ -86,7 +87,7 @@ in. Use the workflow’s own token.
 
 ## The card
 
-A problem of a text of the card never stops `publish` or `describe`: the
+A problem of a text of the card never stops `publish` or the initial fill: the
 field is `null` and the log has one line per field and class,
 `<name>: <field>: warning <code>` or `<name>: <field>: form error <code>`.
 `check` refuses the form errors, so fix them before the tag.
@@ -109,10 +110,11 @@ a space.
 
 **`project.kind: warning no-declaration`**, **`form error multiple-values`**, **`form error unknown-value`**
 
-Declare the axes with topics: exactly one `kind-<kind>`, one
-`theme-<theme>`, at most one `family-<family>`; the values are in the common
-block of `AGENTS.md`. A topic that starts with a reserved prefix is always a
-declaration.
+Declare the axes with topics of the form `<axis>--<value>`: exactly one
+`kind--<kind>`, one `theme--<theme>`, at most one `family--<family>`, and
+`status--<status>` when the project is not active; the values in use are in
+the common block of `AGENTS.md`. A topic that starts with a reserved prefix
+is always a declaration. See [Topic axes](/card/#topic-axes).
 
 **`project.title: warning no-heading`**, **`project.description: warning no-paragraph`**, **`too-long`**
 
@@ -122,8 +124,8 @@ characters before the first subheading.
 **`published_at: warning no-release`**
 
 The tag has no GitHub release: the card goes without `published_at`,
-`slogan` and `links.release`. The catalog’s `describe` fills them once the
-release exists.
+`slogan` and `links.release`. Create the release, then run the workflow
+`Hubs` by hand with the tag: the card is published again with them.
 
 **`slogan: warning no-slogan`**
 
@@ -132,14 +134,34 @@ characters.
 
 **`the card does not pass schema/vanity.cue: …`**, **`the catalog with these cards does not pass schema/vanity.cue; nothing is written: …`**
 
-The card `publish` built, or the catalog `describe` built, fails its schema, named by `cue vet` below
+The card `publish` built, or the catalog the initial fill built, fails its schema, named by `cue vet` below
 the line; nothing was written. Report it: it is a bug of the action, or a
 catalog edited by hand.
 
 **`describe`: `<name>: <repository> has no tag <tag>, the version of the entry`**, **`repository <id> not found`**
 
-Listed in the `failed` output: the module’s card stays as it is and the
-others are written. Restore the tag, or let a maintainer fix the entry.
+The local initial fill of a catalog lists it as failed: the module’s card
+stays as it is and the others are written. Restore the tag, or let a
+maintainer fix the entry.
+
+## The neighbours
+
+A link of another hub never fails the publication; what is wrong with it is
+dropped, with a warning. [The neighbours](/card/#the-neighbours) has the
+rules.
+
+**`links: none given; the card has no neighbors`**, **`links: not JSON`**, **`links: not a JSON object`**
+
+The job `links` of `cd.hub.yml` gave nothing usable: no hub gave a link, or
+the input is not `${{ needs.links.outputs.links }}`.
+
+**`links.<channel> has no https url of one line and at most 2048 characters; the link is dropped`**
+
+That hub gave a link without a good address. Its own `link` is to blame.
+
+**`links.<channel>.install: the <id> command is not one line of at most 512 characters; dropped`**, **`links.<channel>.<fact> is not valid; dropped`**
+
+One command or one fact is dropped, the rest of the link stays.
 
 ## The release tag
 
@@ -173,13 +195,18 @@ own name.
 **`<tag> points at <sha>, but the checkout is at <head>; check out the tag`**
 
 The job checked out another commit: a branch, or a dispatch without
-`ref: refs/tags/<tag>`. Check out the tag, as the
-[cd.yml](/publish/#a-workflow-of-its-own) does.
+`ref: <tag>`. Check out the tag, as the job `vanity` of
+[cd.hub.yml](/publish/#the-vanity-regions-of-cdhubyml) does.
 
-**`source-tag <tag>: release tags look like vX.Y.Z`**
+**`tag <tag>: release tags look like vX.Y.Z`**
 
-The tag is not a version, or has build metadata, `+…`. On a branch,
-`github.ref_name` is the branch name: pass `source-tag`.
+The tag is not a version, or has build metadata, `+…`. Pass the released
+tag in `tag`; empty means the latest stable release.
+
+**`<repository> has no stable vX.Y.Z release to publish`** (or `to link`)
+
+`tag` is empty and the repository has no GitHub release that is neither a
+draft nor a prerelease. Create the release of the tag, or pass the tag.
 
 **`source-sha <sha> is not the checked out commit <head>`**
 
@@ -251,13 +278,9 @@ Other publications kept landing in between. Rerun the job.
 
 **`<catalog>@<sha>: GitHub does not report the commit as verified; refusing to tag it`**
 
-The entry is on `main`, but GitHub has not verified the commit yet. Rerun the
-job: it finds the commit and tags it, as `tag`.
-
-**`<sha> published <module> <tag> but is not a verified commit of octolab-releaser[bot]; a maintainer tags it <name>--<tag>`**
-
-The version reached `main` in a commit the action did not write. A catalog
-maintainer checks it and creates the tag.
+The entry is on `main`, but GitHub has not verified the commit yet, and the
+catalog tag was not created. A repeat never tags the catalog: a catalog
+maintainer checks the commit and creates the tag `<name>--<tag>` on it.
 
 ## Tokens and the API
 

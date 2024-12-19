@@ -1,13 +1,15 @@
 ---
 title: The card and the gate
-description: The card of a module that a release writes next to its entry and the catalog's describe keeps current, cards/<name>/index.json with its picture, its schema and where its fields come from; the gate PUB_VANITY that admits a module, and what a catalog repository provides.
+description: The card of a module that a release writes next to its entry, cards/<name>/index.json with its picture, its schema and where its fields come from; the topic axes, the neighbours, the version history and a revoked module; the gate PUB_VANITY that admits a module, and what a catalog repository provides.
 ---
 
 # The card and the gate
 
 Since v0.2.0 a publication writes two files about the module: the entry,
 which the catalog serves `go get` from, and the card, which the catalog’s
-site shows; the catalog’s daily `describe` keeps the card current. And it writes them only into a catalog that admits the module.
+site shows, with the version file of the tag next to it. The catalog does
+not follow the repository: the card changes when the module publishes
+again. And the action writes only into a catalog that admits the module.
 Both follow the model of
 [changelog-action](https://changelog-action.octolab.org/): one variable of
 the catalog’s owner as the gate, a schema the action owns and the catalog
@@ -21,11 +23,11 @@ is a pure function of what GitHub and the repository say; vanity adds the
 module and its commands. Two profiles:
 
 - `published`: written by `publish`, in the commit of the entry; the next
-  release replaces it, and a retry, a tag repair or a backport writes none.
-  `describe` keeps it up to date in place.
-- `derived`: written by the catalog's `describe` for a module whose card
-  `publish` didn't write: a seed, a module published by v0.1.0, or a card
-  behind its entry.
+  release replaces it, and the workflow `Hubs` run by hand on the same tag
+  writes it again from what GitHub tells now; an older tag writes none.
+- `derived`: written once, by the local `describe` that fills a catalog when
+  it is prepared, for a module whose card `publish` didn't write: a seed, or
+  a module published by v0.1.0. The module’s next `publish` replaces it.
 
 A module that is not public gets no card: the catalog is public.
 
@@ -80,16 +82,17 @@ A module that is not public gets no card: the catalog is public.
 | `project.title`, `project.description` | `README.md` at the tag: the `# Title` line and the paragraph under it, at most 400 characters |
 | `project.emoji`, `project.about` | the repository description `<emoji> <what it is>` |
 | `project.url` | the website, when it is an https URL |
-| `project.kind`, `theme`, `family`, `status` | topics `kind-…`, `theme-…`, `family-…`, `status-…`, and the Template flag (`kind: template`); `status` is `active` without a topic |
+| `project.kind`, `theme`, `family`, `status` | the topic axes `kind--…`, `theme--…`, `family--…`, `status--…` (see [Topic axes](#topic-axes)), and the Template flag (`kind: template`); `status` is `active` without a topic |
 | `project.archived`, `fork`, `upstream`, `license` | the repository's flags, the parent of a fork, the SPDX id |
 | `thumb` | `thumb.png` when `docs/public/thumb.png` at the tag is a PNG of 2400×1260 or 1200×630 of at most 2 MiB, written next to the card; else `null` |
 | `module` | the module path, the entry's `module` |
 | `main_packages` | the packages named `main` at the tag that a user installs: the module root and `cmd/<name>`, full paths, sorted; may be `[]` |
+| `neighbors` | what the other hubs said about the module when it was published; absent without a good link (see [The neighbours](#the-neighbours)) |
 
 A value that breaks its rule is `null`, and the run prints one line per field
 and class, such as `thumb: form error wrong-size (1733x908)` or
-`project.emoji: warning no-emoji`; `check` refuses the form errors, `publish`
-and `describe` never do. The rules are the same in all hubs and the action
+`project.emoji: warning no-emoji`; `check` refuses the form errors,
+`publish` and the initial fill never do. The rules are the same in all hubs and the action
 reproduces the cases of the shared specification in its tests
 (`tests/spec.test.mjs`).
 
@@ -109,25 +112,102 @@ at most 2 MiB: the picture of changelog-action’s announcements, and the
   `wrong-size`, `too-large`), and the card goes without it.
 - A picture the next release no longer has is removed, so `thumb.png` is next
   to the card exactly when the card names it; one whose bytes are the same is
-  not sent again. `describe` keeps the picture of a `published` card.
+  not sent again.
 
 ### The schema
 
 The action owns the format,
 [`schema/vanity.cue`](https://github.com/octomation/vanity-action/blob/main/schema/vanity.cue).
-`publish` checks the card it writes against `#Card`, and `describe` the
-whole catalog as it will be, every entry and every card, with the command a
-catalog runs:
+`publish` checks the card it writes against `#Card` and the version file
+against `#History`; the initial fill checks the whole catalog as it will
+be, with the command a catalog runs:
 
 ```sh
 cue vet -c -d '#Card' schema/vanity.cue index.json
 cue vet -c schema/vanity.cue --with-context -l '"files"' -l filename \
-  $(git ls-files 'modules/*.json' 'cards/*/index.json')
+  $(git ls-files 'modules/*.json' 'cards/*/index.json' 'history/*.json' 'revoked/*.json')
 ```
 
 What fails writes nothing, the entry included. The action runs
 `cue` v0.18.0: the runner’s own when it is that version, otherwise the
 release from GitHub, checked by its sha256.
+
+### Topic axes
+
+The card reads four axes from the repository’s topics, each of the form
+`<axis>--<value>`:
+
+| Topic | Field | |
+|:--|:--|:--|
+| `kind--<kind>` | `project.kind` | exactly one; a template repository needs none, the Template flag says it |
+| `theme--<theme>` | `project.theme` | exactly one |
+| `family--<family>` | `project.family` | at most one |
+| `status--<status>` | `project.status` | only when the project is not active: `experimental`, `legacy` |
+
+The prefixes `kind--`, `theme--`, `family--` and `status--` are reserved: a
+topic that starts with one is always a declaration. Values are open, so a
+new value is carried as it is; two values of one axis are a form error. An
+archived project is declared by the repository’s Archived flag, never by a
+topic. `check` prints the axes it read and counts the topics, at most 20.
+
+### The neighbours
+
+The job `links` of the hubs’ workflow runs the `link` of every hub the
+repository uses and passes their links to `publish` as one JSON object,
+`{ <channel>: <link> }`. The card keeps them as `neighbors`, by the rules
+every hub action shares:
+
+- an empty input, not JSON or not an object: no `neighbors`, one warning;
+- only the declared neighbours are kept: `brew` (`url`, `install`,
+  `service`), `changelog` (`url`, `slogan`), `install` (`url`, `install`,
+  `since`) and `skills` (`url`, `skills`); the catalog’s own channel, an
+  undeclared channel and an unknown field go without a word;
+- `url` is required: an `https://` URL of one line, at most 2048
+  characters; a link without a good one is dropped whole, with a warning;
+- `install` is a list of `{ id, command }`: an element without a string
+  `id` is dropped with a warning; one of an id outside the open list `brew`, `curl`, `go-install`, `go-get`, `claude`, `codex`,
+  `skills`, `binary` is skipped without a word; one of a known id with a
+  command that is not one line of at most 512 characters is dropped with a
+  warning;
+- each fact is optional, and a bad one is dropped alone, with a warning:
+  `since` a stable `vX.Y.Z` without leading zeros, `skills` kebab-case
+  names of at most 64 characters without repeats,
+  `service` a boolean, `slogan` one line of at most 48 characters without a
+  single closing period.
+
+A bad link never fails the publication. What a card says about its
+neighbours is what the publisher passed at the time of publishing: a
+neighbour that failed to publish, or was revoked since, shows until the
+module publishes again.
+
+For the neighbouring hubs, the catalog gives each module a link of its own:
+the page `https://<module path>/` and the commands `go install
+<package>@<tag>` of the packages a user installs, or `go get <module>@<tag>`
+for a library. A private repository, a prerelease and a release marked a
+draft or a prerelease give no link (`decision: none`).
+
+### The version history
+
+Every version of a public module has a file of its own,
+`history/<name>/<tag>.json`: the common part of the hubs’ records
+(`repository_id`, `tag`, `sha`, `published_at`, `slogan`, `links.release`,
+the release note as `notes`, `profile`, `publisher`) and the module’s
+`module` and `main_packages`, so the catalog gives `go install …@<tag>` for
+any version without reading git. A publication writes the file of its tag
+with the card; the file of the card’s tag equals the card on every common
+field, and its `notes` equal the card’s `neighbors.changelog`. Publishing a
+tag older than the catalog’s current version writes only that file
+(`decision: history`); the entry and the card stay.
+
+### A revoked module
+
+An owner of the catalog’s organization revokes a module with the skill’s
+`revoke.mjs`: the name leaves `PUB_VANITY`, and one commit deletes the card,
+its picture and the version files and writes the mark `revoked/<name>.json`
+with the reason. The entry stays, so the import path keeps resolving for
+those who already depend on the module; the site shows no page for it, and
+`publish` refuses the name. What was already spread is revoked by Go’s own
+means, a `retract` directive in `go.mod` of a new version.
 
 ## The gate
 
@@ -176,16 +256,16 @@ catalog checks every publication again before it deploys.
 
 - **A branch `main`** that the action commits to and tags.
 - **The schema.** Entries and cards follow `schema/vanity.cue` of the action
-  version the catalog pins, for example with an npm dependency on a tag,
-  `"vanity-action": "github:octomation/vanity-action#v0.2.0"`, which
-  Dependabot bumps. One command checks the whole catalog: every entry, every
-  card, and the links between them (the card's directory and name, its
-  entry, one card per module, a card only for a public module, the card's
-  tag not newer than the entry's version):
+  version the catalog pins, by the commit of a tag. One command checks the
+  whole catalog: every entry, card, version file and mark, and the links
+  between them (the card's directory and name, its entry, one card per
+  module, a card only for a public module, the card's tag not newer than
+  the entry's version, a version file next to its card and, at the card’s
+  tag, equal to it, a mark with its entry and without a card):
 
   ```sh
   cue vet -c schema/vanity.cue --with-context -l '"files"' -l filename \
-    $(git ls-files 'modules/*.json' 'cards/*/index.json')
+    $(git ls-files 'modules/*.json' 'cards/*/index.json' 'history/*.json' 'revoked/*.json')
   ```
 
   and a second one checks what CUE cannot see: canonical ASCII bytes of every
@@ -197,11 +277,10 @@ catalog checks every publication again before it deploys.
   ```
 
 - **The gate**, `PUB_VANITY`, above, and publishers allowed to write
-  `modules/<module path>.json` and `cards/<name>/index.json` and
-  `cards/<name>/thumb.png`.
+  `modules/<module path>.json`, `cards/<name>/index.json`,
+  `cards/<name>/thumb.png` and `history/<name>/<tag>.json`.
 - **A GitHub App** installed on the catalog, with Contents: write and
   Variables: read; its key is available to the modules as secrets.
-- **The scheduled describe**, with `contents: write` for its `GITHUB_TOKEN`
-  and `gate: ${{ vars.PUB_VANITY }}`, followed by the check above and the
-  build of the site. The build enables the schedule again at every run,
-  since GitHub disables a quiet scheduled workflow after 60 days.
+- **The checks above** before the build of the site. Nothing rewrites the
+  cards on a schedule: a card changes when its module publishes, and the
+  local `describe` fills a catalog once, when it is prepared.

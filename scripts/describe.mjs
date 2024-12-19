@@ -1,6 +1,8 @@
 // describe: the initial fill of a catalog. Run
 // once, locally, by the owner or an agent at the owner's request, when the
 // catalog is prepared; its result is committed like any edit of the hub.
+// It reads the catalog from the working copy and writes its changes there
+// (fill.mjs); it never commits to the catalog itself.
 // It writes a derived card for every public module that has none, or has an
 // old derived one, with the neighbours the links files of the other hubs
 // give, and the files of history of the versions the catalog already held.
@@ -20,37 +22,6 @@ import { MODULES, parseEntry } from './entry.mjs'
 import { registryOf } from './gate.mjs'
 import { RefusedError, UsageError } from './go.mjs'
 import { apiSnapshot, cloneArtifact, releaseOf, repositoryById } from './snapshot.mjs'
-
-export const ATTEMPTS = 3
-
-const CREATE_COMMIT = `
-mutation ($input: CreateCommitOnBranchInput!) {
-  createCommitOnBranch(input: $input) {
-    commit { oid url }
-  }
-}`
-
-const isStale = (err) => (err.graphql || []).some((e) => e.type === 'STALE_DATA' || /expected branch to point to/i.test(e.message || ''))
-
-// readCatalog reads main of the catalog: its head and every file under
-// modules/ and cards/.
-export async function readCatalog(rest, catalog) {
-  const ref = await rest('GET', `/repos/${catalog}/git/ref/heads/main`)
-  if (!ref) throw new RefusedError(`${catalog}: no main branch, or the token can't read it`)
-  const oid = ref.object.sha
-  const tree = await rest('GET', `/repos/${catalog}/git/trees/${oid}?recursive=1`)
-  if (!tree) throw new RefusedError(`${catalog}@${oid}: tree not found`)
-  if (tree.truncated) throw new RefusedError(`${catalog}@${oid}: the tree is too large to read in one request`)
-  const files = new Map()
-  for (const item of tree.tree) {
-    if (item.type !== 'blob' || item.mode === '120000') continue
-    if (![`${MODULES}/`, 'cards/', `${HISTORY}/`, 'revoked/'].some((d) => item.path.startsWith(d))) continue
-    const blob = await rest('GET', `/repos/${catalog}/git/blobs/${item.sha}`)
-    if (!blob) throw new RefusedError(`${catalog}: blob ${item.sha} of ${item.path} not found`)
-    files.set(item.path, Buffer.from(blob.content, blob.encoding === 'utf-8' ? 'utf8' : 'base64'))
-  }
-  return { oid, files }
-}
 
 // cardsByModule indexes the cards of the catalog by their module.
 function cardsByModule(files) {
@@ -83,19 +54,17 @@ export function linksFor(files, id, repository) {
 
 // describe runs over the catalog. opts: catalog, gate (the value of
 // PUB_VANITY), links ({ <channel>: <links file> } of the neighbours), name
-// (one module, optional), publisher, dryRun. deps: rest and graphql of the
-// catalog token, the source rest (the same by default), artifact(repository,
-// ref, { scope }) to list a module, versions(entry) for the versions the
-// catalog held ([{ tag, commit, listed_at? }]), cue, vet, log, warn, and
-// commit(changes) to replace the commit (the local run writes a directory
-// instead).
+// (one module, optional), publisher, dryRun. deps: state() for the files of
+// the catalog ({ oid, files }), commit(changes, message) that writes the
+// changes, the source client that reads GitHub, artifact(repository, ref,
+// { scope }) to list a module, versions(entry) for the versions the catalog
+// held ([{ tag, commit, listed_at? }]), cue, vet, log, warn.
 export async function describe(opts, deps = {}) {
   const log = deps.log || console.log
   const esc = (m) => String(m).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
   const warn = deps.warn || ((m) => log(`::warning title=Vanity::${esc(m)}`))
   const error = deps.error || ((m) => log(`::error title=Vanity::${esc(m)}`))
-  const cat = deps.catalogClient
-  const src = deps.sourceClient || cat
+  const src = deps.sourceClient || deps.catalogClient
   const artifact = deps.artifact || cloneArtifact
   const catalog = opts.catalog
   if (!catalog || !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(catalog)) throw new UsageError(`catalog-repository ${catalog} is not owner/name`)
@@ -103,190 +72,169 @@ export async function describe(opts, deps = {}) {
   const parsed = typeof opts.gate === 'string' ? registryOf(opts.gate) : { registry: opts.gate }
   if (parsed.error) throw new UsageError(`gate: ${parsed.error}`)
   const gate = parsed.registry
+  if (typeof deps.state !== 'function' || typeof deps.commit !== 'function') throw new UsageError('describe needs the catalog: state() and commit(), as the local run gives them')
 
-  for (let attempt = 1; ; attempt++) {
-    const state = deps.state ? await deps.state() : await readCatalog(cat.rest, catalog)
-    const cards = cardsByModule(state.files)
-    const entries = []
-    const unreadable = []
-    for (const [path, bytes] of state.files) {
-      if (!path.startsWith(`${MODULES}/`)) continue
-      const { entry, errors } = parseEntry(bytes, path)
-      if (errors.length) {
-        error(`${path}: ${errors.join('; ')}; a maintainer has to fix it`)
-        unreadable.push(`${path}: ${errors.join('; ')}`)
+  const state = await deps.state()
+  const cards = cardsByModule(state.files)
+  const entries = []
+  const unreadable = []
+  for (const [path, bytes] of state.files) {
+    if (!path.startsWith(`${MODULES}/`)) continue
+    const { entry, errors } = parseEntry(bytes, path)
+    if (errors.length) {
+      error(`${path}: ${errors.join('; ')}; a maintainer has to fix it`)
+      unreadable.push(`${path}: ${errors.join('; ')}`)
+      continue
+    }
+    if (opts.name && entry.name !== opts.name) continue
+    entries.push(entry)
+  }
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  if (opts.name && !entries.length) throw new RefusedError(`${catalog} has no entry named ${opts.name}`)
+
+  const files = new Map(state.files)
+  const changes = []
+  const described = []
+  const skipped = []
+  const failed = opts.name ? [] : [...unreadable]
+  for (const entry of entries) {
+    const held = cards.get(entry.module)
+    try {
+      if (files.has(`revoked/${entry.name}.json`)) {
+        // a revoked module keeps its entry for the import path, nothing else
+        skipped.push(`${entry.name}: revoked`)
+        log(`${entry.name}: skipped, revoked`)
         continue
       }
-      if (opts.name && entry.name !== opts.name) continue
-      entries.push(entry)
-    }
-    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-    if (opts.name && !entries.length) throw new RefusedError(`${catalog} has no entry named ${opts.name}`)
-
-    const files = new Map(state.files)
-    const changes = []
-    const described = []
-    const skipped = []
-    const failed = opts.name ? [] : [...unreadable]
-    for (const entry of entries) {
-      const held = cards.get(entry.module)
-      try {
-        if (files.has(`revoked/${entry.name}.json`)) {
-          // a revoked module keeps its entry for the import path, nothing else
-          skipped.push(`${entry.name}: revoked`)
-          log(`${entry.name}: skipped, revoked`)
-          continue
-        }
-        // fillHistory writes the files of history of the versions the
-        // catalog held: the file of the card's tag from the card,
-        // older ones derived from the publisher's tags. A published file
-        // stays; of a published card (kept), only missing files are written.
-        const fillHistory = async (entry, card, onlyMissing) => {
-          let wrote = false
-          const versions = deps.versions ? await deps.versions(entry) : [{ tag: card.tag, commit: card.sha }]
-          for (const v of versions) {
-            const hpath = historyPath(entry.name, v.tag)
-            const had = files.get(hpath)
-            if (had && onlyMissing) continue
-            let prev = null
-            try {
-              prev = had ? JSON.parse(had.toString('utf8')) : null
-            } catch {
-              prev = null
-            }
-            if (prev?.profile === 'published') continue
-            let h
-            try {
-              h = v.tag === card.tag ? historyOf(card, { listedAt: v.listed_at }) : await olderVersion(entry, { card }, v, { src, artifact, publisher: opts.publisher })
-            } catch (err) {
-              warn(`${entry.name} ${v.tag}: no file of history, ${err.message}`)
-              continue
-            }
-            if (!h) continue
-            const hb = Buffer.from(canonical(h))
-            if (!had || !had.equals(hb)) {
-              files.set(hpath, hb)
-              changes.push({ path: hpath, bytes: hb })
-              wrote = true
-            }
+      // fillHistory writes the files of history of the versions the
+      // catalog held: the file of the card's tag from the card,
+      // older ones derived from the publisher's tags. A published file
+      // stays; of a published card (kept), only missing files are written.
+      const fillHistory = async (entry, card, onlyMissing) => {
+        let wrote = false
+        const versions = deps.versions ? await deps.versions(entry) : [{ tag: card.tag, commit: card.sha }]
+        for (const v of versions) {
+          const hpath = historyPath(entry.name, v.tag)
+          const had = files.get(hpath)
+          if (had && onlyMissing) continue
+          let prev = null
+          try {
+            prev = had ? JSON.parse(had.toString('utf8')) : null
+          } catch {
+            prev = null
           }
-          return wrote
-        }
-        const result = await one(entry, held, { gate, src, artifact, warn, publisher: opts.publisher, links: opts.links })
-        if (result.kept) {
-          // a published card stays as it is; its missing files of
-          // history are written all the same
-          const wrote = result.kept.tag ? await fillHistory(entry, result.kept, true) : false
-          if (wrote) described.push(entry.name)
-          else skipped.push(`${entry.name}: ${result.skip}`)
-          log(`${entry.name}: kept, ${result.skip}${wrote ? '; its missing files of history written' : ''}`)
-          continue
-        }
-        if (result.remove) {
-          // a card is public: the module is not any more
-          // and its files of history go with it: the catalog is public
-          const own = `${HISTORY}/${entry.name}/`
-          const history = [...files.keys()].filter((p) => p.startsWith(own) && !p.slice(own.length).includes('/'))
-          for (const p of [held.path, held.path.replace(/index\.json$/, 'thumb.png'), ...history]) {
-            if (!files.has(p)) continue
-            files.delete(p)
-            changes.push({ path: p, delete: true })
+          if (prev?.profile === 'published') continue
+          let h
+          try {
+            h = v.tag === card.tag ? historyOf(card, { listedAt: v.listed_at }) : await olderVersion(entry, { card }, v, { src, artifact, publisher: opts.publisher })
+          } catch (err) {
+            warn(`${entry.name} ${v.tag}: no file of history, ${err.message}`)
+            continue
           }
-          described.push(entry.name)
-          log(`${entry.name}: ${result.remove}`)
-          continue
-        }
-        if (result.skip) {
-          skipped.push(`${entry.name}: ${result.skip}`)
-          log(`${entry.name}: skipped, ${result.skip}`)
-          continue
-        }
-        const path = cardPath(entry.name)
-        const bytes = Buffer.from(canonical(result.card))
-        const before = files.get(path)
-        let changed = false
-        if (held && held.path !== path) {
-          // a renamed entry: the card and its picture leave the old directory
-          for (const p of [held.path, held.path.replace(/index\.json$/, 'thumb.png')]) {
-            if (!files.has(p)) continue
-            files.delete(p)
-            changes.push({ path: p, delete: true })
+          if (!h) continue
+          const hb = Buffer.from(canonical(h))
+          if (!had || !had.equals(hb)) {
+            files.set(hpath, hb)
+            changes.push({ path: hpath, bytes: hb })
+            wrote = true
           }
-          changed = true
         }
-        if (!before || !before.equals(bytes)) {
-          files.set(path, bytes)
-          changes.push({ path, bytes })
-          changed = true
-        }
-        const ppath = picturePath(entry.name)
-        if (result.thumb) {
-          const pic = files.get(ppath)
-          if (!pic || !pic.equals(result.thumb)) {
-            files.set(ppath, result.thumb)
-            changes.push({ path: ppath, bytes: result.thumb })
-            changed = true
-          }
-        } else if (files.has(ppath)) {
-          files.delete(ppath)
-          changes.push({ path: ppath, delete: true })
-          changed = true
-        }
-        if (result.card.tag && (await fillHistory(entry, result.card, false))) changed = true
-        if (changed) described.push(entry.name)
-        log(`${entry.name}: case ${result.case}, ${result.card.profile}${result.card.tag ? ` ${result.card.tag}` : ', no version'}${changed ? '' : ', unchanged'}`)
-      } catch (err) {
-        if (err instanceof UsageError) throw err
-        failed.push(`${entry.name}: ${err.message}`)
-        error(`${entry.name}: ${err.message}`)
+        return wrote
       }
-    }
-
-    const out = { decision: 'describe', changed: false, 'catalog-commit': '', described: described.join(','), skipped: skipped.join('\n'), failed: failed.join('\n') }
-    log(`described ${described.length}, unchanged ${entries.length - described.length - skipped.length - failed.length}, skipped ${skipped.length}, failed ${failed.length}`)
-    if (!changes.length) return out
-
-    // the check of the working copy, before anything is written: a refusal
-    // writes nothing at all
-    const cue = deps.cue || (await ensureCue())
-    // a card of a newer schema is kept as it is and not checked against
-    // the schema this action knows (case 2)
-    // a version file of such a card is not checked either
-    const opaque = new Set([...files].filter(([p, b]) => /^cards\/.+\/index\.json$/.test(p) && newer(b)).map(([p]) => p.slice(6, -11)))
-    const known = new Map([...files].filter(([p, b]) => (!/^cards\/.+\/index\.json$/.test(p) || !newer(b)) && ![...opaque].some((n) => p.startsWith(`${HISTORY}/${n}/`))))
-    const problems = [...checkBytes(files), ...(deps.vetCatalog || vetCatalog)(cue, known)]
-    if (problems.length) throw new RefusedError(`the catalog with these cards does not pass schema/vanity.cue; nothing is written:\n${problems.join('\n')}`)
-    if (opts.dryRun) {
-      for (const c of changes) log(`would ${c.delete ? 'delete' : 'write'} ${c.path}`)
-      return out
-    }
-    const message = {
-      headline: described.length === 1 ? `chore(${described[0]}): describe` : `chore: describe ${described.length} cards`,
-      body: [...described.map((n) => `- ${n}`), '', `Described-by: ${opts.publisher}`].join('\n'),
-    }
-    if (deps.commit) {
-      const oid = await deps.commit(changes, message)
-      return { ...out, changed: true, 'catalog-commit': oid || '' }
-    }
-    const additions = changes.filter((c) => !c.delete).map((c) => ({ path: c.path, contents: c.bytes.toString('base64') }))
-    const deletions = changes.filter((c) => c.delete).map((c) => ({ path: c.path }))
-    try {
-      const data = await cat.graphql(CREATE_COMMIT, {
-        input: {
-          branch: { repositoryNameWithOwner: catalog, branchName: 'main' },
-          message,
-          expectedHeadOid: state.oid,
-          fileChanges: deletions.length ? { additions, deletions } : { additions },
-        },
-      })
-      const created = data.createCommitOnBranch.commit
-      log(`described in ${created.url}`)
-      return { ...out, changed: true, 'catalog-commit': created.oid }
+      const result = await one(entry, held, { gate, src, artifact, warn, publisher: opts.publisher, links: opts.links })
+      if (result.kept) {
+        // a published card stays as it is; its missing files of
+        // history are written all the same
+        const wrote = result.kept.tag ? await fillHistory(entry, result.kept, true) : false
+        if (wrote) described.push(entry.name)
+        else skipped.push(`${entry.name}: ${result.skip}`)
+        log(`${entry.name}: kept, ${result.skip}${wrote ? '; its missing files of history written' : ''}`)
+        continue
+      }
+      if (result.remove) {
+        // a card is public: the module is not any more
+        // and its files of history go with it: the catalog is public
+        const own = `${HISTORY}/${entry.name}/`
+        const history = [...files.keys()].filter((p) => p.startsWith(own) && !p.slice(own.length).includes('/'))
+        for (const p of [held.path, held.path.replace(/index\.json$/, 'thumb.png'), ...history]) {
+          if (!files.has(p)) continue
+          files.delete(p)
+          changes.push({ path: p, delete: true })
+        }
+        described.push(entry.name)
+        log(`${entry.name}: ${result.remove}`)
+        continue
+      }
+      if (result.skip) {
+        skipped.push(`${entry.name}: ${result.skip}`)
+        log(`${entry.name}: skipped, ${result.skip}`)
+        continue
+      }
+      const path = cardPath(entry.name)
+      const bytes = Buffer.from(canonical(result.card))
+      const before = files.get(path)
+      let changed = false
+      if (held && held.path !== path) {
+        // a renamed entry: the card and its picture leave the old directory
+        for (const p of [held.path, held.path.replace(/index\.json$/, 'thumb.png')]) {
+          if (!files.has(p)) continue
+          files.delete(p)
+          changes.push({ path: p, delete: true })
+        }
+        changed = true
+      }
+      if (!before || !before.equals(bytes)) {
+        files.set(path, bytes)
+        changes.push({ path, bytes })
+        changed = true
+      }
+      const ppath = picturePath(entry.name)
+      if (result.thumb) {
+        const pic = files.get(ppath)
+        if (!pic || !pic.equals(result.thumb)) {
+          files.set(ppath, result.thumb)
+          changes.push({ path: ppath, bytes: result.thumb })
+          changed = true
+        }
+      } else if (files.has(ppath)) {
+        files.delete(ppath)
+        changes.push({ path: ppath, delete: true })
+        changed = true
+      }
+      if (result.card.tag && (await fillHistory(entry, result.card, false))) changed = true
+      if (changed) described.push(entry.name)
+      log(`${entry.name}: case ${result.case}, ${result.card.profile}${result.card.tag ? ` ${result.card.tag}` : ', no version'}${changed ? '' : ', unchanged'}`)
     } catch (err) {
-      if (!isStale(err) || attempt >= ATTEMPTS) throw err
-      log(`main moved while describing (attempt ${attempt}); reading it again`)
+      if (err instanceof UsageError) throw err
+      failed.push(`${entry.name}: ${err.message}`)
+      error(`${entry.name}: ${err.message}`)
     }
   }
+
+  const out = { decision: 'describe', changed: false, 'catalog-commit': '', described: described.join(','), skipped: skipped.join('\n'), failed: failed.join('\n') }
+  log(`described ${described.length}, unchanged ${entries.length - described.length - skipped.length - failed.length}, skipped ${skipped.length}, failed ${failed.length}`)
+  if (!changes.length) return out
+
+  // the check of the working copy, before anything is written: a refusal
+  // writes nothing at all
+  const cue = deps.cue || (await ensureCue())
+  // a card of a newer schema is kept as it is and not checked against
+  // the schema this action knows (case 2)
+  // a version file of such a card is not checked either
+  const opaque = new Set([...files].filter(([p, b]) => /^cards\/.+\/index\.json$/.test(p) && newer(b)).map(([p]) => p.slice(6, -11)))
+  const known = new Map([...files].filter(([p, b]) => (!/^cards\/.+\/index\.json$/.test(p) || !newer(b)) && ![...opaque].some((n) => p.startsWith(`${HISTORY}/${n}/`))))
+  const problems = [...checkBytes(files), ...(deps.vetCatalog || vetCatalog)(cue, known)]
+  if (problems.length) throw new RefusedError(`the catalog with these cards does not pass schema/vanity.cue; nothing is written:\n${problems.join('\n')}`)
+  if (opts.dryRun) {
+    for (const c of changes) log(`would ${c.delete ? 'delete' : 'write'} ${c.path}`)
+    return out
+  }
+  const message = {
+    headline: described.length === 1 ? `chore(${described[0]}): describe` : `chore: describe ${described.length} cards`,
+    body: [...described.map((n) => `- ${n}`), '', `Described-by: ${opts.publisher}`].join('\n'),
+  }
+  const oid = await deps.commit(changes, message)
+  return { ...out, changed: true, 'catalog-commit': oid || '' }
 }
 
 // transition is what describe does with the record of one entity: previous is the card held or null, version the version of the
