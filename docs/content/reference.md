@@ -6,7 +6,7 @@ description: Every input and output of the action, the three commands check, lin
 # Inputs and outputs
 
 ```yaml
-- uses: octomation/vanity-action@v0.2.0
+- uses: octomation/vanity-action@v0.2.1
   with:
     command: publish
     tag: ${{ needs.tag.outputs.tag }}
@@ -125,7 +125,7 @@ Use the outputs in a later step:
 ```yaml
 - name: Publish the module to go.octolab.org
   id: vanity
-  uses: octomation/vanity-action@v0.2.0
+  uses: octomation/vanity-action@v0.2.1
   with:
     command: publish
     tag: ${{ needs.tag.outputs.tag }}

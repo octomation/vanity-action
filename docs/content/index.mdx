@@ -1,6 +1,6 @@
 ---
 title: Tag the release. go.octolab.org follows.
-description: vanity-action publishes a Go module’s stable release to go.octolab.org. On a signed tag, one job of the module’s release workflow lists its packages at the released commit and writes its entry and its card into the catalog the workflow names, octolab/vanity, in one commit signed by GitHub, once the catalog admits it. Documentation for vanity-action v0.2.0.
+description: vanity-action publishes a Go module’s stable release to go.octolab.org. On a signed tag, one job of the module’s release workflow lists its packages at the released commit and writes its entry and its card into the catalog the workflow names, octolab/vanity, in one commit signed by GitHub, once the catalog admits it. Documentation for vanity-action v0.2.1.
 ---
 
 import Link from 'next/link'
@@ -9,11 +9,11 @@ import { Reveal } from '../components/reveal'
 
 <div className="va-home">
   <section className="va-hero">
-    <Link className="release-pill" href="/changelog/v0.2.0/">Latest release · v0.2.0 <span aria-hidden="true">↗</span></Link>
+    <Link className="release-pill" href="/changelog/v0.2.1/">Latest release · v0.2.1 <span aria-hidden="true">↗</span></Link>
     <h1>Tag the release. <em>go.octolab.org follows.</em></h1>
     <p className="va-lead">vanity-action is the GitHub Action that puts a Go module on <code>go.octolab.org</code>. On a signed release tag, one job of the module’s own workflow lists its packages at the released commit and writes its entry and its card into the octolab/vanity catalog, once the catalog admits it. No submodule, no hand-edited manifest.</p>
     <div className="va-hero-actions">
-      <Command label="the action" prompt="">{'uses: octomation/vanity-action@v0.2.0'}</Command>
+      <Command label="the action" prompt="">{'uses: octomation/vanity-action@v0.2.1'}</Command>
       <Link className="button-text" href="/quick-start/">Get started <span aria-hidden="true">→</span></Link>
     </div>
     <p className="hero-note">A node24 action · go and git on the runner · nothing downloaded · open source, MIT</p>
@@ -90,7 +90,7 @@ import { Reveal } from '../components/reveal'
     </div>
   </section>
 
-  <section className="release-band"><div><p className="eyebrow">THE LATEST RELEASE</p><h2>v0.2.0 — The catalog admits. The release describes.</h2><p>One organization variable admits a module before anything is written, and a release writes the module’s card next to its entry, checked against a schema the catalog pins.</p></div><Link className="button-primary" href="/changelog/v0.2.0/">Read the release <span aria-hidden="true">→</span></Link></section>
+  <section className="release-band"><div><p className="eyebrow">THE LATEST RELEASE</p><h2>v0.2.1 — The catalog admits. The release describes.</h2><p>One organization variable admits a module before anything is written, and a release writes the module’s card next to its entry, checked against a schema the catalog pins.</p></div><Link className="button-primary" href="/changelog/v0.2.1/">Read the release <span aria-hidden="true">→</span></Link></section>
 
   <section className="va-install">
     <div>
@@ -99,9 +99,9 @@ import { Reveal } from '../components/reveal'
       <p>Connect the module with the skill, then push a signed tag. Catalog maintainers can print any module’s entry without a release.</p>
     </div>
     <div className="install">
-      <Command label="the action" prompt="">{'uses: octomation/vanity-action@v0.2.0'}</Command>
+      <Command label="the action" prompt="">{'uses: octomation/vanity-action@v0.2.1'}</Command>
       <Command label="a signed release tag">{'git tag -s v1.2.3 -m v1.2.3 && git push origin v1.2.3'}</Command>
-      <Command label="print an entry">{'npx --yes github:octomation/vanity-action#v0.2.0 entry --path . --repository OWNER/NAME'}</Command>
+      <Command label="print an entry">{'npx --yes github:octomation/vanity-action#v0.2.1 entry --path . --repository OWNER/NAME'}</Command>
     </div>
     <p className="va-install-note">The <Link href="/quick-start/">quick start</Link> walks through the secrets, the signing key and the first release.</p>
   </section>

@@ -110,7 +110,7 @@ Module: go.octolab.org/toolset/indexit
 Scope: all (3 packages)
 Card: cards/indexit/index.json with cards/indexit/thumb.png
 History: history/indexit/v0.4.2.json
-Publisher: octomation/vanity-action@v0.2.0
+Publisher: octomation/vanity-action@v0.2.1
 ```
 
 The publisher is the version of the action’s `package.json`, whatever ref

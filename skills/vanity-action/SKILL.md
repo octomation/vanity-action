@@ -3,8 +3,8 @@ name: vanity-action
 description: Connect a Go module's repository to the OctoLab module catalog behind go.octolab.org with octomation/vanity-action. Inserts the hubs' common block and the vanity channel block into AGENTS.md, puts the vanity regions into .github/workflows/cd.hub.yml, the job hub into the release workflow and the vanity check into CI, names what the catalog owner and the maintainer still have to do, and runs check to show what the card is missing. Use when a Go module should appear on go.octolab.org, when AGENTS.md lacks the hub:vanity block, or to see what the module's card would show before a release.
 metadata:
   tool: "vanity-action"
-  version: "0.2.0"
-  tool-version-range: ">=0.2.0 <0.3.0"
+  version: "0.2.1"
+  tool-version-range: ">=0.2.1 <0.3.0"
   summary: "Connects a Go module to go.octolab.org: AGENTS.md blocks, the hub workflows and a check of the card."
   platforms: "macos linux windows"
 ---
@@ -43,7 +43,7 @@ The catalog [octolab/vanity](https://github.com/octolab/vanity) serves the impor
 4. Run `check` with the tag the next release will get, read its warnings, and fix what it refuses; run it again before every tag:
 
    ```sh
-   npx --yes github:octomation/vanity-action#v0.2.0 check --tag vX.Y.Z --packages all
+   npx --yes github:octomation/vanity-action#v0.2.1 check --tag vX.Y.Z --packages all
    ```
 
    It prints the module's entry and a preview of its card: everything except the fields of the release. Warnings name a field and a problem, for example `project.kind: warning no-declaration` (no `kind--<kind>` topic) or `thumb: warning no-file` (no `docs/public/thumb.png`). A form error is a refusal; `check` counts the topics before it refuses. `check` writes nothing. Without a catalog token it says the admission was not checked. CI runs it too, with the patch after the latest stable tag, or with the first release (`v0.1.0`, `vN.0.0` for a `/vN` module) when there is none.

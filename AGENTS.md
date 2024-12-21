@@ -155,9 +155,6 @@ practice, and 1.0.0 is a separate decision.
 | something new; existing calls work as before | patch | minor | a new optional input or output |
 | callers must change their workflow, or a release that passed before is now refused | minor | major | an input renamed, removed or made required, a new token permission, a stricter tag rule, another package list for the same tree |
 
-Before 1.0 this is the OctoLab rule: every `0.Y.*` release is compatible, a
-breaking change is the next minor.
-
 ## Releasing
 
 <!-- hub:presentation v2 -->

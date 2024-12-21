@@ -31,8 +31,8 @@ the `check` to run. Until the skills hub serves it, copy it from the tag with
 one command:
 
 ```bash
-curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.2.0.tar.gz \
-  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.2.0/skills/vanity-action
+curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.2.1.tar.gz \
+  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.2.1/skills/vanity-action
 ```
 
 then ask the agent to connect the module, or run
@@ -60,7 +60,7 @@ publishing job. Vanity's part:
           cache: false
       - name: Link vanity
         continue-on-error: true
-        uses: octomation/vanity-action@v0.2.0
+        uses: octomation/vanity-action@v0.2.1
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
@@ -74,7 +74,7 @@ and the job `vanity`
 checkout of the tag, Go, the catalog token of the GitHub App, then
 
 ```yaml
-      - uses: octomation/vanity-action@v0.2.0
+      - uses: octomation/vanity-action@v0.2.1
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}
@@ -164,7 +164,7 @@ a tag that breaks the major version rule, a prerelease tag, a module outside
 admit. `publish` would write the same fields as `null` with the same warning:
 a text never stops a release.
 
-Outside a workflow: `npx --yes github:octomation/vanity-action#v0.2.0 check --tag vX.Y.Z`
+Outside a workflow: `npx --yes github:octomation/vanity-action#v0.2.1 check --tag vX.Y.Z`
 (see [the command line](#-the-command-line)).
 
 ## 🔁 Describe once, locally
@@ -177,7 +177,7 @@ from their files, and leaves `published` cards alone; a maintainer commits
 the result:
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.0 \
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.1 \
   describe --hub ../vanity --gate gate.json --links brew=brew.json --links install=install.json --links skills=skills.json --out out
 ```
 
@@ -366,7 +366,7 @@ when it was published; see [Neighbours](#-neighbours).
   "links": {
     "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
   },
-  "publisher": "octomation/vanity-action@v0.2.0",
+  "publisher": "octomation/vanity-action@v0.2.1",
   "project": {
     "name": "maintainer",
     "title": "I'm a maintainer",
@@ -514,7 +514,7 @@ catalog checks every publication again before it deploys.
   refuses a directory without `modules/`:
 
   ```sh
-  npx --yes github:octomation/vanity-action#v0.2.0 vet .
+  npx --yes github:octomation/vanity-action#v0.2.1 vet .
   ```
 
 - **The gate**, `PUB_VANITY`, above, and publishers allowed to write
@@ -558,7 +558,7 @@ and the catalog admits a module before it writes anything.
 ## 🧑‍🔧 The command line
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.0 check --tag vX.Y.Z \
+npx --yes github:octomation/vanity-action#v0.2.1 check --tag vX.Y.Z \
   [--path DIR] [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME]
 ```
 
@@ -567,7 +567,7 @@ repository defaults to `GITHUB_REPOSITORY`, then to the GitHub `origin` of
 the checkout, and is read with `GITHUB_TOKEN` when it is set.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.0 entry --path . \
+npx --yes github:octomation/vanity-action#v0.2.1 entry --path . \
   [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] \
   [--branch B] [--visibility V] [--topics a,b] [--commit SHA] [--version vX.Y.Z]
 ```
@@ -580,15 +580,15 @@ GitHub `origin`, `--name` to
 the repository name, `--version` to `null`.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.0 vet [<catalog dir>]
+npx --yes github:octomation/vanity-action#v0.2.1 vet [<catalog dir>]
 ```
 
 checks the bytes of a catalog checkout, as above, and warns about a card
 whose version has no file of history.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.0 link --tag vX.Y.Z [--path DIR] [--link-file FILE]
-npx --yes github:octomation/vanity-action#v0.2.0 link --hub <catalog dir>
+npx --yes github:octomation/vanity-action#v0.2.1 link --tag vX.Y.Z [--path DIR] [--link-file FILE]
+npx --yes github:octomation/vanity-action#v0.2.1 link --hub <catalog dir>
 ```
 
 prints the link of the module at the tag, or the links of every public card
@@ -598,7 +598,7 @@ the module whose name is the repository's name (ASCII case ignored), else
 the one with the newest tag, a tie by name; a notice names the others.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.0 core <snapshot dir>...
+npx --yes github:octomation/vanity-action#v0.2.1 core <snapshot dir>...
 ```
 
 prints the core block and its diagnostics for a snapshot in the layout of

@@ -1,6 +1,6 @@
 # vanity-action documentation
 
-An English site for vanity-action v0.2.0: a landing page that plays one release from the signed tag to `go get`, the guides of a module’s release workflow, the reference and the changelog. Nextra 4 on Next.js, the stack and layout shared with octopot/indexit, octomation/maintainer, octomation/pulse and octopot/sushi.
+An English site for vanity-action v0.2.1: a landing page that plays one release from the signed tag to `go get`, the guides of a module’s release workflow, the reference and the changelog. Nextra 4 on Next.js, the stack and layout shared with octopot/indexit, octomation/maintainer, octomation/pulse and octopot/sushi.
 
 The release notes in `content/changelog/` and the picture `public/thumb.png` are also read by the release workflow and by octomation/changelog-action, which announces each release: keep their paths.
 
@@ -46,7 +46,7 @@ For a production server: `npm run build`, then `npm start`.
 | `content/entry-command.md` | The `entry` command for maintainers |
 | `content/troubleshooting.md` | Every warning, notice and refusal, quoted, with its fix |
 | `content/changelog/index.mdx` | Release overview |
-| `content/changelog/v0.2.0.md` | The release notes, also the GitHub release body and the announcement (see [below](#release-notes)) |
+| `content/changelog/v0.2.1.md` | The release notes, also the GitHub release body and the announcement (see [below](#release-notes)) |
 | `content/**/_meta.js` | Navigation order and labels |
 | `navigation.mjs` | Release groups in the sidebar; keeps published release URLs unchanged |
 | `app/globals.css` | Shared styles, byte-identical to octopot/indexit |
@@ -76,7 +76,7 @@ A note starts with the heading `# vX.Y.Z — Slogan.`, with a slogan of at most 
 PLAYWRIGHT_CORE=/path/to/playwright-core/index.js PLAYWRIGHT_CHANNEL=chrome npm run thumb
 ```
 
-The version label `v0.2.0` is set in `ui-monospace` (Menlo on macOS), weight 600, 26 px before the zoom, colour `#6c3fb4`; its box in the PNG is x 133, y 1135, 130×36 px. A release changes only the text of `.version` in `thumb.html` and renders again; the script prints the box of the label. Compare the result with the previous image: only the pixels inside that box may change.
+The version label `v0.2.1` is set in `ui-monospace` (Menlo on macOS), weight 600, 26 px before the zoom, colour `#6c3fb4`; its box in the PNG is x 133, y 1135, 130×36 px. A release changes only the text of `.version` in `thumb.html` and renders again; the script prints the box of the label. Compare the result with the previous image: only the pixels inside that box may change.
 
 ## Change the domain
 

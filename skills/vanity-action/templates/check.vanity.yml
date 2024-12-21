@@ -9,7 +9,7 @@
           cache: false
       - name: Check vanity
         if: ${{ !cancelled() }}
-        uses: octomation/vanity-action@v0.2.0
+        uses: octomation/vanity-action@v0.2.1
         with:
           command: check
           catalog-repository: octolab/vanity

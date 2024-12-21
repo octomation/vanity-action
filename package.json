@@ -1,7 +1,7 @@
 {
   "name": "octomation-vanity-action",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Publishes the Go module of a release",
   "files": [
     "bin/",

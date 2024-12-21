@@ -114,7 +114,7 @@ page and its `go install` commands:
           cache: false
       - name: Link vanity
         continue-on-error: true
-        uses: octomation/vanity-action@v0.2.0
+        uses: octomation/vanity-action@v0.2.1
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
@@ -154,7 +154,7 @@ The job `vanity` publishes the tag:
       # a problem of the card's texts is a warning and never stops the
       # release; identity, admission, signature and the artifact do; a
       # prerelease tag is skipped
-      - uses: octomation/vanity-action@v0.2.0
+      - uses: octomation/vanity-action@v0.2.1
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}
@@ -166,7 +166,7 @@ The job `vanity` publishes the tag:
   # /hub:publish:vanity
 ```
 
-The skill writes the action pinned to the commit of the tag `v0.2.0`, with
+The skill writes the action pinned to the commit of the tag `v0.2.1`, with
 the version in a comment. Set `name` and `packages` the same in
 the regions `link`, `publish` and `check`.
 
@@ -186,7 +186,7 @@ The job `hub-check` of CI holds the step `Check vanity`:
           cache: false
       - name: Check vanity
         if: ${{ !cancelled() }}
-        uses: octomation/vanity-action@v0.2.0
+        uses: octomation/vanity-action@v0.2.1
         with:
           command: check
           catalog-repository: octolab/vanity
@@ -311,9 +311,6 @@ updates:
     schedule:
       interval: weekly
 ```
-
-Before 1.0, every `0.Y.*` release is compatible with the workflows that call
-it; a release that asks you to change your workflow is the next minor.
 
 ## Upgrade from v0.2
 

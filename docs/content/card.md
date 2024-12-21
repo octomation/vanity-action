@@ -44,7 +44,7 @@ A module that is not public gets no card: the catalog is public.
   "links": {
     "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
   },
-  "publisher": "octomation/vanity-action@v0.2.0",
+  "publisher": "octomation/vanity-action@v0.2.1",
   "project": {
     "name": "maintainer",
     "title": "I'm a maintainer",
@@ -273,7 +273,7 @@ catalog checks every publication again before it deploys.
   refuses a directory without `modules/`:
 
   ```sh
-  npx --yes github:octomation/vanity-action#v0.2.0 vet .
+  npx --yes github:octomation/vanity-action#v0.2.1 vet .
   ```
 
 - **The gate**, `PUB_VANITY`, above, and publishers allowed to write
