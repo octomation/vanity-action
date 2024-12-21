@@ -156,7 +156,7 @@ jobs:
           repositories: kamil.samigullin.info
       - name: Announce the release
         if: steps.preflight.outputs.ready == 'true'
-        uses: octomation/changelog-action@caf2f3b171d9517b8d4cfdfc749d859c2c2f3d9e # v0.2.0
+        uses: octomation/changelog-action@8fe00c7879e1349929441f8e6fbe4f65b1590d7c # v0.2.1
         with:
           token: ${{ steps.changelog.outputs.token }}
           catalog-repository: octopot/kamil.samigullin.info
