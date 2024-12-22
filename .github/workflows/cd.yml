@@ -163,6 +163,26 @@ jobs:
           source-tag: ${{ inputs.tag || github.ref_name }}
           notes-url: https://vanity-action.octolab.org/changelog/{tag}/
           dry-run: ${{ inputs.dry-run || false }}
+      # the same announcement in the changelog of the line, octolab/changelog
+      # behind changelog.octolab.org: the same App, a token of its own
+      - name: Mint the token of the changelog of the line
+        if: steps.preflight.outputs.ready == 'true'
+        id: line
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.OCTOLAB_RELEASER_CLIENT_ID }}
+          private-key: ${{ secrets.OCTOLAB_RELEASER_KEY }}
+          owner: octolab
+          repositories: changelog
+      - name: Announce the release in the changelog of the line
+        if: steps.preflight.outputs.ready == 'true'
+        uses: octomation/changelog-action@8fe00c7879e1349929441f8e6fbe4f65b1590d7c # v0.2.1
+        with:
+          token: ${{ steps.line.outputs.token }}
+          catalog-repository: octolab/changelog
+          source-tag: ${{ inputs.tag || github.ref_name }}
+          notes-url: https://vanity-action.octolab.org/changelog/{tag}/
+          dry-run: ${{ inputs.dry-run || false }}
 
   notify:
     name: Notifying
