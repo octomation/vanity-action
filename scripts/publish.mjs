@@ -5,6 +5,7 @@
 // PUB_VANITY admits the module. No clone, no branch, nothing else. See
 // README.md for the contract.
 
+import { packagesOf } from './address.mjs'
 import { canonical, card as cardOf, cardDir, cardPath, mainPackagesOf, picturePath } from './card.mjs'
 import { coreOf } from './core.mjs'
 import { historyDir, historyOf, historyPath, utcSecond } from './history.mjs'
@@ -375,16 +376,23 @@ export async function publish(opts, deps = {}) {
   const neighbors = public_ ? neighborsOf(opts.links, (m) => warn(m)) : null
   if (!public_) log(`${caller} is ${meta.visibility}: the catalog is public, the module gets an entry and no card`)
   let built = null
-  const cardOfRelease = async () => {
-    if (built) return built
-    const repo = repoOf(await src.rest('GET', `/repos/${encodePath(caller)}`))
-    const release = await releaseOf(src.rest, caller, tag, { sha: head })
-    const files = (deps.files || commitFiles)(root, head)
-    const { core, diagnostics } = coreOf({ repo, release, ...files })
-    // a problem of what the project provides never stops the release:
-    // the field is null and the warning says why
-    report(name, diagnostics, warn)
-    const record = cardOf({ core, profile: 'published', publisher: opts.publisher || 'octomation/vanity-action', name, module: entry.module, mainPackages: mainPackagesOf(entry.module, local.mains || []), neighbors })
+  let release_ = null
+  // cardOfRelease builds the card of the release next to the entry whose
+  // packages it lists: the entry main holds after this run
+  const cardOfRelease = async (packages) => {
+    if (built && JSON.stringify(built.card.packages) === JSON.stringify(packagesOf(entry.module, packages))) return built
+    if (!release_) {
+      const repo = repoOf(await src.rest('GET', `/repos/${encodePath(caller)}`))
+      const release = await releaseOf(src.rest, caller, tag, { sha: head })
+      const files = (deps.files || commitFiles)(root, head)
+      const { core, diagnostics } = coreOf({ repo, release, ...files })
+      // a problem of what the project provides never stops the release:
+      // the field is null and the warning says why
+      report(name, diagnostics, warn)
+      release_ = { core, files }
+    }
+    const { core, files } = release_
+    const record = cardOf({ core, profile: 'published', publisher: opts.publisher || 'octomation/vanity-action', name, module: entry.module, mainPackages: mainPackagesOf(entry.module, local.mains || []), packages, neighbors })
     const bytes = canonical(record)
     // the schema, before anything is written: the card the catalog's site
     // reads is never unchecked
@@ -542,7 +550,7 @@ export async function publish(opts, deps = {}) {
       if (!state.card.get(cardPath(name))) refuse(`${cardPath(name)} is missing, so ${hpath} would have no card: publish ${current.version}, the current version, again first`)
       // a card that lags behind the entry stays; the file of this tag
       // takes the release as GitHub tells it now
-      const card = await cardOfRelease()
+      const card = await cardOfRelease(entry.packages)
       put(hpath, await historyFor({ ...card.card, profile: 'published' }, heldH), state.card.get(hpath))
       decision = 'history'
     } else if (order === 0) {
@@ -580,7 +588,9 @@ export async function publish(opts, deps = {}) {
 
     if (order >= 0) {
       if (public_) {
-        const card = await cardOfRelease()
+        // the card lists the packages of the entry main holds after this
+        // run: the new one, or the published one of this version again
+        const card = await cardOfRelease(order > 0 ? entry.packages : current.packages)
         const cpath = cardPath(name)
         const ppath = picturePath(name)
         put(cpath, card.bytes, state.card.get(cpath))
@@ -611,7 +621,7 @@ export async function publish(opts, deps = {}) {
       const h = c?.tag && c.tag === e?.version ? after(historyPath(name, c.tag)) : null
       if (c && h) {
         const want = historyOf(c, {})
-        const differ = ['profile', 'repository_id', 'tag', 'sha', 'published_at', 'slogan', 'links', 'notes', 'publisher', 'module', 'main_packages'].filter((k) => JSON.stringify(k === 'links' ? { release: h.links?.release } : h[k]) !== JSON.stringify(want[k]))
+        const differ = ['profile', 'repository_id', 'tag', 'sha', 'published_at', 'slogan', 'links', 'notes', 'publisher', 'module', 'main_packages', 'install'].filter((k) => JSON.stringify(k === 'links' ? { release: h.links?.release } : h[k]) !== JSON.stringify(want[k]))
         if (differ.length) refuse(`${historyPath(name, c.tag)} would differ from ${cardPath(name)} in ${differ.join(', ')}; a maintainer has to look at it`)
       }
     }

@@ -1,5 +1,6 @@
 export default {
   index: { title: 'All releases', theme: { toc: false, breadcrumb: false } },
+  'v0.2.2': 'v0.2.2 — The card carries its link and its packages.',
   'v0.2.1': 'v0.2.1 — One vocabulary for every hub action.',
   'v0.2.0': 'v0.2.0 — The catalog admits. The release describes.',
   'v0.1.0': 'v0.1.0 — Publish the module with its release.',

@@ -110,11 +110,26 @@ Module: go.octolab.org/toolset/indexit
 Scope: all (3 packages)
 Card: cards/indexit/index.json with cards/indexit/thumb.png
 History: history/indexit/v0.4.2.json
-Publisher: octomation/vanity-action@v0.2.1
+Publisher: octomation/vanity-action@v0.2.2
 ```
 
 The publisher is the version of the action’s `package.json`, whatever ref
 the workflow pins: a tag or its commit.
+
+### The card carries its link and its packages
+
+The catalog sites of the line move onto one build that knows no hub by
+name, and a page built from the cards of every hub repeated each hub’s rule
+of addresses and commands. So the card carries the link `link` prints for
+the neighbours, made by the same code, `scripts/address.mjs`: the page
+`https://<module path>/` and `go install <package>@<tag>` of each package a
+user installs, or `go get <module>@<tag>` for a library. Its `packages` are
+those of the entry written in the same commit, as full import paths, so a
+page lists them without reading the entry. The version file carries the
+commands of its own version. The schema and `vet` refuse a card whose link
+or packages are not what the entry and the rule give, so a page shows them
+as they are and derives none. The fields arrived within `schema: 1`: a
+reader of schema 1 takes them as optional.
 
 The catalog tag `<name>--vX.Y.Z` is a lightweight tag on that commit, created
 only after GitHub reports the commit verified. When the tag appears meanwhile,

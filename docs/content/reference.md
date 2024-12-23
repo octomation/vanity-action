@@ -6,7 +6,7 @@ description: Every input and output of the action, the three commands check, lin
 # Inputs and outputs
 
 ```yaml
-- uses: octomation/vanity-action@v0.2.1
+- uses: octomation/vanity-action@v0.2.2
   with:
     command: publish
     tag: ${{ needs.tag.outputs.tag }}
@@ -87,17 +87,19 @@ The decisions of `publish`:
 
 - the entry, with the version of `tag`;
 - the preview of the card: `repository_id`, `repository`, `project` with
-  `name`, `thumb`, `module`, `main_packages`. The fields a release fills
-  (`profile`, `publisher`, `tag`, `sha`, `published_at`, `slogan`, `links`)
-  are not in it;
+  `name`, `thumb`, `module`, `main_packages`, `packages`, and `link` with the
+  commands of `tag`, by the code `publish` writes them with. The fields a
+  release fills (`profile`, `publisher`, `tag`, `sha`, `published_at`,
+  `slogan`, `links`) are not in it;
 - one line per problem, `<name>: <field>: warning <code>` or
   `<name>: <field>: form error <code>`;
 - the admission, or `admission: not checked: no token of the catalog`.
 
 It refuses on a form error, after counting the topics; on a tag that is
 not `vX.Y.Z`, is a prerelease or breaks the major version rule; on a module
-outside `go.octolab.org`; and, with the catalog token, on a name
-`PUB_VANITY` doesn’t admit. Warnings refuse nothing.
+outside `go.octolab.org`; on a package or a command the card’s link could
+not carry; and, with the catalog token, on a name `PUB_VANITY` doesn’t
+admit. Warnings refuse nothing.
 
 ## link
 
@@ -106,12 +108,30 @@ internal repository, a prerelease tag, a tag whose GitHub release is marked
 a draft or a prerelease, or a module outside `go.octolab.org`. It never
 fails the release: the step in `cd.hub.yml` continues on error.
 
+The link is the card’s own `link`, made by the same code: the page
+`https://<module path>/` and `go install <package>@<tag>` of each package a
+user installs, or `go get <module>@<tag>` for a library.
+
 On the command line, `vanity-action link --hub <catalog dir>` prints the
 links of every public card of a catalog checkout by repository id, for the
 initial fill of the other hubs. Several modules of one repository give one
 link, the main module’s: the module whose name is the repository’s name
 (ASCII case ignored), else the one with the newest tag, a tie by name; a
-notice names the others.
+notice names the others. A card in the folder of another name gives no
+link, with a notice.
+
+## rewrite
+
+On the command line only, for the owner of a catalog: `vanity-action
+rewrite --hub <catalog dir>` writes the cards and the version files of a
+catalog checkout in the form of this version, in place and without the
+network. Each card of schema 1 gets `packages` from its entry and its
+`link`; each version file gets `install`. Every other field and file stays
+as it is, the entries byte for byte. It names each file it wrote on stdout
+and each it left on stderr (a card behind its entry, a card in the folder of
+another name or without its entry, a card of a newer schema, a folder that
+is no catalog name, a symbolic link), exit 1 when it left one. Run `vet`
+and `cue vet` after it.
 
 A `skip` sets only some of them: a prerelease, and a release marked a draft
 or a prerelease, set `decision`, `changed` and an empty `catalog-commit`;
@@ -125,7 +145,7 @@ Use the outputs in a later step:
 ```yaml
 - name: Publish the module to go.octolab.org
   id: vanity
-  uses: octomation/vanity-action@v0.2.1
+  uses: octomation/vanity-action@v0.2.2
   with:
     command: publish
     tag: ${{ needs.tag.outputs.tag }}

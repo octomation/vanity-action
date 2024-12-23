@@ -1,9 +1,12 @@
 // history: one small file per version of a module in the catalog,
 // history/<name>/<tag>.json. The common part of the four
-// channels and the fields of vanity, module and main_packages, so the
-// catalog can give go install <package>@<tag> / go get <module>@<tag> for
-// any version without reading git. schema/vanity.cue (#History) is the
-// contract; this file only builds and merges it.
+// channels and the fields of vanity, module, main_packages and install: the
+// commands that install exactly that version, go install <package>@<tag> or
+// go get <module>@<tag>, by installOf of scripts/address.mjs, the code of
+// the card's link. schema/vanity.cue (#History) is the contract; this file
+// only builds and merges it.
+
+import { installOf } from './address.mjs'
 
 export const HISTORY = 'history'
 export const HISTORY_SCHEMA = 1
@@ -38,7 +41,17 @@ export function historyOf(card, { listedAt, held } = {}) {
   h.publisher = card.publisher
   h.module = card.module
   h.main_packages = card.main_packages
+  h.install = installOf(card.module, card.main_packages, card.tag)
   return h
+}
+
+// withInstall is a file of a version with its install, every other key as
+// it was: what rewrite makes of a file of vanity-action v0.2.1 or earlier.
+export function withInstall(h) {
+  const out = {}
+  for (const [k, v] of Object.entries(h)) if (k !== 'install') out[k] = v
+  out.install = installOf(h.module, h.main_packages, h.tag)
+  return out
 }
 
 // utcSecond formats a time in UTC to whole seconds, without fractions.

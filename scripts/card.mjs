@@ -1,9 +1,11 @@
 // The card of a module and its place in the catalog: cards/<name>/index.json,
 // with thumb.png next to it. schema/vanity.cue is the contract; this file
 // only writes it. A card is the common core of the hubs' records (without
-// icon: vanity carries none) and the fields of the channel, module and
-// main_packages.
+// icon: vanity carries none) and the fields of the channel: module,
+// main_packages, packages and the card's own link, the last two by
+// scripts/address.mjs, the code link and the checks use.
 
+import { linkOf, packagesOf } from './address.mjs'
 import { byteSort } from './entry.mjs'
 
 export const CARDS = 'cards'
@@ -24,8 +26,10 @@ export function mainPackagesOf(module, dirs) {
 }
 
 // card assembles a card in the order of the schema from a core block (as
-// core.mjs builds it) and the fields the record adds.
-export function card({ core, profile, publisher, name, module, mainPackages, neighbors }) {
+// core.mjs builds it) and the fields the record adds. packages: the paths of
+// the packages of the entry the card stands next to ("" first), at the
+// card's tag.
+export function card({ core, profile, publisher, name, module, mainPackages, packages, neighbors }) {
   const c = {
     schema: CARD_SCHEMA,
     profile,
@@ -41,6 +45,8 @@ export function card({ core, profile, publisher, name, module, mainPackages, nei
     thumb: core.thumb,
     module,
     main_packages: mainPackages,
+    packages: packagesOf(module, packages),
+    link: linkOf({ module, mainPackages, tag: core.tag }),
   }
   // what the neighbours told at the publication, when anything
   if (neighbors) c.neighbors = neighbors
@@ -49,8 +55,9 @@ export function card({ core, profile, publisher, name, module, mainPackages, nei
 
 // preview is what check prints before the release: no
 // profile, publisher, tag, sha, published_at, slogan or links.release, and
-// the schema of the card does not apply to it.
-export function preview({ core, name, module, mainPackages }) {
+// the schema of the card does not apply to it. packages and link are the
+// card's, of the tag the release will get, by the same code as publish.
+export function preview({ core, name, module, mainPackages, packages, tag }) {
   return {
     repository_id: core.repository_id,
     repository: core.repository,
@@ -58,6 +65,8 @@ export function preview({ core, name, module, mainPackages }) {
     thumb: core.thumb,
     module,
     main_packages: mainPackages,
+    packages: packagesOf(module, packages),
+    link: linkOf({ module, mainPackages, tag }),
   }
 }
 

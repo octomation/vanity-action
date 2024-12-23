@@ -1,8 +1,9 @@
 // check: before the tag, on the working copy. It prints
 // the entry the release would publish and the preview of the card, prints
 // the warnings about what the project provides, and refuses what the release would publish
-// wrong: a form error, the tag, the module path, and the admission when a
-// token of the catalog is given. It writes nothing.
+// wrong: a form error, the tag, the module path, a package or a command the
+// card's link could not carry, and the admission when a token of the catalog
+// is given. It writes nothing.
 
 import { mainPackagesOf, preview } from './card.mjs'
 import { coreOf, outsideDictionary } from './core.mjs'
@@ -75,7 +76,9 @@ export async function check(opts, deps = {}) {
   // no release yet: the core of the working copy without the release fields
   const files = (deps.workingFiles || workingFiles)(root)
   const { core, diagnostics } = coreOf({ repo, release: null, ...files })
-  const view = preview({ core, name, module, mainPackages: mainPackagesOf(module, mains) })
+  // the card's packages and link by the code publish writes them with: a
+  // value that would make no command throws here, before the tag
+  const view = preview({ core, name, module, mainPackages: mainPackagesOf(module, mains), packages: entry.packages, tag })
 
   log(`${entryPath(module)}:\n${JSON.stringify(entry, null, 2)}`)
   if (repo.visibility === 'public') log(`the card's preview (no profile, publisher or release fields; the schema of the card does not apply):\n${JSON.stringify(view, null, 2)}`)

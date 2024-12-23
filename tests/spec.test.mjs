@@ -100,13 +100,13 @@ const snapshot = (name) => (name ? snapshotOf(join(SPEC, 'fixtures/snapshots', n
 // from the artifact, the case has none.
 each('describe (vanity)', load('describe.json').cases.filter((c) => c.input.package.channel === 'vanity'), (c) => {
   c.input.entities.forEach((e, i) => {
-    const t = transition({ previous: e.previous, version: e.artifact.version, snapshot: snapshot(e.snapshot), name: e.name, module: e.previous?.module ?? 'go.octolab.org/x', publisher: c.input.package.publisher })
+    const t = transition({ previous: e.previous, version: e.artifact.version, snapshot: snapshot(e.snapshot), name: e.name, module: e.previous?.module ?? 'go.octolab.org/x', packages: [''], publisher: c.input.package.publisher })
     const want = c.expected[i]
     assert.equal(t.action, want.action, e.name)
     if (want.action === 'untouched') return
     let record = t.record
     if (['written', 'replaced-by-derived'].includes(t.action)) {
-      const { module, main_packages, ...rest } = record
+      const { module, main_packages, packages, link, ...rest } = record
       record = rest
     }
     same(record, want.record, e.name)
@@ -116,7 +116,7 @@ each('describe (vanity)', load('describe.json').cases.filter((c) => c.input.pack
 each('check-preview (vanity)', load('check-preview.json').cases.filter((c) => c.input.channel === 'vanity'), (c) => {
   const s = snapshot(c.input.snapshot)
   const { core: block, diagnostics } = core.coreOf({ ...s, release: null })
-  const { module, main_packages, ...view } = preview({ core: block, name: c.input.name, module: 'm', mainPackages: [] })
+  const { module, main_packages, packages, link, ...view } = preview({ core: block, name: c.input.name, module: 'go.octolab.org/m', mainPackages: [], packages: [''], tag: 'v1.0.0' })
   same({ preview: view, diagnostics: pairs(diagnostics) }, { preview: c.expected.preview, diagnostics: pairs(c.expected.diagnostics) })
 })
 

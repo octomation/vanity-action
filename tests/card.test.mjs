@@ -93,7 +93,14 @@ test('the card comes with the entry, in the same commit, in canonical bytes', as
     thumb: 'thumb.png',
     module: MODULE,
     main_packages: [`${MODULE}/cmd/tool`],
+    // the packages of the entry of the same commit, full paths
+    packages: JSON.parse(head.files[`modules/${MODULE}.json`]).packages.map((p) => `${MODULE}${p}`),
+    link: { url: `https://${MODULE}/`, install: [{ id: 'go-install', command: `go install ${MODULE}/cmd/tool@v1.0.0` }] },
   })
+  assert.equal(card.packages[0], MODULE)
+  assert.ok(card.packages.includes(`${MODULE}/cmd/tool`))
+  // the file of the version installs exactly that version, as the card does
+  assert.deepEqual(JSON.parse(head.files['history/fixture/v1.0.0.json']).install, card.link.install)
   assert.equal(head.files[CARD], canonical(card))
   assert.match(head.files[CARD], /"emoji": "\\ud83e\\uddea"/)
   assert.ok(png().equals(head.files[PICTURE]))
@@ -312,8 +319,20 @@ test('the schema takes the cards the action writes and refuses broken ones', asy
     project: { title: null, about: 'A table.', description: null, emoji: '🗂️', url: null, kind: null, theme: null, family: null, status: 'active', archived: false, fork: false, upstream: null, license: null },
     thumb: null,
   }
-  const card = cardOf({ core, profile: 'published', publisher: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: [] })
+  const card = cardOf({ core, profile: 'published', publisher: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: [], packages: ['', '/api'] })
+  assert.deepEqual(card.packages, ['go.octolab.org/ecosystem/tablo', 'go.octolab.org/ecosystem/tablo/api'])
+  assert.deepEqual(card.link, { url: 'https://go.octolab.org/ecosystem/tablo/', install: [{ id: 'go-get', command: 'go get go.octolab.org/ecosystem/tablo@v1.2.3' }] })
   assert.deepEqual(vet(cue, canonical(card)), [])
+  // a command: go install of each package main, at the card's tag
+  const tool = cardOf({ core, profile: 'published', publisher: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: ['go.octolab.org/ecosystem/tablo/cmd/a', 'go.octolab.org/ecosystem/tablo/cmd/b'], packages: ['', '/cmd/a', '/cmd/b'] })
+  assert.deepEqual(tool.link.install.map((c) => c.command), ['go install go.octolab.org/ecosystem/tablo/cmd/a@v1.2.3', 'go install go.octolab.org/ecosystem/tablo/cmd/b@v1.2.3'])
+  assert.deepEqual(vet(cue, canonical(tool)), [])
+  // a card of no version installs the latest
+  const seed = cardOf({ core: { ...core, tag: null, sha: null }, profile: 'derived', publisher: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: [], packages: [''] })
+  assert.equal(seed.link.install[0].command, 'go get go.octolab.org/ecosystem/tablo@latest')
+  assert.deepEqual(vet(cue, canonical(seed)), [])
+  const { link, ...noLink } = card
+  const { packages, ...noPackages } = card
   for (const broken of [
     { ...card, project: { ...card.project, name: 'Tablo' } },
     { ...card, module: 'example.com/tablo' },
@@ -325,6 +344,20 @@ test('the schema takes the cards the action writes and refuses broken ones', asy
     { ...card, icon: 'icon.svg' },
     { ...card, main_packages: ['go.octolab.org/ecosystem/tablo/internal/gen'] },
     { ...card, extra: true },
+    noLink,
+    noPackages,
+    { ...card, link: { ...card.link, url: 'https://go.octolab.org/other/' } },
+    { ...card, link: { ...card.link, install: [{ id: 'go-get', command: 'go get go.octolab.org/ecosystem/tablo@latest' }] } },
+    { ...card, link: { ...card.link, install: [{ id: 'go-get', command: 'go get go.octolab.org/ecosystem/tablo@v1.2.3; rm -rf ~' }] } },
+    { ...card, link: { ...card.link, install: [{ id: 'go-install', command: 'go install go.octolab.org/ecosystem/tablo@v1.2.3' }] } },
+    { ...card, link: { ...card.link, install: [] } },
+    { ...card, link: { ...card.link, life: [] } },
+    { ...seed, link: card.link },
+    { ...tool, link: { ...tool.link, install: tool.link.install.slice(1) } },
+    { ...card, packages: ['go.octolab.org/ecosystem/tablo/api'] },
+    { ...card, packages: ['go.octolab.org/ecosystem/tablo/api', 'go.octolab.org/ecosystem/tablo'] },
+    { ...card, packages: ['go.octolab.org/ecosystem/tablo', 'go.octolab.org/other'] },
+    { ...card, packages: ['go.octolab.org/ecosystem/tablo', 'go.octolab.org/ecosystem/tablo'] },
   ]) {
     assert.notDeepEqual(vet(cue, canonical(broken)), [], JSON.stringify(broken))
   }

@@ -5,7 +5,8 @@ This repository is the publisher of the
 `go.octolab.org`: the action that a module's release workflow calls to write
 its entry and its card into the catalog the workflow names (`check` before
 the tag, `link` for the neighbouring hubs, `publish` on it), and the
-command line that prints an entry or a card's preview for maintainers. The
+command line that prints an entry or a card's preview for maintainers and
+rewrites a catalog's cards in the form of a new version. The
 local `describe` of the command line fills a catalog once, when it is
 prepared; nothing rewrites the cards on a schedule. The catalog holds only data and
 renders the pages. The action owns the card format, `schema/vanity.cue`, and
@@ -19,13 +20,14 @@ passed in the call. Read this before changing anything.
 ```text
 action.yml               node24 action: command check, link or publish
 scripts/action.mjs       the action's entry point: inputs, outputs, step summary
-bin/vanity-action.mjs    the command line for maintainers (npx): check, link, describe, core, vet, entry
+bin/vanity-action.mjs    the command line for maintainers (npx): check, link, describe, core, vet, rewrite, entry
 scripts/cli.mjs          the entry command: flags and repository metadata
 scripts/entry.mjs        the entry: canonical bytes, rules, catalog invariants, versions
 scripts/go.mjs           git and go: the commit's tree, the module path, the packages
 scripts/packages.go      the package lister, run with the runner's go
 scripts/github.mjs       REST and GraphQL on fetch
 scripts/publish.mjs      the publication through the GitHub API: gate, entry, card, history, commit, tag
+scripts/address.mjs      the rule of addresses: the page, go install and go get, the packages; the one code path of every link
 scripts/link.mjs         link: what the catalog tells its neighbours about a module; link --hub for a catalog
 scripts/neighbors.mjs    the links of the other hubs laid into a card: the rules the hub actions share
 scripts/history.mjs      the version file history/<name>/<tag>.json of a card
@@ -36,7 +38,8 @@ scripts/card.mjs         the card: its path, its profiles, the preview, its cano
 scripts/check.mjs        check: the entry and the card's preview of a working copy, before the tag
 scripts/describe.mjs     describe: the initial fill of a catalog, derived cards and version files
 scripts/fill.mjs         describe on a working copy of a catalog, run once and locally; writes files, never commits
-scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card (vet)
+scripts/rewrite.mjs      rewrite: the cards and the version files of a catalog in the form of this version, in place
+scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card, the fix of a link (vet)
 scripts/vet-bundle.mjs   builds vet.mjs, the byte check in one file for a catalog
 scripts/note.mjs         what a project provides, a port of changelog-action's note.mjs
 scripts/cue.mjs          cue v0.18.0, downloaded and checked by sha256; the same file in every hub action
@@ -73,7 +76,12 @@ a change of both, and must keep reading the entries already published.
 
 `schema/vanity.cue` is the contract with every catalog and every module: a
 change a catalog must follow (a new required field, a narrower rule) is a
-new minor version before 1.0. README's "The card", "The gate" and "What a
+breaking release, a patch of the current minor before 1.0 (see Versions).
+The card carries its own `link` and its `packages`, and each version file
+its `install`, all made by `scripts/address.mjs`, the code `link` prints
+the neighbours' link with: never write a page address or a command
+anywhere else. A catalog moves to a new form of the card with `rewrite`,
+in one commit with the pin of its check. README's "The card", "The gate" and "What a
 catalog repository provides" describe both sides; change them together with
 the schema and the code. The card's bytes are canonical: two runs of one
 release write the same bytes, which a test keeps.
@@ -149,11 +157,17 @@ its inputs, outputs, the entry it writes and what it accepts. The series
 starts at `v0.1.0`: the contract is not stable until it has been proven in
 practice, and 1.0.0 is a separate decision.
 
-| Change | Before 1.0 | After 1.0 | Examples |
-|:-------|:-----------|:----------|:---------|
+| Change | v0.2, now | After 1.0 | Examples |
+|:-------|:----------|:----------|:---------|
 | a fix inside; callers change nothing | patch | patch | retry logic, an error message, a dependency bump of a step |
 | something new; existing calls work as before | patch | minor | a new optional input or output |
-| callers must change their workflow, or a release that passed before is now refused | minor | major | an input renamed, removed or made required, a new token permission, a stricter tag rule, another package list for the same tree |
+| callers must change their workflow, or a release that passed before is now refused | patch, named as breaking | major | an input renamed, removed or made required, a new token permission, a stricter tag rule, another package list for the same tree, a schema a catalog must follow |
+
+The current minor, v0.2, is the series that breaks the contract until it
+settles: every release in it is a patch, a breaking one included, and its
+release note and tag message name each breaking part plainly, `breaking:`
+first. The next minor, or 1.0.0, is a separate decision, taken when the
+contract holds.
 
 ## Releasing
 
@@ -251,7 +265,10 @@ used again; our own rule is stricter: releases and tags stay.
    Read changelog-action's "A changelog repository refused the
    announcement" for a refusal.
 6. Move the SHA pin in the modules' workflows (the skill run again, or
-   Dependabot).
+   Dependabot). A release that changes the form of the card moves the
+   catalog first: `vanity-action rewrite --hub .` in its checkout, the pin
+   of its check and its copy of `schema/vanity.cue` in one commit; then the
+   modules, since the catalog's check refuses the cards of the older form.
 
 Until `cd` publishes the release, the tag is not locked: if `cd` fails, fix
 the cause and dispatch it again, or delete the tag before anyone pins it.

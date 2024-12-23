@@ -10,7 +10,7 @@ publication would write it, and writes nothing. Catalog maintainers seed the
 catalog with it; module authors check their packages before a release.
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.1 \
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.2 \
   entry --path . --repository OWNER/NAME --packages all
 ```
 
@@ -22,7 +22,7 @@ directory without either needs it.
 ## Flags
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.1 entry --path . \
+npx --yes github:octomation/vanity-action#v0.2.2 entry --path . \
   [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] \
   [--branch B] [--visibility V] [--topics a,b] [--commit SHA] [--version vX.Y.Z]
 ```
@@ -47,14 +47,14 @@ Branch, visibility and topics not given on flags come from the repository on
 GitHub, read with `GITHUB_TOKEN` or `GH_TOKEN`:
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.1 \
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.2 \
   entry --path . --repository octopot/indexit
 ```
 
 Give all three to work offline:
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.1 entry --path . \
+npx --yes github:octomation/vanity-action#v0.2.2 entry --path . \
   --repository octopot/indexit --branch main --visibility public --topics go,telegram
 ```
 
@@ -76,7 +76,7 @@ needs the tag the next release will get:
 ```yaml
 - name: Check the module
   id: check
-  uses: octomation/vanity-action@v0.2.1
+  uses: octomation/vanity-action@v0.2.2
   with:
     command: check
     catalog-repository: octolab/vanity

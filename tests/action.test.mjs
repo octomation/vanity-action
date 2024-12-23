@@ -197,9 +197,12 @@ test('end to end: check prints the entry and the preview of the working copy, an
   assert.equal(res.outputs['card-path'], 'cards/fixture/index.json')
   assert.match(res.stdout, /"version": "v1\.2\.0"/)
   const view = JSON.parse(res.stdout.slice(res.stdout.indexOf('{', res.stdout.indexOf("the card's preview")), res.stdout.indexOf('\n}\n', res.stdout.indexOf("the card's preview")) + 2))
-  assert.deepEqual(Object.keys(view), ['repository_id', 'repository', 'project', 'thumb', 'module', 'main_packages'])
+  assert.deepEqual(Object.keys(view), ['repository_id', 'repository', 'project', 'thumb', 'module', 'main_packages', 'packages', 'link'])
   assert.equal(view.project.name, 'fixture')
   assert.deepEqual(view.main_packages, [`${MODULE}/cmd/tool`])
+  // the card's link of the tag the release will get, by the code of publish
+  assert.deepEqual(view.link, { url: `https://${MODULE}/`, install: [{ id: 'go-install', command: `go install ${MODULE}/cmd/tool@v1.2.0` }] })
+  assert.equal(view.packages[0], MODULE)
   assert.match(res.stdout, /::warning title=Vanity::fixture: project\.title: warning no-file/)
   assert.match(res.stdout, /admission: not checked: no token of the catalog/)
   assert.equal(gh.commits.length, commits)

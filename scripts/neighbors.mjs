@@ -11,6 +11,11 @@
 //     skipped without a word, one of a known id with a bad command (not one
 //     line of at most 512 characters) is dropped with a warning; not a list,
 //     install is dropped with a warning;
+//   - life, the commands of an installed package that brew gives (upgrade,
+//     remove, and start and stop of a service), is a list of { role,
+//     command } read the same way: an element without a string role is
+//     dropped with a warning, one of another role skipped without a word, a
+//     bad command dropped with a warning;
 //   - each fact is optional, and a bad one is dropped alone, with a warning;
 //   - then the link is cut to the fields the catalog declares for that
 //     neighbour.
@@ -21,14 +26,17 @@ import { isLine, isURL, runes } from './core.mjs'
 
 // The neighbours of the vanity catalog and the fields it takes.
 export const DECLARED = {
-  brew: ['url', 'install', 'service'],
+  brew: ['url', 'install', 'life', 'service'],
   changelog: ['url', 'slogan'],
   install: ['url', 'install', 'since'],
   skills: ['url', 'skills'],
 }
 export const CHANNELS = ['brew', 'changelog', 'install', 'skills', 'vanity']
 // The command ids of the open list; an unknown one is skipped.
-export const COMMAND_IDS = ['brew', 'curl', 'go-install', 'go-get', 'claude', 'codex', 'skills', 'binary']
+export const COMMAND_IDS = ['brew', 'curl', 'wget', 'go-install', 'go-get', 'claude', 'codex', 'skills', 'binary']
+// The roles of the commands of the life of an installed package; another
+// one is skipped.
+export const LIFE_ROLES = ['upgrade', 'remove', 'start', 'stop']
 
 const URL_MAX = 2048
 const COMMAND_MAX = 512
@@ -81,8 +89,31 @@ function commands(list, warn, at) {
   return kept.length ? kept : null
 }
 
+// life keeps the well-formed commands of known roles, in their order; null
+// when none is left or the value is not a list.
+function life(list, warn, at) {
+  if (!Array.isArray(list)) {
+    warn(`${at}.life is not a list; dropped`)
+    return null
+  }
+  const kept = []
+  for (const c of list) {
+    if (!c || typeof c !== 'object' || Array.isArray(c) || typeof c.role !== 'string') {
+      warn(`${at}.life: an element without a role; dropped`)
+      continue
+    }
+    if (!LIFE_ROLES.includes(c.role)) continue
+    if (!isLine(c.command) || runes(c.command) > COMMAND_MAX) {
+      warn(`${at}.life: the ${c.role} command is not one line of at most ${COMMAND_MAX} characters; dropped`)
+      continue
+    }
+    kept.push({ role: c.role, command: c.command })
+  }
+  return kept.length ? kept : null
+}
+
 // accept checks one link by the rules every hub shares: the url, the
-// install commands and every fact; null when the url is bad.
+// install and life commands and every fact; null when the url is bad.
 function accept(l, warn, at) {
   if (!isLinkURL(l.url)) {
     warn(`${at} has no https url of one line and at most ${URL_MAX} characters; the link is dropped`)
@@ -92,6 +123,10 @@ function accept(l, warn, at) {
   if (l.install !== undefined) {
     const c = commands(l.install, warn, at)
     if (c) n.install = c
+  }
+  if (l.life !== undefined) {
+    const c = life(l.life, warn, at)
+    if (c) n.life = c
   }
   for (const [fact, ok] of Object.entries(FACTS)) {
     if (l[fact] === undefined) continue

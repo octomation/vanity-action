@@ -159,7 +159,7 @@ the input is not `${{ needs.links.outputs.links }}`.
 
 That hub gave a link without a good address. Its own `link` is to blame.
 
-**`links.<channel>.install: the <id> command is not one line of at most 512 characters; dropped`**, **`links.<channel>.<fact> is not valid; dropped`**
+**`links.<channel>.install: the <id> command is not one line of at most 512 characters; dropped`**, **`links.<channel>.life: the <role> command is not one line of at most 512 characters; dropped`**, **`links.<channel>.<fact> is not valid; dropped`**
 
 One command or one fact is dropped, the rest of the link stays.
 
@@ -271,6 +271,37 @@ after the colon:
 - `<a> renders <page>, which <b> publishes as a package`: a parent directory
   of your package is another module’s package.
 - `name <name> is taken by both <a> and <b>`: set another `name`.
+
+**`cards/<name>/index.json: no link; vanity-action rewrite --hub . writes it, or publish <name> again`**, **`no packages; …`**, **`history/<name>/<tag>.json: no install; …`**
+
+The catalog’s check (`vet`, and `cue vet` with `field is required but not
+present` on `link`, `packages` or `install`) refuses a card or a version
+file written by v0.2.1 or older: since v0.2.2 a card carries its own link
+and its packages, and a version file the commands of its version. When the
+catalog moved to v0.2.2, its owner runs `vanity-action rewrite --hub .` in
+its checkout once, in the commit of the new pin; after that, a module whose
+workflow still pins v0.2.1 writes a card the catalog refuses: move the pin
+(run the skill again, or take Dependabot’s update) and publish again.
+
+**`cards/<name>/index.json: link is not the one the rule of addresses gives for <module> at <tag>, …`**, **`packages are not the <n> of its entry …`**, **`install is not the commands of <module> at <tag>, …`**
+
+The file was edited by hand, or written by another tool: the link, the
+packages and the commands follow from the entry and the rule of addresses,
+never from a hand. `vanity-action rewrite --hub .` writes them again.
+
+**`no packages, and the card is behind its entry <version>; publish <name> <version> again`**
+
+The card is of an older version than its entry, and the catalog holds the
+packages of the entry’s version only. Publish the entry’s version again:
+the `Hubs` workflow by hand with that tag. Do it before the catalog moves,
+with the action the module still pins, then run `rewrite`; after the move
+the catalog refuses a card of the older pin, and the module first moves its
+pin to the new version.
+
+**A catalog on v0.2.1 refuses a card with `field not allowed` on `link` or `packages`**
+
+The catalog pins a check older than the module’s action. The catalog moves
+first, then the modules: see [Move a catalog to a new form of the card](/card/#move-a-catalog-to-a-new-form-of-the-card).
 
 **`main of octolab/vanity kept moving; 5 attempts failed, run it again`**
 

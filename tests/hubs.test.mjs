@@ -8,12 +8,15 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { latestRelease, nextPatch } from '../scripts/action.mjs'
+import { addressProblems } from '../scripts/bytes.mjs'
 import { canonical } from '../scripts/card.mjs'
 import { ensureCue } from '../scripts/cue.mjs'
 import { vetCatalog } from '../scripts/schema.mjs'
 import { historyOf } from '../scripts/history.mjs'
+import { packagesOf, pageOf } from '../scripts/address.mjs'
+import { UsageError } from '../scripts/go.mjs'
 import { installOf, link, linkHub, linkOf, urlOf } from '../scripts/link.mjs'
-import { neighborsOf } from '../scripts/neighbors.mjs'
+import { COMMAND_IDS, neighborsOf } from '../scripts/neighbors.mjs'
 import { publish } from '../scripts/publish.mjs'
 import { CATALOG, FakeGitHub, MODULE, SOURCE, makeRepo } from './fake.mjs'
 
@@ -29,6 +32,23 @@ test('the link: the page of the module and the commands at the tag', () => {
   assert.deepEqual(installOf('go.octolab.org/x', [], 'v1.2.3'), [{ id: 'go-get', command: 'go get go.octolab.org/x@v1.2.3' }])
   assert.deepEqual(installOf('go.octolab.org/x', [], null), [{ id: 'go-get', command: 'go get go.octolab.org/x@latest' }])
   assert.deepEqual(Object.keys(linkOf({ module: 'go.octolab.org/x', mainPackages: [], tag: 'v1.0.0' })), ['url', 'install'])
+})
+
+test('the rule of addresses checks every value before it enters a command', () => {
+  assert.deepEqual(packagesOf('go.octolab.org/x', ['', '/a', '/cmd/b']), ['go.octolab.org/x', 'go.octolab.org/x/a', 'go.octolab.org/x/cmd/b'])
+  for (const module of ['example.com/x', 'go.octolab.org/X', 'go.octolab.org/x;rm', 'go.octolab.org/x y', 'go.octolab.org/../x', '', null]) {
+    assert.throws(() => pageOf(module), UsageError, String(module))
+    assert.throws(() => installOf(module, [], 'v1.0.0'), UsageError, String(module))
+    assert.throws(() => packagesOf(module, ['']), UsageError, String(module))
+  }
+  for (const tag of ['v1.0', 'v1.0.0-rc.1', 'v01.0.0', 'latest', 'v1.0.0;x', '', undefined]) assert.throws(() => installOf('go.octolab.org/x', [], tag), UsageError, String(tag))
+  for (const p of ['go.octolab.org/y', 'go.octolab.org/xy', 'go.octolab.org/x/internal/gen', 'go.octolab.org/x/cmd/a b', 'go.octolab.org/x/cmd/a;b', 'go.octolab.org/x/cmd/testdata', 'go.octolab.org/x/cmd/.hidden', 42]) {
+    assert.throws(() => installOf('go.octolab.org/x', [p], 'v1.0.0'), UsageError, String(p))
+  }
+  assert.throws(() => installOf('go.octolab.org/x', 'go.octolab.org/x', 'v1.0.0'), UsageError)
+  for (const paths of [[], ['/a'], ['', 'a'], ['', '/a b'], ['', '/../a'], ['', '/a;b'], ['', null], null]) {
+    assert.throws(() => packagesOf('go.octolab.org/x', paths), UsageError, JSON.stringify(paths))
+  }
 })
 
 test('check in CI without a tag: the patch after the latest stable one, the first release without one', () => {
@@ -47,6 +67,12 @@ test('link gives nothing for a private repository, a prerelease or a module outs
   assert.equal((await link(opts, { repo: { visibility: 'private' }, localModule: local(MODULE) })).link, null)
   assert.equal((await link({ ...opts, tag: 'v1.0.0-rc.1' }, { repo: pub, localModule: local(MODULE) })).link, null)
   assert.equal((await link(opts, { repo: pub, localModule: local('example.com/x') })).link, null)
+  // a module of the catalog no command can be made of: no link, with the reason of address.mjs
+  for (const module of [`${MODULE}/a b`, `${MODULE}/../x`, `${MODULE}/x;rm`]) {
+    const r = await link(opts, { repo: pub, localModule: local(module) })
+    assert.equal(r.link, null, module)
+    assert.match(r.reason, /not a module path of go\.octolab\.org/, module)
+  }
   await assert.rejects(link({ ...opts, tag: 'main' }, { repo: pub, localModule: local(MODULE) }), /release tags look like vX\.Y\.Z/)
   // the GitHub release of the tag, when there is one, has its say
   // a draft is not found by its tag, only in the list of releases
@@ -74,6 +100,39 @@ test('link --hub: every public card, keyed by repository_id, none for a module w
   assert.deepEqual(Object.keys(out), ['3', '20'])
   assert.deepEqual(out['20'], { repository: 'o/a', url: 'https://go.octolab.org/a/', install: [{ id: 'go-install', command: 'go install go.octolab.org/a@v1.0.0' }] })
   assert.deepEqual(out['3'].install, [{ id: 'go-get', command: 'go get go.octolab.org/c@latest' }])
+  // a card in the folder of another name, or with a value no command is
+  // made of, gives no link and a notice
+  const notices = []
+  const odd = new Map([...files, ['cards/x/index.json', bytes(card('a', 'go.octolab.org/a', 21, 'v1.0.0', []))], ['cards/c/index.json', bytes(card('c', 'go.octolab.org/c', 3, null, ['go.octolab.org/c/internal/x']))]])
+  assert.deepEqual(Object.keys(linkHub(odd, (m) => notices.push(m))), ['20'])
+  assert.deepEqual(notices, ['cards/x/index.json: the card of "a" in the folder of x; no link', 'o/c: main package "go.octolab.org/c/internal/x": not the root or cmd/<name> of go.octolab.org/c; no link'])
+})
+
+test('neighbors: wget is a known id, and brew gives the commands of the life of a package', () => {
+  assert.deepEqual(COMMAND_IDS, ['brew', 'curl', 'wget', 'go-install', 'go-get', 'claude', 'codex', 'skills', 'binary'])
+  const install = [{ id: 'curl', command: 'curl -sSf https://install.octolab.org/x | sh -s -- -b ~/.local/bin' }, { id: 'wget', command: 'wget -qO- https://install.octolab.org/x | sh -s -- -b ~/.local/bin' }]
+  const life = [
+    { role: 'upgrade', command: 'brew upgrade --formula octolab/tap/x' },
+    { role: 'remove', command: 'brew uninstall --formula octolab/tap/x' },
+    { role: 'start', command: 'brew services start octolab/tap/x' },
+    { role: 'stop', command: 'brew services stop octolab/tap/x' },
+  ]
+  const brew = { url: 'https://brew.octolab.org/x/', install: [{ id: 'brew', command: 'brew install --formula octolab/tap/x' }], life, name: 'x', service: true }
+  const w = []
+  const n = neighborsOf(JSON.stringify({ brew, install: { url: 'https://install.octolab.org/catalog/x/', install } }), (m) => w.push(m))
+  assert.deepEqual(w, [])
+  assert.deepEqual(n.install.install, install)
+  assert.deepEqual(n.brew, { url: brew.url, install: brew.install, life, service: true })
+  assert.deepEqual(Object.keys(n.brew), ['url', 'install', 'life', 'service'])
+  // life is read as install is: another role is skipped silently, an element
+  // without a role or with a bad command is dropped with a warning
+  const w2 = []
+  const odd = neighborsOf(JSON.stringify({ brew: { ...brew, life: [{ role: 'reload', command: 'brew services restart x' }, { command: 'x' }, { role: 'stop', command: 'two\nlines' }, life[0]] } }), (m) => w2.push(m))
+  assert.deepEqual(odd.brew.life, [life[0]])
+  assert.deepEqual(w2, ['links.brew.life: an element without a role; dropped', 'links.brew.life: the stop command is not one line of at most 512 characters; dropped'])
+  const w3 = []
+  assert.equal(neighborsOf(JSON.stringify({ brew: { ...brew, life: 'brew upgrade x' } }), (m) => w3.push(m)).brew.life, undefined)
+  assert.deepEqual(w3, ['links.brew.life is not a list; dropped'])
 })
 
 test('neighbors keep the declared neighbours and fields, drop the rest, warn about what is bad', () => {
@@ -243,7 +302,8 @@ test('publish lays the links into the card and the release note into its file of
   const card = JSON.parse(gh.head().files['cards/fixture/index.json'])
   assert.deepEqual(card.neighbors, links)
   const h = JSON.parse(gh.head().files['history/fixture/v1.0.0.json'])
-  assert.deepEqual(Object.keys(h), ['schema', 'profile', 'repository_id', 'tag', 'sha', 'published_at', 'listed_at', 'slogan', 'links', 'notes', 'publisher', 'module', 'main_packages'])
+  assert.deepEqual(Object.keys(h), ['schema', 'profile', 'repository_id', 'tag', 'sha', 'published_at', 'listed_at', 'slogan', 'links', 'notes', 'publisher', 'module', 'main_packages', 'install'])
+  assert.deepEqual(h.install, card.link.install)
   assert.equal(h.listed_at, '2026-12-06T10:00:00Z')
   assert.deepEqual(h.notes, links.changelog)
   assert.deepEqual(h.main_packages, card.main_packages)
@@ -358,7 +418,8 @@ function catalog() {
   const card = {
     schema: 1, profile: 'published', repository_id: 7, repository: 'o/x', tag: 'v1.1.0', sha: 'b'.repeat(40), published_at: '2026-12-01T00:00:00Z', slogan: 'Second', links: { release: 'https://github.com/o/x/releases/tag/v1.1.0' }, publisher: 'octomation/vanity-action@v0.2.0',
     project: { name: 'x', title: null, about: null, description: null, emoji: null, url: null, kind: null, theme: null, family: null, status: 'active', archived: false, fork: false, upstream: null, license: null },
-    thumb: null, module: 'go.octolab.org/x', main_packages: ['go.octolab.org/x'],
+    thumb: null, module: 'go.octolab.org/x', main_packages: ['go.octolab.org/x'], packages: ['go.octolab.org/x'],
+    link: { url: 'https://go.octolab.org/x/', install: [{ id: 'go-install', command: 'go install go.octolab.org/x@v1.1.0' }] },
   }
   const older = { ...card, tag: 'v1.0.0', sha: 'a'.repeat(40), published_at: '2026-11-01T00:00:00Z', slogan: 'First', links: { release: 'https://github.com/o/x/releases/tag/v1.0.0' } }
   return new Map([
@@ -389,8 +450,30 @@ test('the check of the catalog takes the files of history and refuses what break
     'an unknown key': change(base, 'history/x/v1.0.0.json', (h) => ({ ...h, extra: 1 })),
     'neighbors without a neighbour': change(base, 'cards/x/index.json', (c) => ({ ...c, neighbors: {} })),
     'an axis value outside the form': change(base, 'cards/x/index.json', (c) => ({ ...c, project: { ...c.project, kind: 'Cli' } })),
+    'a card without its link': change(base, 'cards/x/index.json', ({ link, ...c }) => c),
+    'a card without its packages': change(base, 'cards/x/index.json', ({ packages, ...c }) => c),
+    'a link of another version': change(base, 'cards/x/index.json', (c) => ({ ...c, link: { ...c.link, install: [{ id: 'go-install', command: 'go install go.octolab.org/x@v1.0.0' }] } })),
+    'packages other than the entry': change(base, 'cards/x/index.json', (c) => ({ ...c, packages: ['go.octolab.org/x', 'go.octolab.org/x/y'] })),
+    'a file of version without install': change(base, 'history/x/v1.0.0.json', ({ install, ...h }) => h),
+    'a file of version that installs another version': change(base, 'history/x/v1.0.0.json', (h) => ({ ...h, install: [{ id: 'go-install', command: 'go install go.octolab.org/x@v1.1.0' }] })),
+    'a file of version with go get for a command': change(base, 'history/x/v1.0.0.json', (h) => ({ ...h, install: [{ id: 'go-get', command: 'go get go.octolab.org/x@v1.0.0' }] })),
   }
   for (const [what, files] of Object.entries(broken)) assert.notDeepEqual(vetCatalog(cue, files), [], what)
+  // the byte check names the fix of each of the last ones
+  const named = {
+    'a card without its link': 'cards/x/index.json: no link; vanity-action rewrite --hub . writes it, or publish x again',
+    'a card without its packages': 'cards/x/index.json: no packages; vanity-action rewrite --hub . writes it, or publish x again',
+    'a link of another version': 'cards/x/index.json: link is not the one the rule of addresses gives for go.octolab.org/x at v1.1.0, {"url":"https://go.octolab.org/x/","install":[{"id":"go-install","command":"go install go.octolab.org/x@v1.1.0"}]}; vanity-action rewrite --hub . writes it',
+    'packages other than the entry': 'cards/x/index.json: packages are not the 1 of its entry modules/go.octolab.org/x.json; vanity-action rewrite --hub . writes it',
+    'a file of version without install': 'history/x/v1.0.0.json: no install; vanity-action rewrite --hub . writes it',
+    'a file of version that installs another version': 'history/x/v1.0.0.json: install is not the commands of go.octolab.org/x at v1.0.0, [{"id":"go-install","command":"go install go.octolab.org/x@v1.0.0"}]; vanity-action rewrite --hub . writes it',
+  }
+  assert.deepEqual(addressProblems(base), [])
+  for (const [what, line] of Object.entries(named)) assert.deepEqual(addressProblems(broken[what]), [line], what)
+  // a card behind its entry is held to its link; its packages are its tag's
+  const lagging = change(base, 'modules/go.octolab.org/x.json', (e) => ({ ...e, version: 'v1.2.0', commit: 'c'.repeat(40), packages: ['', '/y'] }))
+  assert.deepEqual(addressProblems(lagging), [])
+  assert.deepEqual(addressProblems(change(lagging, 'cards/x/index.json', ({ packages, ...c }) => c)), ['cards/x/index.json: no packages, and the card is behind its entry v1.2.0; publish x v1.2.0 again'])
   // an open value is carried as it is
   assert.deepEqual(vetCatalog(cue, change(base, 'cards/x/index.json', (c) => ({ ...c, project: { ...c.project, kind: 'game' } }))), [])
 })

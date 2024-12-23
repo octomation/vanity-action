@@ -104,8 +104,11 @@ test('check on the working copy of the same project prints the preview and the w
     },
   )
   const example = json(readFileSync(join(HERE, 'examples/cards/maintainer/index.json')))
-  const { schema, profile, publisher, tag, sha, published_at, slogan, links, ...rest } = example
-  assert.deepEqual(sorted(out.preview), sorted(rest))
+  const { schema, profile, publisher, tag, sha, published_at, slogan, links, link, ...rest } = example
+  const { link: previewLink, ...preview } = out.preview
+  assert.deepEqual(sorted(preview), sorted(rest))
+  // the link of the tag the release will get
+  assert.deepEqual(previewLink, { url: link.url, install: link.install.map((c) => ({ ...c, command: c.command.replace('@v0.6.2', '@v0.6.3') })) })
   assert.equal(out.decision, 'pass')
   assert.equal(out.entry.version, 'v0.6.3')
   assert.ok(lines.some((l) => l.startsWith("the card's preview")))

@@ -28,6 +28,11 @@
 //       what cue cannot see in a catalog checkout: canonical
 //       ASCII bytes of every entry and card, thumb.png next to a card exactly
 //       when it says so; refuses a directory without modules/
+//   vanity-action rewrite --hub <catalog dir>
+//       the cards and the files of history of a catalog checkout in the form
+//       of this version, in place and offline: packages and link of each
+//       card, install of each version file; names each file it wrote on
+//       stdout and each it left on stderr, exit 1 when it left one
 //   vanity-action entry [--path DIR] [--name NAME] ...
 //       the canonical modules/<module path>.json of a local module
 //
@@ -41,6 +46,7 @@ import { check } from '../scripts/check.mjs'
 import { ENTRY_USAGE, entryCommand, originRepository, parseFlags } from '../scripts/cli.mjs'
 import { coreOf } from '../scripts/core.mjs'
 import { fill, readLinks } from '../scripts/fill.mjs'
+import { rewriteCatalog } from '../scripts/rewrite.mjs'
 import { link, linkBytes, linkHub } from '../scripts/link.mjs'
 import { format } from '../scripts/entry.mjs'
 import { client } from '../scripts/github.mjs'
@@ -53,6 +59,7 @@ const USAGE = `usage: vanity-action check [--tag vX.Y.Z] [--path DIR] [--name NA
        vanity-action describe --hub <catalog dir> --gate <file> [--links <channel>=<file>]... [--out DIR] [--name NAME]
        vanity-action core <snapshot dir>...
        vanity-action vet [<catalog dir>]
+       vanity-action rewrite --hub <catalog dir>
 ${ENTRY_USAGE}`
 
 const [command, ...args] = process.argv.slice(2)
@@ -78,6 +85,16 @@ try {
       for (const w of catalogWarnings(files)) console.log(`warning: ${w}`)
       if (problems.length) process.exit(1)
       console.log(`OK ${[...files.keys()].filter((p) => p.endsWith('.json')).length} records`)
+      break
+    }
+    case 'rewrite': {
+      const flags = parseFlags(args, ['hub'])
+      if (!flags.hub || Object.keys(flags).length !== 1) throw new UsageError(USAGE)
+      const out = rewriteCatalog({ root: resolve(flags.hub) })
+      for (const p of out.rewritten) console.log(`rewritten: ${p}`)
+      for (const p of out.problems) console.error(`left: ${p}`)
+      console.log(`rewritten ${out.rewritten.length} file(s), left ${out.problems.length}; run vanity-action vet and cue vet next`)
+      if (out.problems.length) process.exit(1)
       break
     }
     case 'check': {

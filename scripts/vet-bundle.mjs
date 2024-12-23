@@ -20,7 +20,11 @@ const pick = (src, re, what) => {
 export function bundle() {
   const card = read('./card.mjs')
   const entry = read('./entry.mjs')
+  const go = read('./go.mjs')
   const bytes = read('./bytes.mjs')
+  const address = read('./address.mjs')
+    .replace(/^import [^\n]*\n/gm, '')
+    .replace(/^\/\/ The rule of addresses[\s\S]*?\n\n/, '')
   const version = JSON.parse(read('../package.json')).version
   const body = bytes
     .replace(/^import [^\n]*\n/gm, '')
@@ -29,7 +33,9 @@ export function bundle() {
 // vet.mjs of octomation/vanity-action v${version}, built by scripts/vet-bundle.mjs:
 // what cue cannot see in a catalog checkout. Every entry and
 // card in canonical ASCII bytes, thumb.png next to a card exactly when it
-// says so; a card of a newer schema is left as it is.
+// says so, the link and the packages of every card and the install of every
+// file of version by the rule of addresses; a card of a newer schema is left
+// as it is.
 //
 //   node vet.mjs [<catalog dir>]
 //
@@ -38,6 +44,9 @@ export function bundle() {
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve, sep } from 'node:path'
 
+${pick(go, /export class UsageError extends Error \{\}/, 'UsageError')}
+
+${address}
 ${pick(card, /export const CARD_SCHEMA = \d+/, 'CARD_SCHEMA')}
 
 ${pick(card, /export const canonical = \(value\) =>\n[^\n]*\n/, 'canonical')}

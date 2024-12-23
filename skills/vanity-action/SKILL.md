@@ -3,8 +3,8 @@ name: vanity-action
 description: Connect a Go module's repository to the OctoLab module catalog behind go.octolab.org with octomation/vanity-action. Inserts the hubs' common block and the vanity channel block into AGENTS.md, puts the vanity regions into .github/workflows/cd.hub.yml, the job hub into the release workflow and the vanity check into CI, names what the catalog owner and the maintainer still have to do, and runs check to show what the card is missing. Use when a Go module should appear on go.octolab.org, when AGENTS.md lacks the hub:vanity block, or to see what the module's card would show before a release.
 metadata:
   tool: "vanity-action"
-  version: "0.2.1"
-  tool-version-range: ">=0.2.1 <0.3.0"
+  version: "0.2.2"
+  tool-version-range: ">=0.2.2 <0.3.0"
   summary: "Connects a Go module to go.octolab.org: AGENTS.md blocks, the hub workflows and a check of the card."
   platforms: "macos linux windows"
 ---
@@ -43,14 +43,14 @@ The catalog [octolab/vanity](https://github.com/octolab/vanity) serves the impor
 4. Run `check` with the tag the next release will get, read its warnings, and fix what it refuses; run it again before every tag:
 
    ```sh
-   npx --yes github:octomation/vanity-action#v0.2.1 check --tag vX.Y.Z --packages all
+   npx --yes github:octomation/vanity-action#v0.2.2 check --tag vX.Y.Z --packages all
    ```
 
    It prints the module's entry and a preview of its card: everything except the fields of the release. Warnings name a field and a problem, for example `project.kind: warning no-declaration` (no `kind--<kind>` topic) or `thumb: warning no-file` (no `docs/public/thumb.png`). A form error is a refusal; `check` counts the topics before it refuses. `check` writes nothing. Without a catalog token it says the admission was not checked. CI runs it too, with the patch after the latest stable tag, or with the first release (`v0.1.0`, `vN.0.0` for a `/vN` module) when there is none.
 
 ## What publish does
 
-On a stable tag, `publish` writes the entry, the card, the version file `history/<name>/<tag>.json` and the catalog tag `<name>--vX.Y.Z`, in one commit (`decision: publish`).
+On a stable tag, `publish` writes the entry, the card, the version file `history/<name>/<tag>.json` and the catalog tag `<name>--vX.Y.Z`, in one commit (`decision: publish`). The card carries the module's packages and its own link: the page `https://<module path>/` and `go install <package>@<tag>` of each command, or `go get <module>@<tag>` for a library, the same link `Link vanity` gives the other hubs; the version file carries the commands of its version.
 
 Between releases the catalog does not follow the repository. To bring the card up to date without a release (a new description, topics, website, or the neighbours), run the `Hubs` workflow (`cd.hub.yml`) by hand with the tag, or with an empty tag for the latest stable release. The same tag published again rewrites the card and its version file from what GitHub tells now, where the data changed (`decision: publish`, no new catalog tag); a run with nothing new writes nothing (`decision: unchanged`). A tag older than the catalog's current version writes only its version file (`decision: history`). A prerelease tag, or a tag whose GitHub release is a draft or a prerelease: `publish` ends with `decision: skip`, a notice and a green step, nothing written, and `link` gives no link (`decision: none`).
 
@@ -74,6 +74,17 @@ Say them to the user when they matter:
 3. No data about a neighbour, no neighbour block: a missing link is not an error for the card, the build or the publish.
 4. A revoked module disappears from the catalog: its card and version files go, and the site shows no page for it. The entry stays, so the import path keeps resolving for those who already depend on the module; what was already spread is revoked by Go's own means (a `retract` directive in `go.mod` of a new version).
 5. The App token of the publish step is minted without `permission-*` and gets all the permissions of the App installation: it needs them to read the admission variable `PUB_VANITY`. The risk is accepted: every publisher is in the owner's own organizations.
+
+## Move the catalog to a new card
+
+For an owner of the catalog, when a version of the action changes the form of the card: the catalog's check (`vet`) names the fix. From v0.2.2 a card carries `packages` and `link`, and a version file `install`; the check of v0.2.2 refuses the cards of v0.2.1, and the check of v0.2.1 refuses the new fields. In a clone of the catalog, rewrite the cards and the version files in place, without the network, then check, and hand the change to the owner as one commit with the new pin of the catalog's check and its copy of `schema/vanity.cue`:
+
+```sh
+npx --yes github:octomation/vanity-action#v0.2.2 rewrite --hub .
+npx --yes github:octomation/vanity-action#v0.2.2 vet .
+```
+
+The entries keep their bytes. A card behind its entry is left and named: it has no packages to take, so before the catalog moves, publish that module's current version again with the action it still pins (its `Hubs` workflow by hand with the entry's tag), then rewrite. The modules move to v0.2.2 before their next publication: run connect in each, or take Dependabot's update.
 
 ## Revoke
 

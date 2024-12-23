@@ -239,12 +239,13 @@ export async function describe(opts, deps = {}) {
 
 // transition is what describe does with the record of one entity: previous is the card held or null, version the version of the
 // artifact (the entry's version, null for a seed), snapshot the snapshot on
-// that version or null when the repository has no such tag. Returns
+// that version or null when the repository has no such tag, packages the
+// paths of the entry's packages the card lists. Returns
 // { action, record, diagnostics }; action is written, replaced-by-derived,
 // skipped (a schema newer than this action knows) or
 // untouched (a refusal for this entity, with refusal); kept (a published
 // card).
-export function transition({ previous, version, snapshot, name, module, mains = [], publisher }) {
+export function transition({ previous, version, snapshot, name, module, mains = [], packages, publisher }) {
   if (previous && Number.isInteger(previous.schema) && previous.schema > CARD_SCHEMA) {
     return { action: 'skipped', record: previous, reason: `the card has schema ${previous.schema}, newer than this action knows (${CARD_SCHEMA})` }
   }
@@ -253,7 +254,7 @@ export function transition({ previous, version, snapshot, name, module, mains = 
   // case 3: everything else gets a derived card, written whole
   if (!snapshot) return { action: 'untouched', record: previous, refusal: version ? `no tag ${version}` : 'no snapshot' }
   const { core, diagnostics } = coreOf(snapshot)
-  const record = card({ core, profile: 'derived', publisher, name, module, mainPackages: mainPackagesOf(module, mains) })
+  const record = card({ core, profile: 'derived', publisher, name, module, mainPackages: mainPackagesOf(module, mains), packages })
   return { action: previous ? 'replaced-by-derived' : 'written', record, diagnostics }
 }
 
@@ -293,7 +294,7 @@ async function one(entry, held, { gate, src, artifact, warn, publisher, links })
     return { skip: `${entry.visibility}: a card is public, this module gets none` }
   }
   const previous = held?.card ?? null
-  const base = { previous, version: entry.version, name: entry.name, module: entry.module, publisher }
+  const base = { previous, version: entry.version, name: entry.name, module: entry.module, packages: entry.packages, publisher }
   if (previous && Number.isInteger(previous.schema) && previous.schema > CARD_SCHEMA) return { skip: transition({ ...base, snapshot: null }).reason }
 
   // a published card is the publisher's: describe never touches it.

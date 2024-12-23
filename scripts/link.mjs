@@ -6,39 +6,31 @@
 //   { "url": "https://go.octolab.org/toolset/maintainer/",
 //     "install": [ { "id": "go-install", "command": "go install go.octolab.org/toolset/maintainer@v0.6.3" } ] }
 //
-// The address rule: https://<module path>/, the page the catalog serves at
-// the import path (the module go.octolab.org itself: https://go.octolab.org/).
-// The command rule: go install <package>@<tag> for each package main a user
-// installs (the module root and cmd/<name>, card.mjs), in their order; a
-// module without one gets go get <module>@<tag>.
+// url and install are linkOf of scripts/address.mjs, the code the card's own
+// link is written with: the page https://<module path>/ and go install
+// <package>@<tag> for each package main a user installs (the module root and
+// cmd/<name>, card.mjs), in their order, or go get <module>@<tag> for a
+// module without one.
 //
 // "No link" is null: a repository that is not public, a tag that is not a
-// stable vX.Y.Z, a module outside go.octolab.org. link reads neither the
+// stable vX.Y.Z, a module outside go.octolab.org or one whose path no
+// command can be made of. link reads neither the
 // catalog nor any other repository: the checkout and GET /repos of its own.
 // linkHub prints the links of every public card of a catalog checkout, for
 // the initial fill of the neighbours: one link per repository, the main
 // module's.
 
+import { HOST, installOf, linkOf, pageOf } from './address.mjs'
 import { canonical, mainPackagesOf } from './card.mjs'
 import { checkName, compareStable, isStable, localModule, parseVersion } from './entry.mjs'
 import { RefusedError, UsageError, checkoutRoot } from './go.mjs'
 import { releaseMark, repositoryByName } from './snapshot.mjs'
 
-export const HOST = 'go.octolab.org'
+export { HOST, installOf, linkOf }
 export const CHANNEL = 'vanity'
 
 // urlOf is the page of a module in the catalog.
-export const urlOf = (module) => `https://${module}/`
-
-// installOf is the commands for a version; tag null (a module the catalog
-// knows without a version) installs the latest.
-export function installOf(module, mainPackages, tag) {
-  const at = tag || 'latest'
-  if (!mainPackages.length) return [{ id: 'go-get', command: `go get ${module}@${at}` }]
-  return mainPackages.map((p) => ({ id: 'go-install', command: `go install ${p}@${at}` }))
-}
-
-export const linkOf = ({ module, mainPackages, tag }) => ({ url: urlOf(module), install: installOf(module, mainPackages, tag) })
+export const urlOf = pageOf
 
 const inCatalog = (module) => module === HOST || module.startsWith(`${HOST}/`)
 
@@ -66,7 +58,14 @@ export async function link(opts, deps = {}) {
   if (!root) throw new RefusedError(`${opts.path}: not a git checkout; check out the tag at the workspace root first`)
   const local = (deps.localModule || localModule)(root, { scope: 'root', main: true })
   if (!inCatalog(local.module)) return { link: null, reason: `${local.module} is not a ${HOST} module` }
-  return { link: linkOf({ module: local.module, mainPackages: mainPackagesOf(local.module, local.mains || []), tag }), reason: null, module: local.module }
+  // a path no command can be made of (checkModule of address.mjs) is no
+  // link either, with its reason
+  try {
+    return { link: linkOf({ module: local.module, mainPackages: mainPackagesOf(local.module, local.mains || []), tag }), reason: null, module: local.module }
+  } catch (err) {
+    if (err instanceof UsageError) return { link: null, reason: err.message }
+    throw err
+  }
 }
 
 // linkHub reads the files of a catalog checkout (path to bytes, as
@@ -85,11 +84,17 @@ export function linkHub(files, notice = () => {}) {
   }
   const byId = new Map()
   for (const [p, b] of files) {
-    if (!/^cards\/.+\/index\.json$/.test(p)) continue
+    const at = /^cards\/(.+)\/index\.json$/.exec(p)
+    if (!at) continue
     const c = JSON.parse(Buffer.from(b).toString('utf8'))
     if (c.schema !== 1) continue
     const e = entries.get(c.module)
     if (!e || e.visibility !== 'public') continue
+    // a card in the folder of another name is no one's link
+    if (c.project?.name !== at[1] || e.name !== at[1]) {
+      notice(`${p}: the card of ${JSON.stringify(c.project?.name ?? null)} in the folder of ${at[1]}; no link`)
+      continue
+    }
     const id = String(c.repository_id)
     if (!byId.has(id)) byId.set(id, [])
     byId.get(id).push({ name: e.name, card: c })
@@ -99,7 +104,11 @@ export function linkHub(files, notice = () => {}) {
     const main = mainOf(all)
     if (all.length > 1) notice(`${main.card.repository}: ${all.length} modules of one repository; the link is ${main.name}'s, not ${all.filter((x) => x !== main).map((x) => x.name).join(', ')}'s`)
     const c = main.card
-    out[id] = { repository: c.repository, ...linkOf({ module: c.module, mainPackages: c.main_packages, tag: c.tag }) }
+    try {
+      out[id] = { repository: c.repository, ...linkOf({ module: c.module, mainPackages: c.main_packages, tag: c.tag }) }
+    } catch (err) {
+      notice(`${c.repository}: ${err.message}; no link`)
+    }
   }
   return Object.fromEntries(Object.entries(out).sort((a, b) => Number(a[0]) - Number(b[0])))
 }

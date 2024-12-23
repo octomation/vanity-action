@@ -41,7 +41,7 @@ import { resolve as resolvePin } from './pin.mjs'
 
 export const CATALOG = 'octolab/vanity'
 export const VARIABLE = 'PUB_VANITY'
-export const VERSION = 'v0.2.1'
+export const VERSION = 'v0.2.2'
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/
 const LINE = /^[^\u0000-\u001f\u007f]+$/
 

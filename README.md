@@ -8,8 +8,10 @@ version file into the catalog in one GitHub-signed commit.
 
 On a release, `publish` lists the module's packages at the released commit and
 writes its entry, `modules/<module path>.json`, its card,
-`cards/<name>/index.json` with the module's picture and the links of the
-other hubs, and the file of the version, `history/<name>/<tag>.json`, in one
+`cards/<name>/index.json` with the module's picture, its packages, its own
+link (the page and the `go install` or `go get` commands) and the links of
+the other hubs, and the file of the version, `history/<name>/<tag>.json`,
+with the commands that install that version, in one
 commit tagged `<name>--vX.Y.Z`, once the catalog's `PUB_VANITY` admits the
 module. `link` tells the other hubs where the module's page is and how to
 install it. The module lives and changes in its own repository; the catalog
@@ -31,8 +33,8 @@ the `check` to run. Until the skills hub serves it, copy it from the tag with
 one command:
 
 ```bash
-curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.2.1.tar.gz \
-  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.2.1/skills/vanity-action
+curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.2.2.tar.gz \
+  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.2.2/skills/vanity-action
 ```
 
 then ask the agent to connect the module, or run
@@ -60,7 +62,7 @@ publishing job. Vanity's part:
           cache: false
       - name: Link vanity
         continue-on-error: true
-        uses: octomation/vanity-action@v0.2.1
+        uses: octomation/vanity-action@v0.2.2
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
@@ -74,7 +76,7 @@ and the job `vanity`
 checkout of the tag, Go, the catalog token of the GitHub App, then
 
 ```yaml
-      - uses: octomation/vanity-action@v0.2.1
+      - uses: octomation/vanity-action@v0.2.2
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}
@@ -146,10 +148,11 @@ the patch after the latest stable tag (the first release, `v0.1.0` or
 `vN.0.0`, when there is none), and the maintainer runs it with the
 tag a release will get before every tag. It prints the module's entry with
 the version of `tag` and a preview of the card: `repository_id`, `repository`,
-`project` (with `name`), `thumb`, `module`, `main_packages`, without the
-fields a release fills (`profile`, `publisher`, `tag`, `sha`,
-`published_at`, `slogan`, `links`). Then one line per problem, a field and
-its class:
+`project` (with `name`), `thumb`, `module`, `main_packages`, `packages` and
+`link` with the commands of `tag`, made by the code `publish` writes them
+with, without the fields a release fills (`profile`, `publisher`, `tag`,
+`sha`, `published_at`, `slogan`, `links`). Then one line per problem, a
+field and its class:
 
 ```text
 warning: maintainer: project.kind: warning no-declaration
@@ -164,7 +167,7 @@ a tag that breaks the major version rule, a prerelease tag, a module outside
 admit. `publish` would write the same fields as `null` with the same warning:
 a text never stops a release.
 
-Outside a workflow: `npx --yes github:octomation/vanity-action#v0.2.1 check --tag vX.Y.Z`
+Outside a workflow: `npx --yes github:octomation/vanity-action#v0.2.2 check --tag vX.Y.Z`
 (see [the command line](#-the-command-line)).
 
 ## 🔁 Describe once, locally
@@ -177,7 +180,7 @@ from their files, and leaves `published` cards alone; a maintainer commits
 the result:
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.1 \
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.2 \
   describe --hub ../vanity --gate gate.json --links brew=brew.json --links install=install.json --links skills=skills.json --out out
 ```
 
@@ -339,7 +342,7 @@ public; `auto` publishes only the root of a private or internal one.
 `cards/<name>/index.json` is the card of the module that the catalog's site
 shows. Its common part, the core, is the same in all four OctoLab hubs and
 is a pure function of what GitHub and the repository say; vanity adds the
-module and its commands. Two profiles:
+module, its packages and its own link. Two profiles:
 
 - `published`: written by `publish`, in the commit of the entry; the next
   release replaces it, and a run by hand on the same tag rewrites it
@@ -366,7 +369,7 @@ when it was published; see [Neighbours](#-neighbours).
   "links": {
     "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
   },
-  "publisher": "octomation/vanity-action@v0.2.1",
+  "publisher": "octomation/vanity-action@v0.2.2",
   "project": {
     "name": "maintainer",
     "title": "I'm a maintainer",
@@ -387,7 +390,22 @@ when it was published; see [Neighbours](#-neighbours).
   "module": "go.octolab.org/toolset/maintainer",
   "main_packages": [
     "go.octolab.org/toolset/maintainer"
-  ]
+  ],
+  "packages": [
+    "go.octolab.org/toolset/maintainer",
+    "go.octolab.org/toolset/maintainer/internal/command",
+    "…",
+    "go.octolab.org/toolset/maintainer/web"
+  ],
+  "link": {
+    "url": "https://go.octolab.org/toolset/maintainer/",
+    "install": [
+      {
+        "id": "go-install",
+        "command": "go install go.octolab.org/toolset/maintainer@v0.6.2"
+      }
+    ]
+  }
 }
 ```
 
@@ -409,6 +427,19 @@ when it was published; see [Neighbours](#-neighbours).
 | `thumb` | `thumb.png` when `docs/public/thumb.png` at the tag is a PNG of 2400×1260 or 1200×630 of at most 2 MiB, written next to the card; else `null` |
 | `module` | the module path, the entry's `module` |
 | `main_packages` | the packages named `main` at the tag that a user installs: the module root and `cmd/<name>`, full paths, sorted; may be `[]` |
+| `packages` | the packages of the module at the tag, full import paths, sorted, the module root first: the `packages` of the entry written with the card (with `packages: root`, the root alone); a page lists them as they are |
+| `link` | the card's own link, the shape every hub shares and the one `link` prints for the neighbours: `url`, the module's page `https://<module path>/`, and `install`, `{ "id": "go-install", "command": "go install <package>@<tag>" }` for each of `main_packages` in order, or one `{ "id": "go-get", "command": "go get <module>@<tag>" }` when there is none; `@latest` on a derived card of a seed |
+
+`packages` and `link` arrived in v0.2.2 within `schema: 1`; a reader of a
+card of schema 1 takes them as optional and falls back to its own view when
+they are missing. The file of each version, `history/<name>/<tag>.json`,
+carries `install` in the same form: the commands that install exactly that
+version, from its own `main_packages`. The rule of addresses and commands
+is one module, `scripts/address.mjs`: the card, the version file, `link`,
+`check`, `vet` and `rewrite` all use it, and it refuses any value outside
+the forms of a module path, a package of that module or a stable tag before
+it makes a command of it. The schema holds each command to its exact form,
+so a reader of `schema/vanity.cue` alone may show it as it is.
 
 A value that breaks its rule is `null`, and the run prints one line per field
 and class, such as `thumb: form error wrong-size (1733x908)` or
@@ -438,10 +469,13 @@ as `links`. The four hub actions accept a link by the same rules:
   a link without a good one is dropped whole, with a warning;
 - `install` is a list of `{ id, command }`: an element without a string
   `id` is dropped with a warning, one of an id outside the
-  open list (`brew`, `curl`, `go-install`, `go-get`, `claude`, `codex`,
-  `skills`, `binary`) is skipped without a word, one of a known id with a
-  command that is not one line of at most 512 characters is dropped with a
-  warning; not a list, `install` is dropped with a warning;
+  open list (`brew`, `curl`, `wget`, `go-install`, `go-get`, `claude`,
+  `codex`, `skills`, `binary`) is skipped without a word, one of a known id
+  with a command that is not one line of at most 512 characters is dropped
+  with a warning; not a list, `install` is dropped with a warning;
+- `life`, brew's commands of an installed package, is a list of
+  `{ role, command }` read the same way: the roles `upgrade`, `remove`,
+  `start` and `stop`, another one skipped without a word;
 - the facts are optional, and a bad one is dropped alone, with a warning:
   `since` (a stable `vX.Y.Z` without leading zeros), `platforms`
   (`os/arch`, unique), `skills` (kebab-case, at most 64 characters,
@@ -449,7 +483,7 @@ as `links`. The four hub actions accept a link by the same rules:
   `slogan` (one line of at most 48 characters, without a single closing
   period);
 - then the link is cut to the fields declared for its neighbour: `brew`
-  `url`, `install`, `service`; `changelog` `url`, `slogan`; `install`
+  `url`, `install`, `life`, `service`; `changelog` `url`, `slogan`; `install`
   `url`, `install`, `since`; `skills` `url`, `skills`.
 
 A bad link never fails the publication. The release note of the
@@ -509,12 +543,17 @@ catalog checks every publication again before it deploys.
     $(git ls-files 'modules/*.json' 'cards/*/index.json' 'history/*.json' 'revoked/*.json')
   ```
 
-  and a second one checks what CUE cannot see: canonical ASCII bytes of every
-  record, `thumb.png` next to a card exactly when it says so; it
-  refuses a directory without `modules/`:
+  The schema holds a card's `link` and the `install` of a version file to
+  their exact commands, and the `packages` of a card of its entry's version
+  to that entry's. A second command checks what CUE cannot see: canonical
+  ASCII bytes of every record, `thumb.png` next to a card exactly when it
+  says so; it holds the link and the packages of every card and the
+  `install` of every version file to the rule of addresses and the entry
+  once more and names the fix of each (`vanity-action rewrite --hub .`, or
+  publish the module again); it refuses a directory without `modules/`:
 
   ```sh
-  npx --yes github:octomation/vanity-action#v0.2.1 vet .
+  npx --yes github:octomation/vanity-action#v0.2.2 vet .
   ```
 
 - **The gate**, `PUB_VANITY`, above, and publishers allowed to write
@@ -522,6 +561,28 @@ catalog checks every publication again before it deploys.
   `cards/<name>/thumb.png` and `history/<name>/<tag>.json`.
 - **A GitHub App** installed on the catalog, with Contents: write and
   Variables: read; its key is available to the modules as secrets.
+## ⬆️ From v0.2.1
+
+v0.2.2 is a patch that breaks, as the series may before 1.0 while the
+contract settles: the card carries `packages` and its own `link`, and the
+version file `install`.
+
+- Breaking for a catalog: the schema of v0.2.2 requires `packages` and
+  `link` on every card and `install` on every version file, and `vet`
+  refuses one whose value is not what the rule of addresses and the entry
+  give. The schema of v0.2.1 refuses the new fields. So a catalog moves in
+  one commit: `vanity-action rewrite --hub .` writes the new fields in
+  place and offline, the entries untouched, then the pin of its check and
+  its copy of `schema/vanity.cue` move to v0.2.2.
+- Breaking for a module: a catalog on v0.2.2 refuses a card written by
+  v0.2.1 or older. Move the pin once the catalog has moved: run the skill
+  again, or take Dependabot's update.
+- `link` and the card's link are one code: the commands `link` prints are
+  the card's. `link --hub` gives no link for a card in the folder of
+  another name, with a notice.
+- The links of the neighbours: `wget` is a known id, and brew's `life` is
+  kept.
+
 ## ⬆️ From v0.2.0
 
 - The input `source-tag` is gone: the action reads only `tag`. A workflow
@@ -558,7 +619,7 @@ and the catalog admits a module before it writes anything.
 ## 🧑‍🔧 The command line
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.1 check --tag vX.Y.Z \
+npx --yes github:octomation/vanity-action#v0.2.2 check --tag vX.Y.Z \
   [--path DIR] [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME]
 ```
 
@@ -567,7 +628,7 @@ repository defaults to `GITHUB_REPOSITORY`, then to the GitHub `origin` of
 the checkout, and is read with `GITHUB_TOKEN` when it is set.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.1 entry --path . \
+npx --yes github:octomation/vanity-action#v0.2.2 entry --path . \
   [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] \
   [--branch B] [--visibility V] [--topics a,b] [--commit SHA] [--version vX.Y.Z]
 ```
@@ -580,15 +641,39 @@ GitHub `origin`, `--name` to
 the repository name, `--version` to `null`.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.1 vet [<catalog dir>]
+npx --yes github:octomation/vanity-action#v0.2.2 vet [<catalog dir>]
 ```
 
-checks the bytes of a catalog checkout, as above, and warns about a card
-whose version has no file of history.
+checks the bytes, the links, the packages and the commands of a catalog
+checkout, as above, and warns about a card whose version has no file of
+history.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.1 link --tag vX.Y.Z [--path DIR] [--link-file FILE]
-npx --yes github:octomation/vanity-action#v0.2.1 link --hub <catalog dir>
+npx --yes github:octomation/vanity-action#v0.2.2 rewrite --hub <catalog dir>
+```
+
+writes the cards and the version files of a catalog checkout in the form of
+this version, in place and without the network: each card of schema 1 gets
+`packages` from its entry and its `link`, each version file its `install`;
+every other field and file stays as it is, the entries byte for byte. It
+leaves, and names on stderr, a card behind its entry (publish that module
+again), a card in the folder of another name or without its entry, a card
+of a newer schema, a folder that is no catalog name and anything that is not
+a regular file or a directory: it follows no symbolic link, so it writes
+nothing outside the catalog. Exit 1 when it left anything; run `vet` and
+`cue vet` after it.
+
+A card behind its entry has no packages to take: the catalog holds the
+packages of the entry’s version only. So, before the catalog moves, publish
+that module’s current version again with the action it still pins (its
+`Hubs` workflow by hand with the entry’s tag); the card catches up, and then
+`rewrite` gives it its packages and link. After the move, a module on the
+older pin is refused, and only a publication with the new pin brings the
+card up.
+
+```bash
+npx --yes github:octomation/vanity-action#v0.2.2 link --tag vX.Y.Z [--path DIR] [--link-file FILE]
+npx --yes github:octomation/vanity-action#v0.2.2 link --hub <catalog dir>
 ```
 
 prints the link of the module at the tag, or the links of every public card
@@ -598,7 +683,7 @@ the module whose name is the repository's name (ASCII case ignored), else
 the one with the newest tag, a tie by name; a notice names the others.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.1 core <snapshot dir>...
+npx --yes github:octomation/vanity-action#v0.2.2 core <snapshot dir>...
 ```
 
 prints the core block and its diagnostics for a snapshot in the layout of
