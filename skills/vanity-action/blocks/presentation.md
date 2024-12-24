@@ -1,4 +1,4 @@
-<!-- hub:presentation v2 -->
+<!-- hub:presentation v1 -->
 ### How the hubs present this project
 
 The OctoLab hubs (Go modules, skills, the Homebrew tap, install scripts) build this project's card from what this repository publishes. Nothing is written by hand in the hubs, so keep these in order.

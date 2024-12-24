@@ -14,7 +14,10 @@
 // - a job missing from `jobs:` goes to its end, after exactly one empty
 //   line; the empty lines that end the file do not multiply, and the file
 //   ends with one newline;
-// - text outside the markers is never changed.
+// - text outside the markers is never changed, but for the step that
+//   merges the links in cd.hub.yml: the previous frame merged them into an
+//   object by channel, publish takes an array now; that step is brought to
+//   the step of the frame, and any other form of it refuses.
 //
 // No dependencies; the YAML is read by lines, as the hub skills write it.
 
@@ -131,6 +134,41 @@ export function region(lines, { file, pair, kind, channel, text }, report) {
   return [...lines.slice(0, at), ...ours, ...lines.slice(at)]
 }
 
+// stepAt is the step that starts on line i: the line and the lines after it
+// indented deeper, without the empty lines that end it.
+function stepAt(lines, i) {
+  const indent = /^\s*/.exec(lines[i])[0].length
+  let end = i + 1
+  while (end < lines.length && (lines[end].trim() === '' || /^\s*/.exec(lines[end])[0].length > indent)) end++
+  while (end > i + 1 && lines[end - 1].trim() === '') end--
+  return { start: i, end, indent }
+}
+const MERGE_STEP = /^\s*- (?:id: merge|name: Merge the links)\s*$/
+// the previous frame: an object of the links by the name of their file
+const MERGE_OBJECT = /reduce inputs as \$l \(\{\}/
+
+// mergeStep brings the step that merges the links to the step of the frame;
+// returns the new lines. A step of the previous frame is replaced and its
+// diff shown; a step of another form refuses: publish would refuse what it
+// gives.
+export function mergeStep(lines, { file, frame }, report) {
+  const f = frame.split('\n')
+  const want = f.slice(...(({ start, end }) => [start, end])(stepAt(f, f.findIndex((l) => MERGE_STEP.test(l)))))
+  const found = lines.flatMap((l, i) => (MERGE_STEP.test(l) ? [i] : []))
+  if (!found.length) throw new Error(`${file}: no step Merge the links (id: merge) in the job links; take it from the frame of the hubs`)
+  if (found.length > 1) throw new Error(`${file}:${found[1] + 1}: a second step merges the links; keep one`)
+  const step = stepAt(lines, found[0])
+  // the frame's step at the indent of the file's step
+  const base = /^\s*/.exec(want[0])[0].length
+  const ours = want.map((l) => (l ? ' '.repeat(step.indent) + l.slice(base) : l))
+  const now = lines.slice(step.start, step.end)
+  if (now.join('\n') === ours.join('\n')) return lines
+  if (!MERGE_OBJECT.test(now.join('\n'))) throw new Error(`${file}:${step.start + 1}: the step Merge the links is neither the frame's (one array of .hub-links/*.json) nor the previous one; replace it with the frame's`)
+  report.push(`${file}: the step Merge the links of the previous frame (an object by channel) is replaced: publish takes the links as one array:\n${diff(now, ours)}`)
+  report.push(`${file}: every link step of the job links must now be of an action that writes the contract of Hugs: a link of the previous form makes publish of this channel refuse; move the pins of the other channels too`)
+  return [...lines.slice(0, step.start), ...ours, ...lines.slice(step.end)]
+}
+
 // jobsBlock finds `jobs:` and the end of its block: the line after its last
 // non-empty line before the next top-level key (or the end of the file).
 function jobsBlock(lines) {
@@ -224,6 +262,7 @@ export function plan(root, templates) {
   else {
     try {
       const f = split(hub)
+      f.lines = mergeStep(f.lines, { file: HUB, frame: templates['cd.hub.yml'] }, report)
       f.lines = region(f.lines, { file: HUB, pair: 'links', kind: 'link', channel: CHANNEL, text: templates['link.vanity.yml'] }, report)
       f.lines = region(f.lines, { file: HUB, pair: 'publish', kind: 'publish', channel: CHANNEL, text: templates['publish.vanity.yml'] }, report)
       const out = join_(f)

@@ -14,9 +14,9 @@ import { requireTools, UsageError } from './go.mjs'
 import { link, linkBytes } from './link.mjs'
 import { publish } from './publish.mjs'
 
-// VERSION is the action's own version, from package.json: the publisher of
-// its catalog commits and cards whatever ref the workflow pins (a tag, its
-// commit, a branch). cd refuses a tag that differs from it.
+// VERSION is the action's own version, from package.json: written_by of
+// its records and its catalog commits whatever ref the workflow pins (a tag,
+// its commit, a branch). cd refuses a tag that differs from it.
 export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
 
 // input reads an action input the way @actions/core does.
@@ -49,7 +49,7 @@ function writeSummary(out, env, dryRun) {
   ]
   const progress = out.progress ? `\n${cell(out.progress)}${dryRun ? ' (with this release)' : ''}\n` : ''
   const card = out['card-path'] ? `\nCard: \`${cell(out['card-path'])}\`${dryRun ? ' (with this release)' : ''}\n` : ''
-  appendFileSync(env.GITHUB_STEP_SUMMARY, `### go.octolab.org\n\n${rows.join('\n')}\n${progress}${card}`)
+  appendFileSync(env.GITHUB_STEP_SUMMARY, `### Vanity\n\n${rows.join('\n')}\n${progress}${card}`)
 }
 
 // latestStable is the newest stable vX.Y.Z tag of a repository, or null.
@@ -129,7 +129,7 @@ export async function main(env = process.env, deps = {}) {
             name: input('name', env),
             packages: input('packages', env) || 'auto',
             dryRun: dry === 'true',
-            publisher: `${env.GITHUB_ACTION_REPOSITORY || 'octomation/vanity-action'}@v${VERSION}`,
+            writtenBy: `${env.GITHUB_ACTION_REPOSITORY || 'octomation/vanity-action'}@v${VERSION}`,
           },
           deps,
         )
@@ -173,13 +173,15 @@ export async function main(env = process.env, deps = {}) {
       case 'link': {
         // the link never fails the publication: the step runs with
         // continue-on-error, and "no link" is no file
+        const catalog = input('catalog-repository', env)
+        if (!catalog) throw new UsageError('link needs the input catalog-repository: the showcase the channel publishes into')
         const tag = await releasedTag(env, deps, 'link')
         const file = input('link-file', env)
         const workspace = env.GITHUB_WORKSPACE || process.cwd()
         const target = file ? resolve(workspace, file) : ''
         if (target) rmSync(target, { force: true })
         const out = await link(
-          { path: workspace, repository: env.GITHUB_REPOSITORY, name: input('name', env), tag },
+          { path: workspace, repository: env.GITHUB_REPOSITORY, name: input('name', env), tag, showcase: catalog },
           { sourceClient: deps.sourceClient || client(input('github-token', env)), ...deps },
         )
         if (!out.link) {

@@ -1,11 +1,12 @@
 // check: before the tag, on the working copy. It prints
 // the entry the release would publish and the preview of the card, prints
 // the warnings about what the project provides, and refuses what the release would publish
-// wrong: a form error, the tag, the module path, a package or a command the
-// card's link could not carry, and the admission when a token of the catalog
-// is given. It writes nothing.
+// wrong: a form error, the tag, the module path, a package the card could
+// not list, and the admission when a token of the catalog is given. The
+// host of the module path is taken from go.mod as it is: publish holds it to
+// the site of the showcase. It writes nothing.
 
-import { mainPackagesOf, preview } from './card.mjs'
+import { cardPath, mainPackagesOf, preview } from './card.mjs'
 import { coreOf, outsideDictionary } from './core.mjs'
 import { report } from './describe.mjs'
 import { buildEntry, checkName, entryPath, isStable, majorProblem, normalizePackages, parseVersion, resolveScope } from './entry.mjs'
@@ -76,12 +77,11 @@ export async function check(opts, deps = {}) {
   // no release yet: the core of the working copy without the release fields
   const files = (deps.workingFiles || workingFiles)(root)
   const { core, diagnostics } = coreOf({ repo, release: null, ...files })
-  // the card's packages and link by the code publish writes them with: a
-  // value that would make no command throws here, before the tag
-  const view = preview({ core, name, module, mainPackages: mainPackagesOf(module, mains), packages: entry.packages, tag })
+  // the card's packages by the code publish writes them with
+  const view = preview({ core, name, module, mainPackages: mainPackagesOf(module, mains), packages: entry.packages })
 
   log(`${entryPath(module)}:\n${JSON.stringify(entry, null, 2)}`)
-  if (repo.visibility === 'public') log(`the card's preview (no profile, publisher or release fields; the schema of the card does not apply):\n${JSON.stringify(view, null, 2)}`)
+  if (repo.visibility === 'public') log(`the card's preview (no profile, written_by, neighbors or release fields; the contract does not apply):\n${JSON.stringify(view, null, 2)}`)
   else log(`${repository} is ${repo.visibility}: the module gets an entry and no card`)
   // the warnings and form errors are about the card: a module that is not
   // public gets none, so they neither warn nor refuse
@@ -109,7 +109,7 @@ export async function check(opts, deps = {}) {
   }
   log(`admission: ${admission}`)
 
-  const out = { decision: refusals.length ? 'refuse' : 'pass', module, name, 'entry-path': entryPath(module), 'card-path': repo.visibility === 'public' ? `cards/${name}/index.json` : '', entry, preview: view, diagnostics }
+  const out = { decision: refusals.length ? 'refuse' : 'pass', module, name, 'entry-path': entryPath(module), 'card-path': repo.visibility === 'public' ? cardPath(name) : '', entry, preview: view, diagnostics }
   if (refusals.length) {
     const err = new RefusedError(`check refuses ${tag}:\n${refusals.map((r) => `- ${r}`).join('\n')}`)
     err.out = out

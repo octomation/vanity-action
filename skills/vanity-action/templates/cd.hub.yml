@@ -46,11 +46,13 @@ jobs:
           persist-credentials: false
       # hub:links begin
       # hub:links end
-      - id: merge
-        name: Merge the links
+      - name: Merge the links
+        id: merge
         run: |
-          mkdir -p .hub-links
-          links=$(jq -cn 'reduce inputs as $l ({}; . + {(input_filename | split("/")[-1] | rtrimstr(".json")): $l})' .hub-links/*.json 2>/dev/null || echo '{}')
-          echo "links=$links" >> "$GITHUB_OUTPUT"
+          shopt -s nullglob
+          files=(.hub-links/*.json)
+          links='[]'
+          if ((${#files[@]})); then links="$(jq -c -s '.' "${files[@]}")"; fi
+          echo "links=${links}" >> "${GITHUB_OUTPUT}"
   # hub:publish begin
   # hub:publish end

@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 // Connects a Go module's repository to the vanity channel:
 //
-//   node connect.mjs [--path DIR] [--dry-run] [--no-workflow]
+//   node connect.mjs --catalog-repository OWNER/NAME [--path DIR] [--dry-run] [--no-workflow]
+//
+// --catalog-repository names the vanity showcase the module publishes to:
+// the skill knows none of its own. Its name goes into the regions of the
+// workflows and the block hub:vanity; the App token of the job vanity is
+// minted for that repository.
 //
 // 1. inserts the common block hub:presentation and the channel block
 //    hub:vanity into AGENTS.md, by the exact algorithm of the OctoLab hubs
@@ -25,6 +30,14 @@ import { plan, readTemplates, workflows } from './workflows.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const CHANNELS = ['brew', 'install', 'skills', 'vanity']
+const REPOSITORY = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
+
+// fill puts the showcase into a text of the skill: <catalog-repository>,
+// <catalog-owner> and <catalog-name>.
+export function fill(text, catalog) {
+  const [owner, name] = catalog.split('/')
+  return text.replaceAll('<catalog-repository>', catalog).replaceAll('<catalog-owner>', owner).replaceAll('<catalog-name>', name)
+}
 const START = /^<!-- hub:([a-z]+) v(0|[1-9][0-9]*) -->$/
 const END = /^<!-- \/hub:([a-z]+) -->$/
 // an opening fence: three or more backticks with no backtick after them, or
@@ -114,20 +127,17 @@ function ensure(lines, ours, report) {
   const mine = blocks.filter((b) => b.channel === ours.channel)
   const held = mine[0]
   if (held) {
-    // a block of the same version and text stays; an older one is
-    // replaced; a newer one stays and is named; an edited one is replaced
-    // and its diff shown
+    // a block of the same version and text stays; one of any other
+    // version, lower or higher, is replaced: the markers start again at v1
+    // with the contract of Hugs; an edited one is replaced and its diff
+    // shown
     const level = levelAt(headings, held.start)
     const now = lines.slice(held.start, held.end + 1)
     const want = leveled(ours.lines, level)
-    if (held.version > ours.version) {
-      report.push(`hub:${ours.channel} v${held.version} is newer than this skill's v${ours.version}: left as it is`)
-      return lines
-    }
     if (held.version === ours.version) {
       if (unleveled(now).join('\n') === unleveled(want).join('\n')) return lines
       report.push(`hub:${ours.channel} v${held.version} differs from this skill's text (edited by hand, or another pin of the action); it is replaced with the canonical text:\n${diff(now, want)}`)
-    } else report.push(`hub:${ours.channel} v${held.version} is replaced with v${ours.version}`)
+    } else report.push(`replaced hub:${ours.channel} v${held.version} with hub:${ours.channel} v${ours.version}`)
     return [...lines.slice(0, held.start), ...want, ...lines.slice(held.end + 1)]
   }
 
@@ -215,7 +225,8 @@ export function checkArgs(path = '.') {
   return args.join(' ')
 }
 
-export function connect({ path = '.', dryRun = false, workflow = true } = {}) {
+export function connect({ path = '.', catalog, dryRun = false, workflow = true } = {}) {
+  if (!catalog || !REPOSITORY.test(catalog)) throw Object.assign(new Error('--catalog-repository is required: owner/name of the vanity showcase the module publishes to'), { usage: true })
   const root = resolve(path)
   const lines = []
   const agents = join(root, 'AGENTS.md')
@@ -223,8 +234,8 @@ export function connect({ path = '.', dryRun = false, workflow = true } = {}) {
   const before = existed ? readFileSync(agents, 'utf8') : ''
   // the version of the skill, resolved to the commit of its tag
   const pin = resolvePin(version(join(HERE, '..')), { texts: workflows(root).map((w) => w.text), agents: before })
-  const ours = OURS.map((b) => ({ ...b, lines: b.lines.map((l) => apply(l, pin)) }))
-  const templates = Object.fromEntries(Object.entries(readTemplates(join(HERE, '../templates'))).map(([f, t]) => [f, apply(t, pin)]))
+  const ours = OURS.map((b) => ({ ...b, lines: b.lines.map((l) => fill(apply(l, pin), catalog)) }))
+  const templates = Object.fromEntries(Object.entries(readTemplates(join(HERE, '../templates'))).map(([f, t]) => [f, fill(apply(t, pin), catalog)]))
   // everything is planned first: a refusal anywhere writes nothing at all
   const r = insert(before, ours)
   const p = workflow ? plan(root, templates) : null
@@ -249,8 +260,8 @@ export function connect({ path = '.', dryRun = false, workflow = true } = {}) {
 
   lines.push(
     'For people:',
-    '- the secrets OCTOLAB_RELEASER_CLIENT_ID and OCTOLAB_RELEASER_KEY, for the organization or the repository: the GitHub App that writes to octolab/vanity;',
-    '- the admission of the name in PUB_VANITY, by an owner of the octolab organization: the refusal of the first publish (or check with the catalog token) prints the command;',
+    `- the secrets OCTOLAB_RELEASER_CLIENT_ID and OCTOLAB_RELEASER_KEY, for the organization or the repository: the GitHub App that writes to ${catalog};`,
+    `- the admission of the name in PUB_VANITY, by an owner of the ${catalog.split('/')[0]} organization: the refusal of the first publish (or check with the catalog token) prints the command;`,
     '- the repository description, topics and README of hub:presentation, and the picture docs/public/thumb.png;',
     '- to update the card without a release: run the workflow Hubs by hand.',
     'Check now, and before every tag, with the tag the release will get:',
@@ -262,12 +273,14 @@ export function connect({ path = '.', dryRun = false, workflow = true } = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
   const opts = { path: '.', dryRun: false, workflow: true }
+  const usage = 'usage: node connect.mjs --catalog-repository OWNER/NAME [--path DIR] [--dry-run] [--no-workflow]'
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--path') opts.path = args[++i]
+    else if (args[i] === '--catalog-repository') opts.catalog = args[++i]
     else if (args[i] === '--dry-run') opts.dryRun = true
     else if (args[i] === '--no-workflow') opts.workflow = false
     else {
-      console.error('usage: node connect.mjs [--path DIR] [--dry-run] [--no-workflow]')
+      console.error(usage)
       process.exit(2)
     }
   }
@@ -275,6 +288,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     console.log(connect(opts).lines.join('\n'))
   } catch (err) {
     console.error(err.message)
-    process.exit(1)
+    if (err.usage) console.error(usage)
+    process.exit(err.usage ? 2 : 1)
   }
 }

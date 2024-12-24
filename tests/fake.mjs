@@ -18,6 +18,8 @@ export const FIXTURE_PACKAGES = JSON.parse(readFileSync(new URL('./fixtures/modu
 export const MODULE = 'go.octolab.org/toolset/fixture'
 export const SOURCE = 'octopot/fixture'
 export const CATALOG = 'octolab/vanity'
+// hugs.json of the fake catalog: a vanity showcase of the contract 1
+export const SHOWCASE = { schema: 1, type: 'vanity', site: 'https://go.octolab.org' }
 export const RELEASER = { type: 'Bot', login: 'octolab-releaser[bot]', id: 336882174 }
 // the GitHub id of the source repository, and the card in its description
 export const SOURCE_ID = 1000001
@@ -112,8 +114,11 @@ export class FakeGitHub {
   // files replaces the seeded entries with a whole catalog (path to string
   // or Buffer); source answers the requests of any repository but the
   // catalog, before the built-in source (the offline mode serves snapshots).
-  constructor({ metadata = {}, entries = [ROOT_ENTRY], registry = { fixture: SOURCE_ID }, files: seed = null, source = null } = {}) {
+  // showcase is hugs.json of the catalog, written unless files holds one;
+  // null: none. catalog names the catalog repository.
+  constructor({ metadata = {}, entries = [ROOT_ENTRY], registry = { fixture: SOURCE_ID }, files: seed = null, source = null, showcase = SHOWCASE, catalog = CATALOG } = {}) {
     this.source = source
+    this.catalog = catalog
     this.metadata = {
       id: SOURCE_ID,
       full_name: SOURCE,
@@ -137,6 +142,7 @@ export class FakeGitHub {
     this.beforeTag = null // hook run inside POST git/refs
     this.modes = {} // path -> tree mode, e.g. 120000 for a symbolic link
     const files = {}
+    if (showcase) files['hugs.json'] = `${JSON.stringify(showcase, null, 2)}\n`
     if (seed) Object.assign(files, seed)
     else for (const e of entries) files[`modules/${e.module}.json`] = format(e)
     this.push(files, 'seed', { type: 'User' })
@@ -196,7 +202,7 @@ export class FakeGitHub {
     const seg = path.split('/').map(decodeURIComponent)
     const repo = `${seg[2]}/${seg[3]}`
     const rest = seg.slice(4)
-    if (this.source && repo !== CATALOG) {
+    if (this.source && repo !== this.catalog) {
       const answer = await this.source(method, seg, q)
       if (answer !== undefined) return answer
     }
@@ -235,7 +241,7 @@ export class FakeGitHub {
         return { tag: t.name, object: { type: 'commit', sha: t.sha }, verification: { verified: t.verified, reason: t.verified ? 'valid' : 'unsigned' } }
       }
     }
-    if (repo === CATALOG) {
+    if (repo === this.catalog) {
       if (method === 'GET' && rest.join('/') === 'git/ref/heads/main') return { object: { type: 'commit', sha: this.head().oid } }
       if (method === 'GET' && rest.join('/') === 'actions/organization-variables') {
         if (this.variables instanceof Error) err(this.variables.status || 500, this.variables.message)
@@ -303,14 +309,14 @@ export class FakeGitHub {
         return { ref: body.ref, object: { sha: body.sha } }
       }
     }
-    if (method === 'GET' && repo !== SOURCE && repo !== CATALOG) return null
+    if (method === 'GET' && repo !== SOURCE && repo !== this.catalog) return null
     err(500, `fake: unexpected ${method} ${url}`)
   }
 
   async graphql(_query, { input }) {
     this.calls.graphql++
     if (this.beforeCommit) this.beforeCommit()
-    if (input.branch.repositoryNameWithOwner !== CATALOG || input.branch.branchName !== 'main') throw new Error('fake: wrong branch')
+    if (input.branch.repositoryNameWithOwner !== this.catalog || input.branch.branchName !== 'main') throw new Error('fake: wrong branch')
     if (input.expectedHeadOid !== this.head().oid) {
       const e = new Error('stale')
       e.graphql = [{ type: 'STALE_DATA', message: `Expected branch to point to "${input.expectedHeadOid}" but it did not.` }]
@@ -323,7 +329,7 @@ export class FakeGitHub {
     }
     for (const { path } of input.fileChanges.deletions || []) delete files[path]
     const oid = this.push(files, `${input.message.headline}\n\n${input.message.body}`, RELEASER, this.verified)
-    return { createCommitOnBranch: { commit: { oid, url: `https://github.com/${CATALOG}/commit/${oid}` } } }
+    return { createCommitOnBranch: { commit: { oid, url: `https://github.com/${this.catalog}/commit/${oid}` } } }
   }
 
   // clients serves the fake in-process.

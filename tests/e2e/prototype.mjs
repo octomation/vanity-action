@@ -13,7 +13,8 @@
 //       link of the checkout at the tag: the JSON the step
 //       Link vanity of cd.hub.yml writes into .hub-links/vanity.json
 //   node tests/e2e/prototype.mjs publish <checkout> <repository> <tag> <hub dir> <out dir> [<links.json>]
-//       publish of the tag over the catalog of <hub dir> (modules/, cards/):
+//       publish of the tag over the showcase of <hub dir> (hugs.json, modules/,
+//       catalog/):
 //       the module, packages, commit and files come from the checkout at the
 //       tag, the repository and its release from the snapshot (the tag's
 //       signature is not checked); the entry the hub holds for the repository
@@ -26,7 +27,7 @@
 // GOFLAGS empty, GOPROXY=off, GOTOOLCHAIN=local; GOMAXPROCS of the caller
 // passes through.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 
 import { readCatalogDir } from '../../scripts/bytes.mjs'
@@ -34,7 +35,7 @@ import { check } from '../../scripts/check.mjs'
 import { link } from '../../scripts/link.mjs'
 import { publish } from '../../scripts/publish.mjs'
 import { FakeGitHub } from '../fake.mjs'
-import { GATE, PUBLISHER, source } from './offline.mjs'
+import { GATE, WRITTEN_BY, source } from './offline.mjs'
 
 const CATALOG = 'octolab/vanity'
 
@@ -54,13 +55,17 @@ if (command === 'check' && args.length === 3) {
   const r = source({ state: 'as-is' }).repos.get(repository)
   if (!r) throw new Error(`no snapshot of ${repository}`)
   const repo = { ...r.repo, visibility: r.repo.visibility ?? (r.repo.private ? 'private' : 'public') }
-  const res = await link({ path: resolve(dir), repository, tag }, { repo })
+  const res = await link({ path: resolve(dir), repository, tag, showcase: CATALOG }, { repo })
   console.log(res.link ? JSON.stringify(res.link, null, 2) : `no link: ${res.reason}`)
 } else if (command === 'publish' && (args.length === 5 || args.length === 6)) {
   const [dir, repository, tag, hub, out, linksFile] = args
   const read = readCatalogDir(resolve(hub))
   if (!read) throw new Error(`${hub}: no modules/ here: not the root of a catalog`)
   const files = Object.fromEntries([...read].map(([p, b]) => [p, p.endsWith('.png') ? b : b.toString('utf8')]))
+  // the showcase config publish reads before it writes
+  const config = join(resolve(hub), 'hugs.json')
+  if (!existsSync(config)) throw new Error(`${hub}: no hugs.json here: not a showcase of the Hugs contract`)
+  files['hugs.json'] = readFileSync(config, 'utf8')
   // the fake knows no catalog tag of the hub: the entry the hub holds for
   // this repository is taken away first, so publish writes it as the first
   // release on the new action would (as target() of run.mjs does)
@@ -75,10 +80,10 @@ if (command === 'check' && args.length === 3) {
   const r = src.repos.get(repository)
   const rel = r?.releases.get(tag)
   if (!rel) throw new Error(`no snapshot of the release ${repository} ${tag}`)
-  const fake = new FakeGitHub({ files, source: src.handler, registry: GATE })
+  const fake = new FakeGitHub({ files, source: src.handler, registry: GATE, showcase: null })
   const gh = { rest: (...a) => fake.rest(...a), graphql: (...a) => fake.graphql(...a) }
   const result = await publish(
-    { workspace: resolve(dir), token: 'offline', githubToken: 'offline', sourceTag: tag, callerRepository: repository, repositoryId: String(r.repo.id), catalog: CATALOG, name: '', packages: 'auto', dryRun: false, publisher: PUBLISHER, links: linksFile ? readFileSync(linksFile, 'utf8') : '' },
+    { workspace: resolve(dir), token: 'offline', githubToken: 'offline', sourceTag: tag, callerRepository: repository, repositoryId: String(r.repo.id), catalog: CATALOG, name: '', packages: 'auto', dryRun: false, writtenBy: WRITTEN_BY, links: linksFile ? readFileSync(linksFile, 'utf8') : '' },
     { catalogClient: gh, sourceClient: gh, releaseCommit: async () => rel.sha, warn: (m) => console.log(`warning: ${m}`) },
   )
   const after = fake.head().files

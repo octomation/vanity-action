@@ -16,6 +16,7 @@ import { entryPath, isStable } from './entry.mjs'
 import { client } from './github.mjs'
 import { UsageError } from './go.mjs'
 import { utcSecond } from './history.mjs'
+import { readShowcaseDir } from './showcase.mjs'
 import { cloneArtifact } from './snapshot.mjs'
 
 const git = (dir, args) => execFileSync('git', ['-C', dir, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 })
@@ -60,27 +61,29 @@ export function heldVersions(hub, entry) {
   return [...out.values()]
 }
 
-// readLinks reads --links <channel>=<file> into { channel: { id: link } }.
-export function readLinks(specs) {
-  const out = {}
-  for (const s of specs) {
-    const eq = s.indexOf('=')
-    if (eq < 1) throw new UsageError(`--links ${s}: <channel>=<file>`)
-    out[s.slice(0, eq)] = JSON.parse(readFileSync(s.slice(eq + 1), 'utf8'))
-  }
-  return out
+// readLinks reads the files of --links, each { "<repository_id>": link }
+// as link --hub of a channel prints it, in their order.
+export function readLinks(paths) {
+  return paths.map((p) => {
+    const v = JSON.parse(readFileSync(p, 'utf8'))
+    if (!v || typeof v !== 'object' || Array.isArray(v)) throw new UsageError(`--links ${p}: not a JSON object of repository id to link`)
+    return v
+  })
 }
 
-// fill runs describe on the working copy at hub. opts: hub, out (a directory
-// for the changed files; the working copy itself when empty), gate (the
-// value of PUB_VANITY, a JSON text), links, name, publisher, token.
+// fill runs describe on the working copy at hub. opts: hub, catalog (the
+// showcase repository of the working copy), out (a directory for the
+// changed files; the working copy itself when empty), gate (the value of
+// PUB_VANITY, a JSON text), links, name, writtenBy, token.
 export async function fill(opts, deps = {}) {
+  const showcase = readShowcaseDir(opts.hub)
+  if (showcase.problem) throw new UsageError(`${opts.hub}: ${showcase.problem}`)
   const files = readCatalogDir(opts.hub)
   if (!files) throw new UsageError(`${opts.hub}: no modules/ here: not the root of a catalog`)
   const gh = deps.sourceClient || client(opts.token)
   const written = []
   const out = await describe(
-    { catalog: 'local/hub', gate: opts.gate, links: opts.links, name: opts.name, publisher: opts.publisher, dryRun: false },
+    { catalog: opts.catalog, host: showcase.host, gate: opts.gate, links: opts.links, name: opts.name, writtenBy: opts.writtenBy, dryRun: false },
     {
       ...deps,
       catalogClient: gh,

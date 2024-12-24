@@ -16,7 +16,9 @@ process.env.VANITY_ACTION_REMOTE = join(tmpdir(), 'vanity-action-no-remote')
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8' }).trim()
 const json = (v) => JSON.stringify(v, null, 2) + '\n'
-// the local bare repositories that stand for octolab/vanity on github.com
+// the showcase the owner names; the script knows none of its own
+const SHOWCASE = 'example/vanity'
+// the local bare repositories that stand for it on github.com
 const ORIGINS = new Set()
 
 function catalog() {
@@ -32,10 +34,10 @@ function catalog() {
   const files = {
     'modules/go.octolab.org/x.json': json({ name: 'x', module: 'go.octolab.org/x' }),
     'modules/go.octolab.org/y.json': json({ name: 'y', module: 'go.octolab.org/y' }),
-    'cards/x/index.json': json({ schema: 1, repository_id: 7, module: 'go.octolab.org/x' }),
-    'cards/x/thumb.png': 'png',
+    'catalog/x/index.json': json({ schema: 1, repository_id: 7, module: 'go.octolab.org/x' }),
+    'catalog/x/thumb.png': 'png',
     'history/x/v1.0.0.json': json({ tag: 'v1.0.0' }),
-    'cards/y/index.json': json({ schema: 1, repository_id: 8, module: 'go.octolab.org/y' }),
+    'catalog/y/index.json': json({ schema: 1, repository_id: 8, module: 'go.octolab.org/y' }),
   }
   for (const [p, t] of Object.entries(files)) {
     mkdirSync(join(hub, p, '..'), { recursive: true })
@@ -55,7 +57,7 @@ function fakeGh(registry, origin) {
       git(tmpdir(), 'clone', '--quiet', origin, args[3])
       return ''
     }
-    if (args[0] === 'api' && args[1] === 'orgs/octolab/actions/variables/PUB_VANITY') return JSON.stringify(registry.value)
+    if (args[0] === 'api' && args[1] === 'orgs/example/actions/variables/PUB_VANITY') return JSON.stringify(registry.value)
     if (args[0] === 'api' && args[1] === '-X' && args[2] === 'PATCH') {
       registry.value = JSON.parse(args.find((a) => a.startsWith('value=')).slice(6))
       return ''
@@ -72,19 +74,19 @@ test('revoke: out of PUB_VANITY, then one commit that deletes the card and histo
   const registry = { value: { x: 7, y: 8 } }
   const { gh } = fakeGh(registry)
   const checked = []
-  const out = revoke({ names: ['x'], reason: 'Abandoned upstream', hub }, deps(gh, (dir) => checked.push(dir)))
+  const out = revoke({ catalog: SHOWCASE, names: ['x'], reason: 'Abandoned upstream', hub }, deps(gh, (dir) => checked.push(dir)))
   assert.deepEqual(registry.value, { y: 8 })
   assert.deepEqual(checked, [hub])
-  assert.ok(!existsSync(join(hub, 'cards/x')) && !existsSync(join(hub, 'history/x')))
-  assert.ok(existsSync(join(hub, 'modules/go.octolab.org/x.json')) && existsSync(join(hub, 'cards/y/index.json')))
+  assert.ok(!existsSync(join(hub, 'catalog/x')) && !existsSync(join(hub, 'history/x')))
+  assert.ok(existsSync(join(hub, 'modules/go.octolab.org/x.json')) && existsSync(join(hub, 'catalog/y/index.json')))
   assert.deepEqual(JSON.parse(readFileSync(join(hub, 'revoked/x.json'), 'utf8')), { schema: 1, name: 'x', module: 'go.octolab.org/x', repository_id: 7, reason: 'Abandoned upstream', revoked_at: '2026-12-06T12:00:00Z' })
   const msg = git(origin, 'log', '-1', '--format=%B', 'main')
   assert.match(msg, /^chore\(revoke\): revoke x\n\nReason: Abandoned upstream\n\n- x \(go\.octolab\.org\/x, repository 7\)/)
   assert.equal(git(origin, 'rev-list', '--count', 'main'), '2')
-  assert.ok(out.includes('octolab/vanity: main pushed'))
+  assert.ok(out.includes('example/vanity: main pushed'))
 
-  const again = revoke({ names: ['x'], reason: 'Abandoned upstream', hub }, deps(gh))
-  assert.ok(again.includes('PUB_VANITY: none of the names is there') && again.includes('x: revoked already') && again.includes('octolab/vanity: nothing to push'), again.join('\n'))
+  const again = revoke({ catalog: SHOWCASE, names: ['x'], reason: 'Abandoned upstream', hub }, deps(gh))
+  assert.ok(again.includes('PUB_VANITY: none of the names is there') && again.includes('x: revoked already') && again.includes('example/vanity: nothing to push'), again.join('\n'))
   assert.equal(git(origin, 'rev-list', '--count', 'main'), '2')
 })
 
@@ -92,12 +94,12 @@ test('revoke: a refused check commits nothing; an interrupted run is finished by
   const { hub, origin } = catalog()
   const registry = { value: { x: 7, y: 8 } }
   const { gh } = fakeGh(registry)
-  assert.throws(() => revoke({ names: ['y'], reason: 'Gone', hub }, deps(gh, () => { throw Object.assign(new Error('x'), { stdout: 'bad bytes' }) })), /the check of the catalog refuses; nothing is committed and the files are restored.*\nbad bytes/s)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['y'], reason: 'Gone', hub }, deps(gh, () => { throw Object.assign(new Error('x'), { stdout: 'bad bytes' }) })), /the check of the catalog refuses; nothing is committed and the files are restored.*\nbad bytes/s)
   assert.equal(git(origin, 'rev-list', '--count', 'main'), '1')
   assert.deepEqual(registry.value, { x: 7 }) // the gate first
   assert.equal(git(hub, 'status', '--porcelain'), '') // restored
   // the next run: y is out of the gate already, its id comes from the card
-  const out = revoke({ names: ['y'], reason: 'Gone', hub }, deps(gh))
+  const out = revoke({ catalog: SHOWCASE, names: ['y'], reason: 'Gone', hub }, deps(gh))
   assert.ok(out.includes('PUB_VANITY: none of the names is there'))
   assert.equal(JSON.parse(readFileSync(join(hub, 'revoked/y.json'), 'utf8')).repository_id, 8)
   assert.equal(git(origin, 'rev-list', '--count', 'main'), '2')
@@ -106,10 +108,10 @@ test('revoke: a refused check commits nothing; an interrupted run is finished by
   const second = catalog()
   const { gh: gh2 } = fakeGh({ value: { x: 7 } })
   const offline = { ...deps(gh2), git: (cwd, ...a) => { if (a[0] === 'push') throw new Error('network'); return git(cwd, ...a) } }
-  assert.throws(() => revoke({ names: ['x'], reason: 'Gone', hub: second.hub }, offline), /network/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['x'], reason: 'Gone', hub: second.hub }, offline), /network/)
   assert.equal(git(second.origin, 'rev-list', '--count', 'main'), '1')
-  const pushed = revoke({ names: ['x'], reason: 'Gone', hub: second.hub }, deps(gh2))
-  assert.ok(pushed.includes('x: revoked already') && pushed.includes('octolab/vanity: main pushed'), pushed.join('\n'))
+  const pushed = revoke({ catalog: SHOWCASE, names: ['x'], reason: 'Gone', hub: second.hub }, deps(gh2))
+  assert.ok(pushed.includes('x: revoked already') && pushed.includes('example/vanity: main pushed'), pushed.join('\n'))
   assert.equal(git(second.origin, 'rev-list', '--count', 'main'), '2')
 })
 
@@ -117,20 +119,20 @@ test('revoke: a dry run prints the plan with the commit message; --no-push commi
   const { hub, origin } = catalog()
   const registry = { value: { x: 7, y: 8 } }
   const { gh } = fakeGh(registry)
-  const plan = revoke({ names: ['x'], reason: 'Gone', hub, dryRun: true }, deps(gh))
+  const plan = revoke({ catalog: SHOWCASE, names: ['x'], reason: 'Gone', hub, dryRun: true }, deps(gh))
   assert.ok(plan.includes('PUB_VANITY: x removed (dry run)'), plan.join('\n'))
-  assert.ok(plan.includes('  delete cards/x/index.json') && plan.includes('  delete history/x/v1.0.0.json') && plan.includes('  write revoked/x.json'), plan.join('\n'))
+  assert.ok(plan.includes('  delete catalog/x/index.json') && plan.includes('  delete history/x/v1.0.0.json') && plan.includes('  write revoked/x.json'), plan.join('\n'))
   assert.ok(plan.some((l) => /^commit message:\n  chore\(revoke\): revoke x\n  \n  Reason: Gone\n/.test(l)), plan.join('\n'))
   assert.deepEqual(registry.value, { x: 7, y: 8 })
   assert.equal(git(hub, 'status', '--porcelain'), '')
 
-  const out = revoke({ names: ['x'], reason: 'Gone', hub, noPush: true }, deps(gh))
+  const out = revoke({ catalog: SHOWCASE, names: ['x'], reason: 'Gone', hub, noPush: true }, deps(gh))
   assert.deepEqual(registry.value, { y: 8 })
   assert.equal(git(origin, 'rev-list', '--count', 'main'), '1')
   assert.equal(git(hub, 'rev-list', '--count', 'origin/main..HEAD'), '1')
-  assert.ok(out.some((l) => /^octolab\/vanity: not pushed \(--no-push\)/.test(l)), out.join('\n'))
-  const pushed = revoke({ names: ['x'], reason: 'Gone', hub }, deps(gh))
-  assert.ok(pushed.includes('x: revoked already') && pushed.includes('octolab/vanity: main pushed'), pushed.join('\n'))
+  assert.ok(out.some((l) => /^example\/vanity: not pushed \(--no-push\)/.test(l)), out.join('\n'))
+  const pushed = revoke({ catalog: SHOWCASE, names: ['x'], reason: 'Gone', hub }, deps(gh))
+  assert.ok(pushed.includes('x: revoked already') && pushed.includes('example/vanity: main pushed'), pushed.join('\n'))
   assert.equal(git(origin, 'rev-list', '--count', 'main'), '2')
 })
 
@@ -138,7 +140,7 @@ test('revoke of foo leaves foo/bar alone; a run that stopped before its commit i
   const { hub, origin } = catalog()
   const files = {
     'modules/go.octolab.org/x/sub.json': json({ name: 'x/sub', module: 'go.octolab.org/x/sub' }),
-    'cards/x/sub/index.json': json({ schema: 1, repository_id: 9, module: 'go.octolab.org/x/sub' }),
+    'catalog/x/sub/index.json': json({ schema: 1, repository_id: 9, module: 'go.octolab.org/x/sub' }),
     'history/x/sub/v1.0.0.json': json({ tag: 'v1.0.0' }),
     'modules/go.octolab.org/p.json': json({ name: 'p', module: 'go.octolab.org/p' }),
   }
@@ -151,18 +153,18 @@ test('revoke of foo leaves foo/bar alone; a run that stopped before its commit i
   git(hub, 'push', '--quiet', 'origin', 'main')
   const registry = { value: { x: 7, 'x/sub': 9, p: 11 } }
   const { gh } = fakeGh(registry)
-  revoke({ names: ['x'], reason: 'r', hub }, deps(gh))
-  assert.ok(existsSync(join(hub, 'cards/x/sub/index.json')) && existsSync(join(hub, 'history/x/sub/v1.0.0.json')))
-  assert.ok(!existsSync(join(hub, 'cards/x/index.json')) && !existsSync(join(hub, 'history/x/v1.0.0.json')))
+  revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub }, deps(gh))
+  assert.ok(existsSync(join(hub, 'catalog/x/sub/index.json')) && existsSync(join(hub, 'history/x/sub/v1.0.0.json')))
+  assert.ok(!existsSync(join(hub, 'catalog/x/index.json')) && !existsSync(join(hub, 'history/x/v1.0.0.json')))
   assert.deepEqual(registry.value, { 'x/sub': 9, p: 11 })
 
   // p has no card: its id lives in PUB_VANITY only. The run stops after the
   // gate and the files, before the commit: the next run finishes it
   const crash = { ...deps(gh), git: (cwd, ...a) => { if (a[0] === 'commit') throw new Error('power cut'); return git(cwd, ...a) } }
-  assert.throws(() => revoke({ names: ['p'], reason: 'Private', hub }, crash), /power cut/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['p'], reason: 'Private', hub }, crash), /power cut/)
   assert.ok(!('p' in registry.value))
   assert.ok(git(hub, 'status', '--porcelain').includes('revoked/p.json'))
-  const done = revoke({ names: ['p'], reason: 'Private', hub }, deps(gh))
+  const done = revoke({ catalog: SHOWCASE, names: ['p'], reason: 'Private', hub }, deps(gh))
   assert.ok(done.includes('p: the changes of an unfinished run are committed now'), done.join('\n'))
   assert.equal(JSON.parse(git(origin, 'show', 'main:revoked/p.json')).repository_id, 11)
   assert.equal(git(hub, 'status', '--porcelain'), '')
@@ -178,11 +180,11 @@ test('revoke without --hub: a run on a temporary clone that stopped is finished 
   const registry = { value: { x: 7, y: 8, p: 11 } }
   const { gh } = fakeGh(registry, origin)
   // the check refuses: the clone is gone, PUB_VANITY is without p
-  assert.throws(() => revoke({ names: ['p'], reason: 'Private', check: 'false' }, { ...deps(gh, () => { throw new Error('refused') }) }), /the check of the catalog refuses/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['p'], reason: 'Private', check: 'false' }, { ...deps(gh, () => { throw new Error('refused') }) }), /the check of the catalog refuses/)
   assert.deepEqual(registry.value, { x: 7, y: 8 })
   assert.equal(git(origin, 'rev-list', '--count', 'main'), '2')
   // the next run clones anew: p's id comes from the saved plan
-  const out = revoke({ names: ['p'], reason: 'Private' }, deps(gh))
+  const out = revoke({ catalog: SHOWCASE, names: ['p'], reason: 'Private' }, deps(gh))
   assert.ok(out.includes('p: 0 file(s) deleted, revoked/p.json written; modules/go.octolab.org/p.json stays'), out.join('\n'))
   assert.equal(JSON.parse(git(origin, 'show', 'main:revoked/p.json')).repository_id, 11)
   assert.ok(!existsSync(join(process.env.VANITY_REVOKE_STATE, 'revoke.octolab--vanity.json')))
@@ -194,27 +196,27 @@ test('revoke: a saved plan of another name does not admit changes of this one', 
   const { gh } = fakeGh(registry)
   // x is unfinished: its plan saved, its files deleted, no commit
   const crash = { ...deps(gh), git: (cwd, ...a) => { if (a[0] === 'commit') throw new Error('power cut'); return git(cwd, ...a) } }
-  assert.throws(() => revoke({ names: ['x'], reason: 'r', hub }, crash), /power cut/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub }, crash), /power cut/)
   // a maintainer edits y's card; revoking y must not take it for a leftover
-  writeFileSync(join(hub, 'cards/y/index.json'), json({ schema: 1, repository_id: 8, module: 'go.octolab.org/y', edited: true }))
-  assert.throws(() => revoke({ names: ['y'], reason: 'r', hub }, deps(gh)), /uncommitted changes \(.*cards\/y\/index\.json/)
+  writeFileSync(join(hub, 'catalog/y/index.json'), json({ schema: 1, repository_id: 8, module: 'go.octolab.org/y', edited: true }))
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['y'], reason: 'r', hub }, deps(gh)), /uncommitted changes \(.*catalog\/y\/index\.json/)
   // nor does x's plan admit an edited file of x instead of its deletion
-  git(hub, 'checkout', '--quiet', 'HEAD', '--', 'cards/y/index.json')
-  git(hub, 'checkout', '--quiet', 'HEAD', '--', 'cards/x/index.json')
-  writeFileSync(join(hub, 'cards/x/index.json'), json({ schema: 1, repository_id: 7, edited: true }))
-  assert.throws(() => revoke({ names: ['x'], reason: 'r', hub }, deps(gh)), /uncommitted changes \(cards\/x\/index\.json\)/)
+  git(hub, 'checkout', '--quiet', 'HEAD', '--', 'catalog/y/index.json')
+  git(hub, 'checkout', '--quiet', 'HEAD', '--', 'catalog/x/index.json')
+  writeFileSync(join(hub, 'catalog/x/index.json'), json({ schema: 1, repository_id: 7, edited: true }))
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub }, deps(gh)), /uncommitted changes \(catalog\/x\/index\.json\)/)
   // a change staged in another file, its working copy back at HEAD: refused too
-  git(hub, 'rm', '--quiet', '-f', 'cards/x/index.json')
-  writeFileSync(join(hub, 'cards/y/index.json'), json({ schema: 1, repository_id: 8, module: 'go.octolab.org/y', staged: true }))
-  git(hub, 'add', 'cards/y/index.json')
-  writeFileSync(join(hub, 'cards/y/index.json'), git(hub, 'show', 'HEAD:cards/y/index.json') + '\n')
-  assert.equal(git(hub, 'diff', '--name-only', 'HEAD', '--', 'cards/y/index.json'), '')
-  assert.throws(() => revoke({ names: ['x'], reason: 'r', hub }, deps(gh)), /uncommitted changes \(cards\/y\/index\.json\)/)
-  git(hub, 'reset', '--quiet', '--', 'cards/y/index.json')
-  git(hub, 'checkout', '--quiet', 'HEAD', '--', 'cards/x/index.json')
+  git(hub, 'rm', '--quiet', '-f', 'catalog/x/index.json')
+  writeFileSync(join(hub, 'catalog/y/index.json'), json({ schema: 1, repository_id: 8, module: 'go.octolab.org/y', staged: true }))
+  git(hub, 'add', 'catalog/y/index.json')
+  writeFileSync(join(hub, 'catalog/y/index.json'), git(hub, 'show', 'HEAD:catalog/y/index.json') + '\n')
+  assert.equal(git(hub, 'diff', '--name-only', 'HEAD', '--', 'catalog/y/index.json'), '')
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub }, deps(gh)), /uncommitted changes \(catalog\/y\/index\.json\)/)
+  git(hub, 'reset', '--quiet', '--', 'catalog/y/index.json')
+  git(hub, 'checkout', '--quiet', 'HEAD', '--', 'catalog/x/index.json')
   // deleted again, the leftovers of x are finished
-  git(hub, 'rm', '--quiet', '-f', 'cards/x/index.json')
-  const out = revoke({ names: ['x'], reason: 'r', hub }, deps(gh))
+  git(hub, 'rm', '--quiet', '-f', 'catalog/x/index.json')
+  const out = revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub }, deps(gh))
   assert.ok(out.some((l) => l.startsWith('commit ')), out.join('\n'))
 })
 
@@ -222,15 +224,21 @@ test('revoke refuses an unknown name, a bad reason, a dirty checkout; a dry run 
   const { hub } = catalog()
   const registry = { value: { x: 7 } }
   const { gh } = fakeGh(registry)
-  assert.throws(() => revoke({ names: ['z'], reason: 'r', hub }, deps(gh)), /z: no entry in octolab\/vanity/)
-  assert.throws(() => revoke({ names: ['x'], reason: '', hub }, deps(gh)), /--reason is required/)
-  assert.throws(() => revoke({ names: ['X'], reason: 'r', hub }, deps(gh)), /not a name of the catalog/)
-  const dry = revoke({ names: ['x'], reason: 'r', hub, dryRun: true }, deps(gh))
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['z'], reason: 'r', hub }, deps(gh)), /z: no entry in example\/vanity/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['x'], reason: '', hub }, deps(gh)), /--reason is required/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['X'], reason: 'r', hub }, deps(gh)), /not a name of the catalog/)
+  const dry = revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub, dryRun: true }, deps(gh))
   assert.ok(dry.includes('dry run: nothing written, nothing pushed'))
   assert.deepEqual(registry.value, { x: 7 })
-  assert.ok(existsSync(join(hub, 'cards/x/index.json')) && !existsSync(join(hub, 'revoked')))
-  writeFileSync(join(hub, 'cards/x/index.json'), '{}\n')
-  assert.throws(() => revoke({ names: ['x'], reason: 'r', hub }, deps(gh)), /uncommitted changes/)
+  assert.ok(existsSync(join(hub, 'catalog/x/index.json')) && !existsSync(join(hub, 'revoked')))
+  writeFileSync(join(hub, 'catalog/x/index.json'), '{}\n')
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub }, deps(gh)), /uncommitted changes/)
+})
+
+test('revoke names no showcase of its own: --catalog is required', () => {
+  for (const catalog of [undefined, '', 'vanity', 'a/b/c']) {
+    assert.throws(() => revoke({ catalog, names: ['x'], reason: 'r' }, {}), /--catalog is required: owner\/name of the vanity showcase/, String(catalog))
+  }
 })
 
 test('isCatalog admits the catalog on github.com by https or ssh, nothing else', () => {
@@ -244,12 +252,12 @@ test('revoke refuses a checkout whose origin fetches from or pushes to another r
   const { gh, calls } = fakeGh(registry)
   const head = git(hub, 'rev-parse', 'HEAD')
   git(hub, 'remote', 'set-url', '--push', 'origin', 'https://github.com/someone/vanity.git')
-  assert.throws(() => revoke({ names: ['x'], reason: 'r', hub }, deps(gh)), /origin pushes to https:\/\/github\.com\/someone\/vanity\.git, not octolab\/vanity on github\.com; nothing changed/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub }, deps(gh)), /origin pushes to https:\/\/github\.com\/someone\/vanity\.git, not example\/vanity on github\.com; nothing changed/)
   const other = catalog()
   git(hub, 'remote', 'set-url', 'origin', other.origin)
   git(hub, 'remote', 'set-url', '--push', 'origin', other.origin)
   ORIGINS.delete(other.origin)
-  assert.throws(() => revoke({ names: ['x'], reason: 'r', hub, dryRun: true }, deps(gh)), /origin fetches from .*, not octolab\/vanity/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub, dryRun: true }, deps(gh)), /origin fetches from .*, not example\/vanity/)
   assert.deepEqual(calls, [])
   assert.deepEqual(registry.value, { x: 7 })
   assert.equal(git(hub, 'rev-parse', 'HEAD'), head)
@@ -259,11 +267,11 @@ test('revoke refuses commits ahead of origin that are not a revocation of these 
   const { hub } = catalog()
   const registry = { value: { x: 7, y: 8 } }
   const { gh } = fakeGh(registry)
-  writeFileSync(join(hub, 'cards/y/index.json'), json({ schema: 1, repository_id: 8, module: 'go.octolab.org/y', note: 'local' }))
+  writeFileSync(join(hub, 'catalog/y/index.json'), json({ schema: 1, repository_id: 8, module: 'go.octolab.org/y', note: 'local' }))
   git(hub, 'commit', '--quiet', '-am', 'chore(revoke): revoke y')
-  assert.throws(() => revoke({ names: ['x'], reason: 'r', hub }, deps(gh)), /1 commit\(s\) ahead of origin that are not a revocation of these names/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub }, deps(gh)), /1 commit\(s\) ahead of origin that are not a revocation of these names/)
   // the subject of a revocation of y, but an edit of its card, not a deletion
-  assert.throws(() => revoke({ names: ['y'], reason: 'r', hub }, deps(gh)), /1 commit\(s\) ahead of origin that are not a revocation of these names/)
+  assert.throws(() => revoke({ catalog: SHOWCASE, names: ['y'], reason: 'r', hub }, deps(gh)), /1 commit\(s\) ahead of origin that are not a revocation of these names/)
   assert.deepEqual(registry.value, { x: 7, y: 8 })
 })
 
@@ -271,7 +279,7 @@ test('a dry run neither fetches nor merges: the checkout stays where it was', ()
   const { hub, origin, root } = catalog()
   const other = join(root, 'other')
   git(root, 'clone', '--quiet', origin, other)
-  writeFileSync(join(other, 'cards/y/thumb.png'), 'png')
+  writeFileSync(join(other, 'catalog/y/thumb.png'), 'png')
   git(other, 'add', '-A')
   git(other, 'commit', '--quiet', '-m', 'thumb of y')
   git(other, 'push', '--quiet', 'origin', 'main')
@@ -279,7 +287,7 @@ test('a dry run neither fetches nor merges: the checkout stays where it was', ()
   const { gh } = fakeGh(registry)
   const head = git(hub, 'rev-parse', 'HEAD')
   const tracked = git(hub, 'rev-parse', 'origin/main')
-  const dry = revoke({ names: ['x'], reason: 'r', hub, dryRun: true }, deps(gh))
+  const dry = revoke({ catalog: SHOWCASE, names: ['x'], reason: 'r', hub, dryRun: true }, deps(gh))
   assert.ok(dry.some((l) => l.endsWith('read as it is, not fetched')), dry.join('\n'))
   assert.equal(git(hub, 'rev-parse', 'HEAD'), head)
   assert.equal(git(hub, 'rev-parse', 'origin/main'), tracked)

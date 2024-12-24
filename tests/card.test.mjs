@@ -1,6 +1,6 @@
 // The gate and the card of a publication: PUB_VANITY admits the module
 // before anything is written, and the release writes the module's card
-// cards/<name>/index.json, with its picture, in the commit of its entry.
+// catalog/<name>/index.json, with its picture, in the commit of its entry.
 
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -14,8 +14,8 @@ import { decide, registration, registryOf } from '../scripts/gate.mjs'
 import { publish } from '../scripts/publish.mjs'
 import { CATALOG, DESCRIPTION, FakeGitHub, HOMEPAGE, MODULE, SOURCE, SOURCE_ID, entry, makeRepo, png } from './fake.mjs'
 
-const CARD = 'cards/fixture/index.json'
-const PICTURE = 'cards/fixture/thumb.png'
+const CARD = 'catalog/fixture/index.json'
+const PICTURE = 'catalog/fixture/thumb.png'
 
 // release makes a checkout of the fixture with a picture of the given bytes
 // (none when null) and a file that makes its commit differ.
@@ -38,7 +38,7 @@ function setup({ registry, metadata, ...opts } = {}) {
   const run = (repo, tag, more = {}) => {
     gh.tagRelease(tag, repo.sha)
     return publish(
-      { workspace: repo.dir, sourceTag: tag, callerRepository: SOURCE, catalog: CATALOG, packages: 'auto', publisher: 'octomation/vanity-action@v0.2.0', ...opts, ...more },
+      { workspace: repo.dir, sourceTag: tag, callerRepository: SOURCE, catalog: CATALOG, packages: 'auto', writtenBy: 'octomation/vanity-action@v0.2.0', ...opts, ...more },
       deps,
     )
   }
@@ -65,6 +65,7 @@ test('the card comes with the entry, in the same commit, in canonical bytes', as
   const card = JSON.parse(head.files[CARD])
   assert.deepEqual(card, {
     schema: 1,
+    type: 'vanity',
     profile: 'published',
     repository_id: SOURCE_ID,
     repository: SOURCE,
@@ -73,7 +74,7 @@ test('the card comes with the entry, in the same commit, in canonical bytes', as
     published_at: '2026-12-01T10:00:00Z',
     slogan: 'First light',
     links: { release: `https://github.com/${SOURCE}/releases/tag/v1.0.0` },
-    publisher: 'octomation/vanity-action@v0.2.0',
+    written_by: 'octomation/vanity-action@v0.2.0',
     project: {
       name: 'fixture',
       title: 'Fixture',
@@ -90,21 +91,25 @@ test('the card comes with the entry, in the same commit, in canonical bytes', as
       upstream: null,
       license: 'MIT',
     },
+    neighbors: [],
     thumb: 'thumb.png',
     module: MODULE,
     main_packages: [`${MODULE}/cmd/tool`],
     // the packages of the entry of the same commit, full paths
     packages: JSON.parse(head.files[`modules/${MODULE}.json`]).packages.map((p) => `${MODULE}${p}`),
-    link: { url: `https://${MODULE}/`, install: [{ id: 'go-install', command: `go install ${MODULE}/cmd/tool@v1.0.0` }] },
   })
   assert.equal(card.packages[0], MODULE)
   assert.ok(card.packages.includes(`${MODULE}/cmd/tool`))
-  // the file of the version installs exactly that version, as the card does
-  assert.deepEqual(JSON.parse(head.files['history/fixture/v1.0.0.json']).install, card.link.install)
+  // the file of the version says what the card says of the release, and no
+  // command: Hugs makes them
+  const version = JSON.parse(head.files['history/fixture/v1.0.0.json'])
+  assert.deepEqual(Object.keys(version), ['schema', 'type', 'profile', 'repository_id', 'tag', 'sha', 'published_at', 'listed_at', 'slogan', 'links', 'notes', 'written_by', 'module', 'main_packages'])
+  assert.equal(version.notes, null)
+  assert.deepEqual(version.main_packages, card.main_packages)
   assert.equal(head.files[CARD], canonical(card))
   assert.match(head.files[CARD], /"emoji": "\\ud83e\\uddea"/)
   assert.ok(png().equals(head.files[PICTURE]))
-  assert.match(head.message, /^Card: cards\/fixture\/index\.json with cards\/fixture\/thumb\.png$/m)
+  assert.match(head.message, /^Card: catalog\/fixture\/index\.json with catalog\/fixture\/thumb\.png$/m)
   // the only warning: no links of the neighbours were given
   assert.deepEqual(warnings, ['links: none given; the card has no neighbors'])
 })
@@ -219,10 +224,10 @@ test('a card that fails the schema writes nothing', async () => {
   const head = gh.head().oid
   await assert.rejects(
     publish(
-      { workspace: repo.dir, sourceTag: 'v1.0.0', callerRepository: SOURCE, catalog: CATALOG, publisher: 'not a publisher' },
+      { workspace: repo.dir, sourceTag: 'v1.0.0', callerRepository: SOURCE, catalog: CATALOG, writtenBy: 'not a publisher' },
       gh.clients(),
     ),
-    /the card does not pass schema\/vanity\.cue:\n.*publisher/s,
+    /the card does not pass #VanityRecord of the contract:\n.*written_by/s,
   )
   assert.equal(gh.head().oid, head)
   assert.equal(gh.calls.graphql, 0)
@@ -283,10 +288,10 @@ test('a repository id that differs from the workflow\'s is refused; the catalog 
 
 test('the card of a name is its own directory, not a nested name\'s', async () => {
   const { gh, run } = setup()
-  gh.push({ ...gh.head().files, 'cards/fixture/nested/thumb.png': png(), 'cards/fixture/notes.md': 'kept' }, 'other files')
+  gh.push({ ...gh.head().files, 'catalog/fixture/nested/thumb.png': png(), 'catalog/fixture/notes.md': 'kept' }, 'other files')
   await run(release(null), 'v1.0.0')
-  assert.ok(gh.head().files['cards/fixture/nested/thumb.png'])
-  assert.equal(gh.head().files['cards/fixture/notes.md'], 'kept')
+  assert.ok(gh.head().files['catalog/fixture/nested/thumb.png'])
+  assert.equal(gh.head().files['catalog/fixture/notes.md'], 'kept')
 })
 
 // --- units ---------------------------------------------------------------------------
@@ -312,30 +317,31 @@ test('registration admits a name with segments, quoted for the shell', () => {
   )
 })
 
-test('the schema takes the cards the action writes and refuses broken ones', async () => {
+test('the contract takes the cards the action writes and refuses broken ones', async () => {
   const cue = await ensureCue()
   const core = {
     repository_id: 5, repository: 'octopot/tablo', tag: 'v1.2.3', sha: 'a'.repeat(40), published_at: null, slogan: null, links: { release: null },
     project: { title: null, about: 'A table.', description: null, emoji: '🗂️', url: null, kind: null, theme: null, family: null, status: 'active', archived: false, fork: false, upstream: null, license: null },
     thumb: null,
   }
-  const card = cardOf({ core, profile: 'published', publisher: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: [], packages: ['', '/api'] })
+  const card = cardOf({ core, profile: 'published', writtenBy: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: [], packages: ['', '/api'] })
   assert.deepEqual(card.packages, ['go.octolab.org/ecosystem/tablo', 'go.octolab.org/ecosystem/tablo/api'])
-  assert.deepEqual(card.link, { url: 'https://go.octolab.org/ecosystem/tablo/', install: [{ id: 'go-get', command: 'go get go.octolab.org/ecosystem/tablo@v1.2.3' }] })
-  assert.deepEqual(vet(cue, canonical(card)), [])
-  // a command: go install of each package main, at the card's tag
-  const tool = cardOf({ core, profile: 'published', publisher: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: ['go.octolab.org/ecosystem/tablo/cmd/a', 'go.octolab.org/ecosystem/tablo/cmd/b'], packages: ['', '/cmd/a', '/cmd/b'] })
-  assert.deepEqual(tool.link.install.map((c) => c.command), ['go install go.octolab.org/ecosystem/tablo/cmd/a@v1.2.3', 'go install go.octolab.org/ecosystem/tablo/cmd/b@v1.2.3'])
-  assert.deepEqual(vet(cue, canonical(tool)), [])
-  // a card of no version installs the latest
-  const seed = cardOf({ core: { ...core, tag: null, sha: null }, profile: 'derived', publisher: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: [], packages: [''] })
-  assert.equal(seed.link.install[0].command, 'go get go.octolab.org/ecosystem/tablo@latest')
-  assert.deepEqual(vet(cue, canonical(seed)), [])
-  const { link, ...noLink } = card
+  assert.deepEqual(card.neighbors, [])
+  assert.deepEqual(vet(cue, canonical(card), '#VanityRecord'), [])
+  // the packages main a user installs
+  const tool = cardOf({ core, profile: 'published', writtenBy: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: ['go.octolab.org/ecosystem/tablo/cmd/a', 'go.octolab.org/ecosystem/tablo/cmd/b'], packages: ['', '/cmd/a', '/cmd/b'] })
+  assert.deepEqual(vet(cue, canonical(tool), '#VanityRecord'), [])
+  // a card of no version
+  const seed = cardOf({ core: { ...core, tag: null, sha: null }, profile: 'derived', writtenBy: 'octomation/vanity-action@v0.2.0', name: 'ecosystem/tablo', module: 'go.octolab.org/ecosystem/tablo', mainPackages: [], packages: [''] })
+  assert.deepEqual(vet(cue, canonical(seed), '#VanityRecord'), [])
+  // any host: the contract names none, the site of the showcase does
+  const elsewhere = cardOf({ core, profile: 'published', writtenBy: 'manual', name: 'rocket', module: 'go.example.org/rocket', mainPackages: [], packages: [''] })
+  assert.deepEqual(vet(cue, canonical(elsewhere), '#VanityRecord'), [])
   const { packages, ...noPackages } = card
+  const { neighbors, ...noNeighbors } = card
   for (const broken of [
     { ...card, project: { ...card.project, name: 'Tablo' } },
-    { ...card, module: 'example.com/tablo' },
+    { ...card, module: 'tablo' },
     { ...card, tag: 'v1.2.3-rc.1' },
     { ...card, project: { ...card.project, about: 'two  spaces' } },
     { ...card, project: { ...card.project, kind: 'Tool' } },
@@ -344,22 +350,19 @@ test('the schema takes the cards the action writes and refuses broken ones', asy
     { ...card, icon: 'icon.svg' },
     { ...card, main_packages: ['go.octolab.org/ecosystem/tablo/internal/gen'] },
     { ...card, extra: true },
-    noLink,
+    { ...card, type: 'brew' },
+    { ...card, written_by: 'octomation/vanity-action' },
+    { ...card, publisher: 'octomation/vanity-action@v0.2.0' },
+    { ...card, link: { url: 'https://go.octolab.org/ecosystem/tablo/', install: [] } },
     noPackages,
-    { ...card, link: { ...card.link, url: 'https://go.octolab.org/other/' } },
-    { ...card, link: { ...card.link, install: [{ id: 'go-get', command: 'go get go.octolab.org/ecosystem/tablo@latest' }] } },
-    { ...card, link: { ...card.link, install: [{ id: 'go-get', command: 'go get go.octolab.org/ecosystem/tablo@v1.2.3; rm -rf ~' }] } },
-    { ...card, link: { ...card.link, install: [{ id: 'go-install', command: 'go install go.octolab.org/ecosystem/tablo@v1.2.3' }] } },
-    { ...card, link: { ...card.link, install: [] } },
-    { ...card, link: { ...card.link, life: [] } },
-    { ...seed, link: card.link },
-    { ...tool, link: { ...tool.link, install: tool.link.install.slice(1) } },
+    noNeighbors,
+    { ...card, neighbors: [{ type: 'brew', showcase: 'octolab/homebrew-tap', name: 'tablo', tag: 'v1.2.3' }] },
     { ...card, packages: ['go.octolab.org/ecosystem/tablo/api'] },
     { ...card, packages: ['go.octolab.org/ecosystem/tablo/api', 'go.octolab.org/ecosystem/tablo'] },
     { ...card, packages: ['go.octolab.org/ecosystem/tablo', 'go.octolab.org/other'] },
     { ...card, packages: ['go.octolab.org/ecosystem/tablo', 'go.octolab.org/ecosystem/tablo'] },
   ]) {
-    assert.notDeepEqual(vet(cue, canonical(broken)), [], JSON.stringify(broken))
+    assert.notDeepEqual(vet(cue, canonical(broken), '#VanityRecord'), [], JSON.stringify(broken))
   }
 })
 

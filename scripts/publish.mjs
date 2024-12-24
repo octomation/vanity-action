@@ -1,17 +1,21 @@
-// Publishes a module's release into the catalog the caller names: one entry
-// modules/<module path>.json and the module's card cards/<name>/index.json
-// (with thumb.png next to it) written in one GitHub-signed commit on main,
-// and one lightweight tag <name>--vX.Y.Z on that commit, once the catalog's
-// PUB_VANITY admits the module. No clone, no branch, nothing else. See
-// README.md for the contract.
+// Publishes a module's release into the showcase the caller names: one entry
+// modules/<module path>.json, the module's card catalog/<name>/index.json
+// (with thumb.png next to it) and the file of its version
+// history/<name>/<tag>.json, written in one GitHub-signed commit on main,
+// and one lightweight tag <name>--vX.Y.Z on that commit, once hugs.json of
+// the showcase takes the records of this action and its PUB_VANITY admits
+// the module. No clone, no branch, nothing else. See README.md for the
+// contract.
 
-import { packagesOf } from './address.mjs'
-import { canonical, card as cardOf, cardDir, cardPath, mainPackagesOf, picturePath } from './card.mjs'
+import { readFileSync } from 'node:fs'
+
+import { canonical, card as cardOf, cardDir, cardPath, mainPackagesOf, packagesOf, picturePath } from './card.mjs'
 import { coreOf } from './core.mjs'
 import { historyDir, historyOf, historyPath, utcSecond } from './history.mjs'
-import { neighborsOf } from './neighbors.mjs'
+import { neighborsOf } from './link.mjs'
 import { ensureCue } from './cue.mjs'
 import { vet } from './schema.mjs'
+import { inHost, readShowcase } from './showcase.mjs'
 import { report } from './describe.mjs'
 import { admitted } from './gate.mjs'
 import { client, encodePath, repositoryMetadata } from './github.mjs'
@@ -38,9 +42,9 @@ import {
 } from './entry.mjs'
 
 export const ATTEMPTS = 5
-// The OctoLab Releaser App: the only author whose earlier publication a run
-// tags without writing it (contract: identity fixed by the API).
-export const RELEASER = { login: 'octolab-releaser[bot]', id: 336882174 }
+// written_by of the records when the caller names no writer: this action at
+// the version of its package.json
+const WRITER = `octomation/vanity-action@v${JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version}`
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const refuse = (message) => {
@@ -79,7 +83,7 @@ async function headOf(rest, catalog) {
 
 // catalogState reads main: its head, every file under modules/, and the
 // files of the module's card directory (its own files, not those of a
-// nested name such as cards/<name>/<segment>/). Anything else under cards/
+// nested name such as catalog/<name>/<segment>/). Anything else under catalog/
 // is not the action's business.
 async function catalogState(rest, catalog, blobs, name) {
   const oid = await headOf(rest, catalog)
@@ -165,8 +169,7 @@ async function publication(rest, catalog, module, version, head) {
     for (const c of commits || []) {
       const e = await entryAt(rest, catalog, module, c.sha)
       if (e?.version === version) {
-        const releaser = c.author?.type === 'Bot' && c.author?.login === RELEASER.login && c.author?.id === RELEASER.id
-        found = { sha: c.sha, entry: e, verified: !!c.commit?.verification?.verified, releaser }
+        found = { sha: c.sha, entry: e, verified: !!c.commit?.verification?.verified }
       } else if (found) {
         return found
       }
@@ -207,7 +210,6 @@ async function createTag(rest, catalog, tag, oid, module, same) {
   return existing
 }
 
-const HOST = 'go.octolab.org'
 const sameRepository = (a, b) => a.toLowerCase() === b.toLowerCase()
 
 const isStale = (err) =>
@@ -247,7 +249,7 @@ export function diff(before, after) {
 
 // publish runs one publication. opts: workspace, token, githubToken,
 // sourceTag, sourceSha, callerRepository, repositoryId, catalog, name,
-// packages, dryRun, publisher. deps replace the API clients, the listing of
+// packages, links, dryRun, writtenBy. deps replace the API clients, the listing of
 // the module and the files of the commit, cue, logging and waiting in tests
 // and in the offline mode.
 export async function publish(opts, deps = {}) {
@@ -307,8 +309,13 @@ export async function publish(opts, deps = {}) {
     log('decision: skip')
     return { decision: 'skip', changed: false, module: local.module, 'entry-path': '', 'catalog-commit': '', 'catalog-tag': '', 'card-path': '' }
   }
-  if (local.module !== HOST && !local.module.startsWith(`${HOST}/`)) {
-    return skip(`${local.module} is not a ${HOST} module: nothing to publish. Remove the vanity job, or declare a ${HOST} module path in go.mod.`)
+  // the showcase, before anything is decided: hugs.json names its type, the
+  // contract it accepts and its site, whose host is the host of its modules
+  const showcase = deps.showcase || (await readShowcase(cat.rest, catalog))
+  if (showcase.problem) refuse(showcase.problem)
+  const host = showcase.host
+  if (!inHost(local.module, host)) {
+    return skip(`${local.module} is not a module of ${host}, the site of ${catalog}: nothing to publish. Remove the vanity job, or declare a ${host} module path in go.mod.`)
   }
   if (meta.template) {
     const claimed = await entryAt(cat.rest, catalog, local.module, 'main')
@@ -372,8 +379,10 @@ export async function publish(opts, deps = {}) {
   // of the release and the fields of the channel. A
   // module that is not public gets none: the catalog is public.
   const public_ = meta.visibility === 'public'
-  // the links of the neighbours: never a reason to refuse
-  const neighbors = public_ ? neighborsOf(opts.links, (m) => warn(m)) : null
+  // the links of the neighbours, checked by the contract before anything is
+  // written: a link of unknown form or a second channel of one type and
+  // showcase refuses, the link to this showcase is dropped
+  const neighbors = public_ ? await neighborsOf(opts.links, catalog, { cue: deps.cue, vetMany: deps.vetMany, warn, notice }) : []
   if (!public_) log(`${caller} is ${meta.visibility}: the catalog is public, the module gets an entry and no card`)
   let built = null
   let release_ = null
@@ -392,13 +401,13 @@ export async function publish(opts, deps = {}) {
       release_ = { core, files }
     }
     const { core, files } = release_
-    const record = cardOf({ core, profile: 'published', publisher: opts.publisher || 'octomation/vanity-action', name, module: entry.module, mainPackages: mainPackagesOf(entry.module, local.mains || []), packages, neighbors })
+    const record = cardOf({ core, profile: 'published', writtenBy: opts.writtenBy || WRITER, name, module: entry.module, mainPackages: mainPackagesOf(entry.module, local.mains || []), packages, neighbors })
     const bytes = canonical(record)
-    // the schema, before anything is written: the card the catalog's site
-    // reads is never unchecked
+    // the contract, before anything is written: the card the showcase's
+    // site reads is never unchecked
     const cue = deps.cue || (await ensureCue())
-    const problems = (deps.vet || vet)(cue, bytes, '#Card')
-    if (problems.length) refuse(`the card does not pass schema/vanity.cue:\n${problems.join('\n')}`)
+    const problems = (deps.vet || vet)(cue, bytes, '#VanityRecord')
+    if (problems.length) refuse(`the card does not pass #VanityRecord of the contract:\n${problems.join('\n')}`)
     built = { card: record, bytes: Buffer.from(bytes), thumb: core.thumb ? files.thumb : null }
     return built
   }
@@ -523,12 +532,11 @@ export async function publish(opts, deps = {}) {
         const other = JSON.parse(Buffer.from(b).toString('utf8'))
         if (other.repository_id !== c.repository_id) refuse(`${p} belongs to repository ${other.repository_id}, this release to ${c.repository_id}; the versions of ${name} stay with their repository: a maintainer revokes the name or the module takes another one`)
       }
-      const listedAt = held ? held.listed_at : tagged ? await dateOf(tagged) : now()
+      const listedAt = held ? (held.listed_at ?? null) : tagged ? await dateOf(tagged) : now()
       const h = historyOf(c, { listedAt })
-      if (held?.listed_at === undefined && held) delete h.listed_at
       const bytes = Buffer.from(canonical(h))
-      const problems = (deps.vet || vet)(deps.cue || (await ensureCue()), bytes, '#History')
-      if (problems.length) refuse(`${hpath} does not pass schema/vanity.cue:\n${problems.join('\n')}`)
+      const problems = (deps.vet || vet)(deps.cue || (await ensureCue()), bytes, '#VanityVersion')
+      if (problems.length) refuse(`${hpath} does not pass #VanityVersion of the contract:\n${problems.join('\n')}`)
       return bytes
     }
 
@@ -578,8 +586,11 @@ export async function publish(opts, deps = {}) {
       const bytes = format(entry)
       const files = new Map(state.files)
       files.set(path, Buffer.from(bytes))
-      const errors = checkCatalog(files)
+      const errors = checkCatalog(files, host)
       if (errors.length) refuse(`the catalog with this entry is invalid: ${errors.join('; ')}`)
+      // the contract, before anything is written: the entry is #VanityEntry
+      const problems = (deps.vet || vet)(deps.cue || (await ensureCue()), bytes, '#VanityEntry')
+      if (problems.length) refuse(`${path} does not pass #VanityEntry of the contract:\n${problems.join('\n')}`)
       base.progress = catalogProgress(files).text
       log(`${base.progress}${opts.dryRun ? ' (with this release)' : ''}`)
       put(path, Buffer.from(bytes), raw)
@@ -621,7 +632,7 @@ export async function publish(opts, deps = {}) {
       const h = c?.tag && c.tag === e?.version ? after(historyPath(name, c.tag)) : null
       if (c && h) {
         const want = historyOf(c, {})
-        const differ = ['profile', 'repository_id', 'tag', 'sha', 'published_at', 'slogan', 'links', 'notes', 'publisher', 'module', 'main_packages', 'install'].filter((k) => JSON.stringify(k === 'links' ? { release: h.links?.release } : h[k]) !== JSON.stringify(want[k]))
+        const differ = ['profile', 'repository_id', 'tag', 'sha', 'published_at', 'slogan', 'links', 'notes', 'written_by', 'module', 'main_packages'].filter((k) => JSON.stringify(k === 'links' ? { release: h.links?.release } : h[k]) !== JSON.stringify(want[k]))
         if (differ.length) refuse(`${historyPath(name, c.tag)} would differ from ${cardPath(name)} in ${differ.join(', ')}; a maintainer has to look at it`)
       }
     }
@@ -653,7 +664,7 @@ export async function publish(opts, deps = {}) {
               `Scope: ${packages}`,
               public_ ? (order >= 0 ? `Card: ${cpath}${built?.thumb ? ` with ${picturePath(name)}` : ''}` : 'Card: unchanged, an older version') : 'Card: none, the module is not public',
               ...(public_ ? [`History: ${hpath}`] : []),
-              `Publisher: ${opts.publisher || 'octomation/vanity-action'}`,
+              `Written-by: ${opts.writtenBy || WRITER}`,
             ].join('\n'),
           },
           expectedHeadOid: state.oid,

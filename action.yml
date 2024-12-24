@@ -1,14 +1,16 @@
 name: OctoLab vanity
 description: >-
-  Writes a Go module's records into the catalog the caller names, such as
-  octolab/vanity behind go.octolab.org: the entry modules/<module path>.json
-  the card cards/<name>/index.json and the version file
+  Writes the facts of a Go module into the vanity showcase of Hugs the
+  caller names, by contract 1 of Hugs: the entry modules/<module path>.json,
+  the card catalog/<name>/index.json and the version file
   history/<name>/<tag>.json. check runs in CI and before the tag on the
-  working copy; link gives the neighbouring hubs the module's link; publish
-  runs on a released tag, once the catalog's PUB_VANITY admits the module,
+  working copy; link gives the other channels of the release the module's
+  facts; publish runs on a released tag, once the showcase's hugs.json names
+  it a vanity showcase of the contract and its PUB_VANITY admits the module,
   and adds the catalog tag <name>--vX.Y.Z to a new version. Published again
   on the same tag, it rewrites the card from what GitHub tells now; on an
-  older tag, only that version's file of history.
+  older tag, only that version's file. The site of the showcase makes the
+  pages and the commands; the action writes none.
 author: OctoLab
 
 branding:
@@ -20,9 +22,9 @@ inputs:
     description: >-
       check (in CI and before the tag, on the working copy: print the entry,
       a preview of the card and the axes it reads, without the fields of the
-      release, profile and publisher; refuse what the release would publish
-      wrong), link (the link this catalog gives the neighbouring hubs for
-      the tag, into link-file) or publish (on a released tag: the first
+      release, profile, written_by and neighbors; refuse what the release
+      would publish wrong), link (the facts of the module at the tag for the
+      showcase, #VanityRef of the contract, into link-file) or publish (on a released tag: the first
       publication of a version, the same version published again, or an
       older version's file of history).
     required: false
@@ -45,8 +47,11 @@ inputs:
   # --- the run: where, with what, which release ----------------------------------
   catalog-repository:
     description: >-
-      check, publish. The catalog repository, owner/name, e.g.
-      octolab/vanity. Required: the workflow names its catalog.
+      check, link, publish. The vanity showcase, owner/name, e.g.
+      example/vanity: a repository with hugs.json of the type vanity at its
+      root. Required: the workflow names its showcase. publish reads its
+      hugs.json first and refuses a repository that is no vanity showcase
+      of the contract; a module outside the host of its site is skipped.
     required: false
   token:
     description: >-
@@ -69,16 +74,19 @@ inputs:
     required: false
   links:
     description: >-
-      publish. The links of the neighbouring hubs, the JSON object the links
-      job of cd.hub.yml merges, { <channel>: <link> }. The card keeps the
-      declared neighbours brew, changelog, install and skills, cut to their
-      declared fields; empty or invalid, the card has no neighbors and a
-      warning says why. It never fails the publication.
+      publish. The facts of the other channels of the release, the JSON
+      array the links job of cd.hub.yml merges from .hub-links/*.json, each
+      element the ref of one channel (#Neighbor of the contract). The card
+      keeps them as its neighbors, in their order; the link to this showcase
+      itself is dropped. A link of a form the contract does not know, or a
+      second link of one type and showcase, refuses the publication; empty,
+      the card has no neighbors and a warning says so.
     required: false
   link-file:
     description: >-
-      link. The file the link goes to, .hub-links/vanity.json in cd.hub.yml;
-      no link, no file.
+      link. The file the ref goes to, .hub-links/<channel>.json in
+      cd.hub.yml, .hub-links/vanity.json by default of the template; no
+      link, no file.
     required: false
   source-sha:
     description: publish. Optional commit the workflow released; must equal the checked out commit.
@@ -101,8 +109,9 @@ outputs:
       without a catalog tag), unchanged (published again and nothing
       changed: no commit), history (a tag older than the catalog's current
       version: its file of history only), skip (a prerelease, or a release
-      marked a draft or a prerelease, a module outside go.octolab.org, or a
-      template's module in a project generated from it). check: pass or
+      marked a draft or a prerelease, a module outside the host of the site
+      of the showcase, or a template's module in a project generated from
+      it). check: pass or
       refuse. link: link or none.
   changed:
     description: check, link, publish. Whether this run wrote a catalog commit; always false for check and link.
@@ -113,15 +122,15 @@ outputs:
   history-path:
     description: publish. Path of the version file this run wrote or kept, history/<name>/<tag>.json; empty for a module that is not public.
   link:
-    description: link. The link, one JSON object; empty when there is none.
+    description: link. The ref of the module, one JSON object of #VanityRef; empty when there is none.
   card-path:
-    description: check, publish. Path of the module's card that this run wrote, or would write, cards/<name>/index.json; empty for a module that is not public.
+    description: check, publish. Path of the module's card that this run wrote, or would write, catalog/<name>/index.json; empty for a module that is not public.
   entry-path:
     description: check, publish. Path of the entry in the catalog, modules/<module path>.json.
   module:
-    description: check, link, publish. Module path, e.g. go.octolab.org/toolset/indexit.
+    description: check, link, publish. Module path, e.g. go.example.org/rocket.
   name:
-    description: check, publish. Short name of the module in the catalog.
+    description: check, publish. Short name of the module in the showcase.
 
 runs:
   using: node24

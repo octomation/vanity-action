@@ -56,7 +56,7 @@ export async function target() {
   let files = hubFiles({ state: 'target' })
   const runs = []
   for (const [name, repository, tag] of PUBLISHED) {
-    const card = JSON.parse(files[`cards/${name}/index.json`])
+    const card = JSON.parse(files[`catalog/${name}/index.json`])
     const rest = { ...files }
     delete rest[`modules/${card.module}.json`]
     const r = await runPublish({ files: rest, repository, tag })

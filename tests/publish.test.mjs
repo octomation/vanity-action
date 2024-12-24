@@ -15,7 +15,7 @@ const PATH = `modules/${MODULE}.json`
 function setup({ tag = 'v1.0.0', metadata, entries, registry, dir = repo.dir, sha = repo.sha, ...opts } = {}) {
   const gh = new FakeGitHub({ metadata, entries, registry })
   gh.tagRelease(tag, sha)
-  const options = { workspace: dir, sourceTag: tag, callerRepository: SOURCE, catalog: CATALOG, packages: 'auto', publisher: 'octomation/vanity-action@v0.1.0', ...opts }
+  const options = { workspace: dir, sourceTag: tag, callerRepository: SOURCE, catalog: CATALOG, packages: 'auto', writtenBy: 'octomation/vanity-action@v0.1.0', ...opts }
   const run = (more = {}) => publish({ ...options, ...more }, gh.clients())
   return { gh, run, options }
 }
@@ -35,7 +35,7 @@ test('first publication writes the entry in one commit and tags it', async () =>
   assert.equal(gh.head().files['modules/go.octolab.org.json'], format(ROOT_ENTRY))
   assert.equal(
     gh.head().message,
-    `chore(fixture): publish v1.0.0\n\nSource: ${SOURCE}@${repo.sha} (v1.0.0)\nModule: ${MODULE}\nScope: all (${FIXTURE_PACKAGES.length} packages)\nCard: cards/fixture/index.json\nHistory: history/fixture/v1.0.0.json\nPublisher: octomation/vanity-action@v0.1.0`,
+    `chore(fixture): publish v1.0.0\n\nSource: ${SOURCE}@${repo.sha} (v1.0.0)\nModule: ${MODULE}\nScope: all (${FIXTURE_PACKAGES.length} packages)\nCard: catalog/fixture/index.json\nHistory: history/fixture/v1.0.0.json\nWritten-by: octomation/vanity-action@v0.1.0`,
   )
   assert.equal(gh.calls.graphql, 1)
 })
@@ -194,7 +194,7 @@ test('a version on main that the Releaser did not write is republished, never ta
   const { gh, run } = setup({ entries: [ROOT_ENTRY, entry({ version: 'v1.0.0', commit: repo.sha })] })
   const out = await run()
   assert.equal(out.decision, 'publish')
-  assert.ok(gh.head().files['cards/fixture/index.json'] && gh.head().files['history/fixture/v1.0.0.json'])
+  assert.ok(gh.head().files['catalog/fixture/index.json'] && gh.head().files['history/fixture/v1.0.0.json'])
   assert.deepEqual(gh.tags, {})
 })
 
@@ -324,7 +324,7 @@ test('the catalog invariants hold for the result', async () => {
 test('a tag of the same name on another module is refused', async () => {
   const { gh, run } = setup()
   const other = entry({ module: 'go.octolab.org/ecosystem/other', name: 'fixture', packages: [''], version: 'v1.0.0' })
-  gh.tags['fixture--v1.0.0'] = gh.push({ 'modules/go.octolab.org.json': format(ROOT_ENTRY), 'modules/go.octolab.org/ecosystem/other.json': format(other) }, 'other')
+  gh.tags['fixture--v1.0.0'] = gh.push({ 'hugs.json': gh.head().files['hugs.json'], 'modules/go.octolab.org.json': format(ROOT_ENTRY), 'modules/go.octolab.org/ecosystem/other.json': format(other) }, 'other')
   await assert.rejects(run(), /for another module: the name fixture belongs to another module/)
 })
 
@@ -352,7 +352,7 @@ test('with packages auto, a visibility change never fails a retry', async () => 
   // the republication reads the visibility again: the card and its history
   // leave the public catalog, the entry stays
   assert.equal((await run()).decision, 'publish')
-  assert.equal(gh.head().files['cards/fixture/index.json'], undefined)
+  assert.equal(gh.head().files['catalog/fixture/index.json'], undefined)
   assert.equal(gh.head().files['history/fixture/v1.0.0.json'], undefined)
   assert.equal(gh.entryAt('main').visibility, 'private')
   assert.equal((await run()).decision, 'unchanged')
@@ -360,7 +360,7 @@ test('with packages auto, a visibility change never fails a retry', async () => 
   gh.metadata = { ...gh.metadata, visibility: 'public' }
   assert.equal((await run()).decision, 'publish')
   assert.equal(gh.entryAt('main').visibility, 'public')
-  assert.ok(gh.head().files['cards/fixture/index.json'] && gh.head().files['history/fixture/v1.0.0.json'])
+  assert.ok(gh.head().files['catalog/fixture/index.json'] && gh.head().files['history/fixture/v1.0.0.json'])
   gh.metadata = { ...gh.metadata, visibility: 'private' }
   assert.equal((await run()).decision, 'publish')
   // an explicit scope is part of the release: root is another release
@@ -428,8 +428,8 @@ test('a name with segments publishes under a tag with segments', async () => {
   const { gh, run } = setup({ name: 'ecosystem/fixture', registry: { 'ecosystem/fixture': SOURCE_ID } })
   const out = await run()
   assert.equal(out['catalog-tag'], 'ecosystem/fixture--v1.0.0')
-  assert.equal(out['card-path'], 'cards/ecosystem/fixture/index.json')
-  assert.equal(JSON.parse(gh.head().files['cards/ecosystem/fixture/index.json']).project.name, 'ecosystem/fixture')
+  assert.equal(out['card-path'], 'catalog/ecosystem/fixture/index.json')
+  assert.equal(JSON.parse(gh.head().files['catalog/ecosystem/fixture/index.json']).project.name, 'ecosystem/fixture')
   assert.equal(gh.tags['ecosystem/fixture--v1.0.0'], gh.head().oid)
   assert.match(gh.head().message, /^chore\(ecosystem\/fixture\): publish v1\.0\.0/)
   assert.equal(gh.entryAt('main').name, 'ecosystem/fixture')
@@ -445,7 +445,7 @@ test('an entry that would render over another entry\'s package is refused before
   assert.equal(gh.calls.graphql, 0)
 })
 
-test('a module outside go.octolab.org is skipped with a warning, before the tag is checked', async () => {
+test('a module outside the host of the site of the showcase is skipped with a warning, before the tag is checked', async () => {
   const foreign = makeRepo({ edit: (dir) => writeFileSync(join(dir, 'go.mod'), 'module github.com/someone/tool\n\ngo 1.22\n') })
   const { gh, options } = setup({ dir: foreign.dir, sha: foreign.sha })
   gh.tagRelease('v1.0.0', foreign.sha, { annotated: false }) // generated projects may not sign
@@ -454,8 +454,9 @@ test('a module outside go.octolab.org is skipped with a warning, before the tag 
   assert.equal(out.decision, 'skip')
   assert.equal(out.changed, false)
   assert.equal(out.module, 'github.com/someone/tool')
-  assert.match(warnings[0], /is not a go\.octolab\.org module: nothing to publish/)
-  assert.ok(!gh.calls.rest.some((c) => c.includes('/octolab/vanity/')), 'no catalog call')
+  assert.match(warnings[0], /is not a module of go\.octolab\.org, the site of octolab\/vanity: nothing to publish/)
+  // of the catalog, only its hugs.json is read: the host comes from its site
+  assert.deepEqual(gh.calls.rest.filter((c) => c.includes('/octolab/vanity/')), ['GET /repos/octolab/vanity/contents/hugs.json?ref=main'])
   assert.ok(!gh.calls.rest.some((c) => c.includes('/git/ref/tags/')), 'no tag check')
   // a tag that is no Go version at all skips too
   const odd = await publish({ ...options, sourceTag: 'v1.0' }, { ...gh.clients(), warn: () => {} })

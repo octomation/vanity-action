@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// Revokes modules from the catalog, run by an owner of the
+// Revokes modules from a vanity showcase, run by an owner of its
 // organization through an agent, with the owner's gh:
 //
-//   node revoke.mjs <name>... --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]
+//   node revoke.mjs <name>... --catalog <owner/name> --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]
+//
+// --catalog names the showcase: the script knows none of its own.
 //
 // 1. removes the names from the organization variable PUB_VANITY (the token
 //    of gh needs the right to write the variables of the organization);
-// 2. one commit to the catalog: the card, its picture and the version files
-//    of each name are deleted; the entry modules/<module>.json stays, so the
+// 2. one commit to the catalog: the card catalog/<name>/index.json, its
+//    picture and the version files history/<name>/ of each name are deleted; the entry modules/<module>.json stays, so the
 //    import path keeps resolving for those who installed the module; the
 //    mark revoked/<name>.json says it is revoked, so the site shows no page,
 //    describe writes no derived card and publish refuses the name;
@@ -39,9 +41,9 @@ import { fileURLToPath } from 'node:url'
 
 import { resolve as resolvePin } from './pin.mjs'
 
-export const CATALOG = 'octolab/vanity'
 export const VARIABLE = 'PUB_VANITY'
-export const VERSION = 'v0.2.2'
+export const VERSION = 'v0.2.3'
+const REPOSITORY = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/
 const LINE = /^[^\u0000-\u001f\u007f]+$/
 
@@ -78,7 +80,7 @@ const writeVariable = (gh, org, registry) => gh('api', '-X', 'PATCH', `orgs/${or
 // under foo): the card and its picture, the version files.
 function own(hub, name) {
   const out = []
-  for (const f of ['index.json', 'thumb.png']) if (existsSync(join(hub, 'cards', name, f))) out.push(`cards/${name}/${f}`)
+  for (const f of ['index.json', 'thumb.png']) if (existsSync(join(hub, 'catalog', name, f))) out.push(`catalog/${name}/${f}`)
   const h = join(hub, 'history', name)
   if (existsSync(h)) for (const e of readdirSync(h, { withFileTypes: true })) if (e.isFile() && /^v[0-9]+\.[0-9]+\.[0-9]+\.json$/.test(e.name)) out.push(`history/${name}/${e.name}`)
   return out
@@ -88,7 +90,7 @@ function own(hub, name) {
 function remove(hub, path) {
   rmSync(join(hub, path), { force: true })
   let dir = dirname(path)
-  while (dir && dir !== '.' && !['cards', 'history'].includes(dir)) {
+  while (dir && dir !== '.' && !['catalog', 'history'].includes(dir)) {
     const full = join(hub, dir)
     if (!existsSync(full) || readdirSync(full).length) break
     rmSync(full, { recursive: true, force: true })
@@ -128,7 +130,8 @@ export function messageOf(changed, reason) {
 export function revoke(opts, deps = {}) {
   const d = { ...defaults, ...deps }
   const { names, reason, dryRun = false, noPush = false } = opts
-  const catalog = opts.catalog || CATALOG
+  const catalog = opts.catalog
+  if (!catalog || !REPOSITORY.test(catalog)) throw Object.assign(new Error('--catalog is required: owner/name of the vanity showcase'), { usage: true })
   const [org] = catalog.split('/')
   const out = []
   if (!names.length) throw Object.assign(new Error('name the modules to revoke'), { usage: true })
@@ -161,7 +164,7 @@ export function revoke(opts, deps = {}) {
     const saved = existsSync(planFile) ? JSON.parse(readFileSync(planFile, 'utf8')) : null
     if (saved && saved.catalog !== catalog) throw new Error(`${planFile}: the plan of another catalog (${saved.catalog})`)
     const savedIds = saved?.ids ?? {}
-    const ownOf = (n, p) => p === `revoked/${n}.json` || p === `cards/${n}/index.json` || p === `cards/${n}/thumb.png` || new RegExp(`^history/${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/v[0-9]+\\.[0-9]+\\.[0-9]+\\.json$`).test(p)
+    const ownOf = (n, p) => p === `revoked/${n}.json` || p === `catalog/${n}/index.json` || p === `catalog/${n}/thumb.png` || new RegExp(`^history/${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/v[0-9]+\\.[0-9]+\\.[0-9]+\\.json$`).test(p)
     // the changed paths, tracked (staged or not) and untracked: commands that
     // print paths only, whatever the trimming of their output
     const lines = (...a) => d.git(hub, ...a).split('\n').filter(Boolean)
@@ -224,7 +227,7 @@ export function revoke(opts, deps = {}) {
     // what each name is: its entry, its card or its mark
     const plan = names.map((name) => {
       const found = entryOf(hub, name)
-      const cardPath = join(hub, 'cards', name, 'index.json')
+      const cardPath = join(hub, 'catalog', name, 'index.json')
       const markPath = join(hub, 'revoked', `${name}.json`)
       const card = existsSync(cardPath) ? JSON.parse(readFileSync(cardPath, 'utf8')) : null
       const mark = existsSync(markPath) ? JSON.parse(readFileSync(markPath, 'utf8')) : null
@@ -323,9 +326,10 @@ export function revoke(opts, deps = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2)
   const opts = { names: [], dryRun: false, noPush: false }
-  const usage = 'usage: node revoke.mjs <name>... --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]'
+  const usage = 'usage: node revoke.mjs <name>... --catalog <owner/name> --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]'
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--reason') opts.reason = args[++i]
+    else if (args[i] === '--catalog') opts.catalog = args[++i]
     else if (args[i] === '--hub') opts.hub = args[++i]
     else if (args[i] === '--check') opts.check = args[++i]
     else if (args[i] === '--dry-run') opts.dryRun = true

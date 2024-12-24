@@ -9,10 +9,10 @@
           cache: false
       - name: Check vanity
         if: ${{ !cancelled() }}
-        uses: octomation/vanity-action@v0.2.2
+        uses: octomation/vanity-action@v0.2.3
         with:
           command: check
-          catalog-repository: octolab/vanity
+          catalog-repository: <catalog-repository>
           packages: all
           # name: ecosystem/tablo # when the repository name is taken or doesn't fit
       # /hub:check:vanity

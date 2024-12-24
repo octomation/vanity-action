@@ -15,13 +15,14 @@ import { CATALOG, FakeGitHub } from '../fake.mjs'
 export const HERE = fileURLToPath(new URL('.', import.meta.url))
 // the data of the specification and the stubs of the catalog: VANITY_SPEC
 // names another copy of the same layout (fixtures/ and stubs/), VANITY_HUB a
-// directory with modules/ and <state>/cards/; by default the copies here
+// directory with hugs.json, modules/ and <state>/catalog/; by default the
+// copies here
 export const SPEC = process.env.VANITY_SPEC || join(HERE, '../spec')
 export const HUB = process.env.VANITY_HUB || join(HERE, 'hub')
 export const SNAPSHOTS = join(SPEC, 'fixtures/snapshots')
 export const ARTIFACTS = JSON.parse(readFileSync(join(HERE, 'artifacts.json'), 'utf8'))
 export const GATE = JSON.parse(readFileSync(join(HERE, 'gate.json'), 'utf8'))
-export const PUBLISHER = 'octomation/vanity-action@v0.2.0'
+export const WRITTEN_BY = 'octomation/vanity-action@v0.2.0'
 
 const read = (p) => (existsSync(p) ? readFileSync(p) : null)
 const isDir = (p) => existsSync(p) && statSync(p).isDirectory()
@@ -91,14 +92,15 @@ export function source({ dir = SNAPSHOTS, state = 'as-is', spec = SPEC } = {}) {
   return { handler, repos, filesAt: (repository, ref) => repos.get(repository)?.refs.get(ref) ?? { readme: null, thumb: null } }
 }
 
-// hubFiles reads a stub of the catalog: modules/ and the cards of a state.
+// hubFiles reads a stub of the showcase: hugs.json, modules/ and the cards
+// of a state.
 export function hubFiles({ hub = HUB, state = 'as-is', cards = true } = {}) {
-  const files = {}
+  const files = { 'hugs.json': readFileSync(join(hub, 'hugs.json'), 'utf8') }
   const walk = (d) => readdirSync(d).flatMap((f) => (isDir(join(d, f)) ? walk(join(d, f)) : [join(d, f)]))
   for (const f of walk(join(hub, 'modules'))) files[`modules/${relative(join(hub, 'modules'), f)}`] = readFileSync(f, 'utf8')
   if (cards) {
-    const base = join(hub, state, 'cards')
-    for (const f of walk(base)) files[`cards/${relative(base, f)}`] = f.endsWith('.png') ? readFileSync(f) : readFileSync(f, 'utf8')
+    const base = join(hub, state, 'catalog')
+    for (const f of walk(base)) files[`catalog/${relative(base, f)}`] = f.endsWith('.png') ? readFileSync(f) : readFileSync(f, 'utf8')
   }
   return files
 }
@@ -117,12 +119,12 @@ export async function runDescribe({ files, state = 'as-is', name = '', gate = GA
   const src = source({ state })
   // repositories the snapshot answers as private now
   for (const repository of closed) Object.assign(src.repos.get(repository).repo, { private: true, visibility: 'private' })
-  const fake = new FakeGitHub({ files, source: src.handler, registry: gate })
+  const fake = new FakeGitHub({ files, source: src.handler, registry: gate, showcase: null })
   const lines = []
   const gh = { rest: (...a) => fake.rest(...a), graphql: (...a) => fake.graphql(...a) }
   // the catalog as the local run gives it: the files of the head, and the
   // changes written as one commit of the fake
-  const kept = ['modules/', 'cards/', 'history/', 'revoked/']
+  const kept = ['modules/', 'catalog/', 'history/', 'revoked/']
   const read = async () => ({ oid: fake.head().oid, files: new Map(Object.entries(fake.head().files).filter(([p]) => kept.some((d) => p.startsWith(d))).map(([p, v]) => [p, Buffer.from(v)])) })
   const commit = async (changes, message) => {
     const next = { ...fake.head().files }
@@ -133,7 +135,7 @@ export async function runDescribe({ files, state = 'as-is', name = '', gate = GA
     return fake.push(next, `${message.headline}\n\n${message.body}`)
   }
   const out = await describe(
-    { catalog: CATALOG, gate, name, publisher: PUBLISHER },
+    { catalog: CATALOG, host: 'go.octolab.org', gate, name, writtenBy: WRITTEN_BY },
     { sourceClient: gh, artifact, cue, state: read, commit, ...quiet, log: (m) => lines.push(m), warn: (m) => lines.push(`warning: ${m}`), error: (m) => lines.push(`error: ${m}`) },
   )
   return { out, files: fake.head().files, log: lines, fake }
@@ -145,12 +147,12 @@ export async function runPublish({ files, state = 'target', repository, tag, nam
   const src = source({ state })
   const r = src.repos.get(repository)
   const rel = r.releases.get(tag)
-  const fake = new FakeGitHub({ files, source: src.handler, registry: gate })
+  const fake = new FakeGitHub({ files, source: src.handler, registry: gate, showcase: null })
   const gh = { rest: (...a) => fake.rest(...a), graphql: (...a) => fake.graphql(...a) }
   const a = artifact(repository, tag)
   const lines = []
   const out = await publish(
-    { workspace: `/offline/${repository}`, token: 'offline', githubToken: 'offline', sourceTag: tag, callerRepository: repository, repositoryId: String(r.repo.id), catalog: CATALOG, name, packages: 'auto', dryRun: false, publisher: PUBLISHER },
+    { workspace: `/offline/${repository}`, token: 'offline', githubToken: 'offline', sourceTag: tag, callerRepository: repository, repositoryId: String(r.repo.id), catalog: CATALOG, name, packages: 'auto', dryRun: false, writtenBy: WRITTEN_BY },
     {
       catalogClient: gh,
       sourceClient: gh,

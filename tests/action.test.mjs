@@ -78,7 +78,7 @@ test('end to end: dry run, publish, retry, frozen conflict', async () => {
   assert.equal(gh.calls.graphql, 0)
   assert.match(dry.summary, /\| publish \(dry run\) \| all \| 12 \|/)
   assert.match(dry.summary, /^Self-published: 1 of 2 modules; on seeds: 1 \(pkg\) \(with this release\)$/m)
-  assert.match(dry.summary, /^Card: `cards\/fixture\/index\.json` \(with this release\)$/m)
+  assert.match(dry.summary, /^Card: `catalog\/fixture\/index\.json` \(with this release\)$/m)
   assert.match(dry.stdout, /octolab\/vanity admits fixture from octopot\/fixture/)
   assert.match(dry.stdout, /::warning title=Vanity::fixture: thumb: warning no-file/)
   assert.match(dry.stdout, /::warning title=Vanity::fixture: published_at: warning no-release/)
@@ -90,16 +90,16 @@ test('end to end: dry run, publish, retry, frozen conflict', async () => {
     changed: 'true',
     'catalog-commit': gh.head().oid,
     'catalog-tag': 'fixture--v1.0.0',
-    'card-path': 'cards/fixture/index.json',
+    'card-path': 'catalog/fixture/index.json',
     'history-path': 'history/fixture/v1.0.0.json',
     module: MODULE,
     name: 'fixture',
     'entry-path': `modules/${MODULE}.json`,
   })
   assert.equal(gh.head().files[`modules/${MODULE}.json`], format(entry({ version: 'v1.0.0', commit: repo.sha })))
-  assert.match(gh.head().message, new RegExp(`^Publisher: octomation/vanity-action@v${VERSION.replaceAll('.', '\\.')}$`, 'm'))
-  assert.equal(JSON.parse(gh.head().files['cards/fixture/index.json']).publisher, `octomation/vanity-action@v${VERSION}`)
-  assert.match(first.summary, /^Card: `cards\/fixture\/index\.json`$/m)
+  assert.match(gh.head().message, new RegExp(`^Written-by: octomation/vanity-action@v${VERSION.replaceAll('.', '\\.')}$`, 'm'))
+  assert.equal(JSON.parse(gh.head().files['catalog/fixture/index.json']).written_by, `octomation/vanity-action@v${VERSION}`)
+  assert.match(first.summary, /^Card: `catalog\/fixture\/index\.json`$/m)
   assert.deepEqual(JSON.parse(gh.head().files[`modules/${MODULE}.json`]).packages, FIXTURE_PACKAGES)
 
   const again = await action({ token: 'catalog-token' })
@@ -128,6 +128,8 @@ test('end to end: dry run, publish, retry, frozen conflict', async () => {
     assert.match(linked.stdout, /tag: v1\.0\.0, the latest stable release/)
     assert.equal(linked.outputs.decision, 'link')
     assert.equal(linked.outputs.changed, 'false')
+    // the facts of the module for the showcase it names, as #VanityRef
+    assert.deepEqual(JSON.parse(linked.outputs.link), { type: 'vanity', showcase: CATALOG, name: 'fixture', tag: 'v1.0.0', module: MODULE, main_packages: [`${MODULE}/cmd/tool`] })
     // the action reads only tag: an old source-tag input is not read
     const old = await action({ command: 'link', tag: '', 'source-tag': 'v9.9.9' })
     assert.match(old.stdout, /tag: v1\.0\.0, the latest stable release/)
@@ -174,9 +176,14 @@ test('end to end: prerelease skip, usage and refusals', async () => {
   assert.equal(noGo.status, 2)
   assert.match(noGo.stdout, /not on PATH/)
 
+  // a repository with no hugs.json is no showcase: nothing is written
   const unknown = await action({ token: 't', 'catalog-repository': 'octolab/other' })
   assert.equal(unknown.status, 1)
-  assert.match(unknown.stdout, /::error::octolab\/other: the organization variables are not readable \(404\)/)
+  assert.match(unknown.stdout, /::error::octolab\/other has no hugs\.json on main: it is not a showcase of the Hugs contract/)
+  // link names the showcase its facts go to
+  const unnamed = await action({ command: 'link', 'catalog-repository': '' })
+  assert.equal(unnamed.status, 2)
+  assert.match(unnamed.stdout, /::error::.*catalog-repository/)
   const outside = await action({ token: 't' }, { env: { GITHUB_REPOSITORY_ID: '' } })
   assert.equal(outside.status, 2)
   assert.match(outside.stdout, /::error::GITHUB_REPOSITORY_ID is not set/)
@@ -194,14 +201,12 @@ test('end to end: check prints the entry and the preview of the working copy, an
   assert.equal(res.outputs.decision, 'pass')
   assert.equal(res.outputs.changed, 'false')
   assert.equal(res.outputs['entry-path'], `modules/${MODULE}.json`)
-  assert.equal(res.outputs['card-path'], 'cards/fixture/index.json')
+  assert.equal(res.outputs['card-path'], 'catalog/fixture/index.json')
   assert.match(res.stdout, /"version": "v1\.2\.0"/)
   const view = JSON.parse(res.stdout.slice(res.stdout.indexOf('{', res.stdout.indexOf("the card's preview")), res.stdout.indexOf('\n}\n', res.stdout.indexOf("the card's preview")) + 2))
-  assert.deepEqual(Object.keys(view), ['repository_id', 'repository', 'project', 'thumb', 'module', 'main_packages', 'packages', 'link'])
+  assert.deepEqual(Object.keys(view), ['repository_id', 'repository', 'project', 'thumb', 'module', 'main_packages', 'packages'])
   assert.equal(view.project.name, 'fixture')
   assert.deepEqual(view.main_packages, [`${MODULE}/cmd/tool`])
-  // the card's link of the tag the release will get, by the code of publish
-  assert.deepEqual(view.link, { url: `https://${MODULE}/`, install: [{ id: 'go-install', command: `go install ${MODULE}/cmd/tool@v1.2.0` }] })
   assert.equal(view.packages[0], MODULE)
   assert.match(res.stdout, /::warning title=Vanity::fixture: project\.title: warning no-file/)
   assert.match(res.stdout, /admission: not checked: no token of the catalog/)

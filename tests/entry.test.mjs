@@ -50,7 +50,8 @@ test('checkEntry enforces every rule of the entry', () => {
   bad({ name: 'Fixture' }, /name/)
   bad({ name: 'a--b' }, /name/)
   bad({ name: 'x'.repeat(65) }, /name/)
-  bad({ module: 'github.com/x/y' }, /module/)
+  bad({ module: 'localhost/x' }, /module/)
+  bad({ module: 'github.com/X/y' }, /module/)
   bad({ module: 'go.octolab.org/a/../b' }, /module/)
   bad({ module: 'go.octolab.org/A' }, /module/)
   bad({ repository: 'https://github.com/x/y.git' }, /repository/)
@@ -108,22 +109,28 @@ test('versions: semver with a v, stable ordering, Go major version rule', () => 
 
 test('catalog invariants S1-S4', () => {
   const fixture = entry()
-  assert.deepEqual(checkCatalog(files(ROOT_ENTRY, fixture)), [])
+  assert.deepEqual(checkCatalog(files(ROOT_ENTRY, fixture), 'go.octolab.org'), [])
   // S1: a non-entry file and a broken entry
   const s1 = files(ROOT_ENTRY)
   s1.set('modules/README.md', Buffer.from('x'))
   s1.set(entryPath(fixture.module), Buffer.from('{}'))
-  const e1 = checkCatalog(s1)
+  const e1 = checkCatalog(s1, 'go.octolab.org')
   assert.ok(e1.some((m) => /modules\/README\.md: only entries/.test(m)))
   assert.ok(e1.some((m) => /fixture\.json: keys must be exactly/.test(m)))
   // S2: no root module
-  assert.match(checkCatalog(files(fixture)).join(), /root module is missing/)
+  assert.match(checkCatalog(files(fixture), 'go.octolab.org').join(), /root module is missing/)
   // S3: a package of two entries
   const clash = entry({ module: 'go.octolab.org/toolset', name: 'toolset', packages: ['', '/fixture'] })
-  assert.match(checkCatalog(files(ROOT_ENTRY, fixture, clash)).join(), /go\.octolab\.org\/toolset\/fixture is listed by both/)
+  assert.match(checkCatalog(files(ROOT_ENTRY, fixture, clash), 'go.octolab.org').join(), /go\.octolab\.org\/toolset\/fixture is listed by both/)
   // S4: a name of two entries
   const twin = entry({ module: 'go.octolab.org/ecosystem/fixture', packages: [''] })
-  assert.match(checkCatalog(files(ROOT_ENTRY, fixture, twin)).join(), /name fixture is taken/)
+  assert.match(checkCatalog(files(ROOT_ENTRY, fixture, twin), 'go.octolab.org').join(), /name fixture is taken/)
+  // the host is the site's: an entry of another host, and the root module
+  // of that host
+  const foreign = entry({ module: 'go.example.org/fixture', name: 'foreign', packages: [''] })
+  assert.match(checkCatalog(files(ROOT_ENTRY, fixture, foreign), 'go.octolab.org').join(), /go\.example\.org\/fixture is not a module of go\.octolab\.org/)
+  assert.match(checkCatalog(files(ROOT_ENTRY, fixture), 'go.example.org').join(), /modules\/go\.example\.org\.json: the root module is missing/)
+  assert.throws(() => checkCatalog(files(ROOT_ENTRY), 'https://go.octolab.org'), /not a host name/)
 })
 
 test('identity leaves out the repository metadata', () => {
@@ -172,13 +179,13 @@ test('S5: an entry may not render a parent page over another entry\'s package', 
   // module renders go.octolab.org/toolset/fixture as its root page
   const parent = entry({ module: 'go.octolab.org/toolset', name: 'toolset', packages: ['', '/fixture'] })
   const child = entry({ packages: [''] })
-  assert.match(checkCatalog(files(ROOT_ENTRY, parent, child)).join(), /renders go\.octolab\.org\/toolset\/fixture, which go\.octolab\.org\/toolset publishes/)
+  assert.match(checkCatalog(files(ROOT_ENTRY, parent, child), 'go.octolab.org').join(), /renders go\.octolab\.org\/toolset\/fixture, which go\.octolab\.org\/toolset publishes/)
   // a parent directory of a package, not a package itself
   const deep = entry({ module: 'go.octolab.org/x', name: 'x', packages: ['', '/a/b'] })
   const owner = entry({ module: 'go.octolab.org/x/a', name: 'xa', packages: [''] })
-  assert.match(checkCatalog(files(ROOT_ENTRY, deep, owner)).join(), /go\.octolab\.org\/x renders go\.octolab\.org\/x\/a, which go\.octolab\.org\/x\/a publishes/)
+  assert.match(checkCatalog(files(ROOT_ENTRY, deep, owner), 'go.octolab.org').join(), /go\.octolab\.org\/x renders go\.octolab\.org\/x\/a, which go\.octolab\.org\/x\/a publishes/)
   // the root module renders only its own pages
-  assert.deepEqual(checkCatalog(files(ROOT_ENTRY, entry())), [])
+  assert.deepEqual(checkCatalog(files(ROOT_ENTRY, entry()), 'go.octolab.org'), [])
   assert.deepEqual([...rendered(deep)].sort(), ['go.octolab.org/x', 'go.octolab.org/x/a', 'go.octolab.org/x/a/b'])
 })
 

@@ -97,17 +97,21 @@ const snapshot = (name) => (name ? snapshotOf(join(SPEC, 'fixtures/snapshots', n
 
 // describe.json: the transitions of the records of the vanity channel. A
 // derived record is compared on its core: the fields of the channel come
-// from the artifact, the case has none.
+// from the artifact, the case has none. The edition names the writer
+// publisher; the contract of Hugs names it written_by and adds type and
+// neighbors, which the edition does not know.
 each('describe (vanity)', load('describe.json').cases.filter((c) => c.input.package.channel === 'vanity'), (c) => {
   c.input.entities.forEach((e, i) => {
-    const t = transition({ previous: e.previous, version: e.artifact.version, snapshot: snapshot(e.snapshot), name: e.name, module: e.previous?.module ?? 'go.octolab.org/x', packages: [''], publisher: c.input.package.publisher })
+    const t = transition({ previous: e.previous, version: e.artifact.version, snapshot: snapshot(e.snapshot), name: e.name, module: e.previous?.module ?? 'go.octolab.org/x', packages: [''], writtenBy: c.input.package.publisher })
     const want = c.expected[i]
     assert.equal(t.action, want.action, e.name)
     if (want.action === 'untouched') return
     let record = t.record
     if (['written', 'replaced-by-derived'].includes(t.action)) {
-      const { module, main_packages, packages, link, ...rest } = record
-      record = rest
+      const { module, main_packages, packages, type, written_by, neighbors, ...rest } = record
+      assert.equal(type, 'vanity', e.name)
+      assert.deepEqual(neighbors, [], e.name)
+      record = { ...rest, publisher: written_by }
     }
     same(record, want.record, e.name)
   })
@@ -116,7 +120,7 @@ each('describe (vanity)', load('describe.json').cases.filter((c) => c.input.pack
 each('check-preview (vanity)', load('check-preview.json').cases.filter((c) => c.input.channel === 'vanity'), (c) => {
   const s = snapshot(c.input.snapshot)
   const { core: block, diagnostics } = core.coreOf({ ...s, release: null })
-  const { module, main_packages, packages, link, ...view } = preview({ core: block, name: c.input.name, module: 'go.octolab.org/m', mainPackages: [], packages: [''], tag: 'v1.0.0' })
+  const { module, main_packages, packages, ...view } = preview({ core: block, name: c.input.name, module: 'go.octolab.org/m', mainPackages: [], packages: [''] })
   same({ preview: view, diagnostics: pairs(diagnostics) }, { preview: c.expected.preview, diagnostics: pairs(c.expected.diagnostics) })
 })
 

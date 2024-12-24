@@ -1,57 +1,45 @@
-// history: one small file per version of a module in the catalog,
-// history/<name>/<tag>.json. The common part of the four
-// channels and the fields of vanity, module, main_packages and install: the
-// commands that install exactly that version, go install <package>@<tag> or
-// go get <module>@<tag>, by installOf of scripts/address.mjs, the code of
-// the card's link. schema/vanity.cue (#History) is the contract; this file
-// only builds and merges it.
+// history: one small file per version of a module in the showcase,
+// history/<name>/<tag>.json. #VanityVersion of the contract (schema/hugs/)
+// is the form; this file only builds it: the release of the version, the
+// note of the release the changelog neighbour passed, who wrote it, the
+// module and its packages main at that tag. No command: Hugs makes them.
 
-import { installOf } from './address.mjs'
+import { TYPE } from './card.mjs'
+import { CONTRACT } from './schema.mjs'
 
 export const HISTORY = 'history'
-export const HISTORY_SCHEMA = 1
+export const HISTORY_SCHEMA = CONTRACT
 
 export const historyPath = (name, tag) => `${HISTORY}/${name}/${tag}.json`
 export const historyDir = (name) => `${HISTORY}/${name}`
 
-// notesOf is the release note of a publication: the changelog link it was
-// given, { url, slogan }, or undefined.
-export const notesOf = (neighbors) => (neighbors?.changelog ? { ...neighbors.changelog } : undefined)
+// notesOf is the release note of a publication: the first changelog
+// neighbour that names a note, { url, slogan }, or null.
+export function notesOf(neighbors) {
+  const n = (neighbors || []).find((x) => x?.type === 'changelog' && typeof x.notes === 'string')
+  return n ? { url: n.notes, slogan: n.slogan ?? null } : null
+}
 
 // historyOf builds the version file of a card's tag, in the order of the
-// schema. listedAt: when the version appeared in the catalog, or undefined
-// when unknown (no field). held: the file already there, whose tag, sha and
-// listed_at stay: repository_id, tag, sha and listed_at do not change on a
-// republication.
-export function historyOf(card, { listedAt, held } = {}) {
-  const listed = held ? held.listed_at : listedAt
-  const notes = notesOf(card.neighbors)
-  const h = {
+// contract. listedAt: when the version appeared in the showcase, null when
+// unknown.
+export function historyOf(card, { listedAt = null } = {}) {
+  return {
     schema: HISTORY_SCHEMA,
+    type: TYPE,
     profile: card.profile,
     repository_id: card.repository_id,
     tag: card.tag,
     sha: card.sha,
     published_at: card.published_at,
+    listed_at: listedAt ?? null,
+    slogan: card.slogan,
+    links: { release: card.links.release },
+    notes: notesOf(card.neighbors),
+    written_by: card.written_by,
+    module: card.module,
+    main_packages: card.main_packages,
   }
-  if (listed) h.listed_at = listed
-  h.slogan = card.slogan
-  h.links = { release: card.links.release }
-  if (notes) h.notes = notes
-  h.publisher = card.publisher
-  h.module = card.module
-  h.main_packages = card.main_packages
-  h.install = installOf(card.module, card.main_packages, card.tag)
-  return h
-}
-
-// withInstall is a file of a version with its install, every other key as
-// it was: what rewrite makes of a file of vanity-action v0.2.1 or earlier.
-export function withInstall(h) {
-  const out = {}
-  for (const [k, v] of Object.entries(h)) if (k !== 'install') out[k] = v
-  out.install = installOf(h.module, h.main_packages, h.tag)
-  return out
 }
 
 // utcSecond formats a time in UTC to whole seconds, without fractions.

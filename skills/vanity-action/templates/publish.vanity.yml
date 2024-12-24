@@ -20,18 +20,19 @@
         with:
           client-id: ${{ secrets.OCTOLAB_RELEASER_CLIENT_ID }}
           private-key: ${{ secrets.OCTOLAB_RELEASER_KEY }}
-          owner: octolab
-          repositories: vanity
-      # a problem of the card's texts is a warning and never stops the
-      # release; identity, admission, signature and the artifact do; a
-      # prerelease tag is skipped
-      - uses: octomation/vanity-action@v0.2.2
+          owner: <catalog-owner>
+          repositories: <catalog-name>
+      # links: the facts of the other channels of this release; the link to
+      # this showcase itself is dropped. A problem of the card's texts is a
+      # warning and never stops the release; the showcase, identity,
+      # admission, signature and the artifact do; a prerelease tag is skipped
+      - uses: octomation/vanity-action@v0.2.3
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}
           links: ${{ needs.links.outputs.links }}
           token: ${{ steps.token.outputs.token }}
-          catalog-repository: octolab/vanity
+          catalog-repository: <catalog-repository>
           packages: all
           # name: ecosystem/tablo # when the repository name is taken or doesn't fit
   # /hub:publish:vanity

@@ -12,9 +12,9 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { block, checkArgs, connect, insert, OURS } from '../skills/vanity-action/scripts/connect.mjs'
+import { block, checkArgs, connect, fill, insert, OURS } from '../skills/vanity-action/scripts/connect.mjs'
 import { apply } from '../skills/vanity-action/scripts/pin.mjs'
-import { readTemplates, region } from '../skills/vanity-action/scripts/workflows.mjs'
+import { mergeStep, readTemplates, region } from '../skills/vanity-action/scripts/workflows.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 // no network in the tests: connect resolves the action's tag at a remote
@@ -22,6 +22,8 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const OFFLINE = join(tmpdir(), 'vanity-action-no-remote')
 process.env.VANITY_ACTION_REMOTE = OFFLINE
 const SKILL = join(ROOT, 'skills/vanity-action')
+// the showcase connect is given: the skill knows none of its own
+const SHOWCASE = 'example/vanity'
 const [COMMON, VANITY] = OURS
 // VANITY_NEIGHBOURS: another directory with the blocks of the neighbour channels, the same files as tests/skill/neighbours
 const NEIGHBOURS = process.env.VANITY_NEIGHBOURS
@@ -47,7 +49,7 @@ const AGENTS = {
   // a common block put by another channel's skill, with its own block
   neighbour: `# Guide\n\n## Releasing\n\n${text(COMMON)}\n\n${text(SKILLS.skills)}\n\nSteps.\n`,
   // an older common block and an edited vanity block
-  outdated: `# Guide\n\n## Releasing\n\n${text(COMMON).replace('v2 -->', 'v1 -->')}\n\n${text(VANITY).replace('module catalog behind', 'catalog behind')}\n\nSteps with og.png.\n`,
+  outdated: `# Guide\n\n## Releasing\n\n${text(COMMON).replace('v1 -->', 'v0 -->')}\n\n${text(VANITY).replace('the vanity showcase', 'the showcase')}\n\nSteps with og.png.\n`,
 }
 
 test('the group goes right after the heading of the release section, the common block first', () => {
@@ -72,11 +74,11 @@ test('the empty lines that end the file stay before ## Before a release', () => 
 
 test('the headings of the blocks follow the level of the section; the final newline stays as it was', () => {
   const out = run(AGENTS.nested, 'vanity')
-  assert.ok(out.includes('### Before the release\n\n<!-- hub:presentation v2 -->\n#### How the hubs present this project\n'), out)
-  assert.ok(out.includes('<!-- hub:vanity v3 -->\n#### Go module catalog\n'))
+  assert.ok(out.includes('### Before the release\n\n<!-- hub:presentation v1 -->\n#### How the hubs present this project\n'), out)
+  assert.ok(out.includes('<!-- hub:vanity v1 -->\n#### Go module showcase\n'))
   assert.ok(out.endsWith('<!-- /hub:vanity -->\n\nSteps without a blank line.\n'))
   const ru = run(AGENTS.russian, 'vanity')
-  assert.ok(ru.startsWith('# Гид\n\n## Как выпускать релиз\n\n<!-- hub:presentation v2 -->\n### How'))
+  assert.ok(ru.startsWith('# Гид\n\n## Как выпускать релиз\n\n<!-- hub:presentation v1 -->\n### How'))
   assert.ok(ru.endsWith('<!-- /hub:vanity -->\n\nШаги.'))
 })
 
@@ -98,7 +100,7 @@ test('an unclosed code fence refuses and changes nothing', () => {
   assert.throws(() => insert('# T\n\n~~~\n## Releasing\n'), /line 3: the code fence ~~~ is not closed/)
   const dir = mkdtempSync(join(tmpdir(), 'vanity-connect-'))
   writeFileSync(join(dir, 'AGENTS.md'), '```\nopen\n')
-  assert.throws(() => connect({ path: dir, workflow: false }), /not closed/)
+  assert.throws(() => connect({ catalog: SHOWCASE, path: dir, workflow: false }), /not closed/)
   assert.equal(readFileSync(join(dir, 'AGENTS.md'), 'utf8'), '```\nopen\n')
 })
 
@@ -114,7 +116,7 @@ test('a closing marker without its opening one, an opening one inside a block, o
   for (const source of [orphan, twice, nested]) {
     const dir = mkdtempSync(join(tmpdir(), 'vanity-connect-'))
     writeFileSync(join(dir, 'AGENTS.md'), source)
-    assert.throws(() => connect({ path: dir }))
+    assert.throws(() => connect({ catalog: SHOWCASE, path: dir }))
     assert.equal(readFileSync(join(dir, 'AGENTS.md'), 'utf8'), source)
     assert.ok(!existsSync(join(dir, '.github')))
   }
@@ -139,21 +141,22 @@ test('a rerun changes nothing', () => {
   }
 })
 
-test('an older block is replaced, an edited one too with its diff, a newer one stays; og.png becomes thumb.png outside the blocks', () => {
+test('a block of any other version is replaced, an edited one too with its diff; og.png becomes thumb.png outside the blocks', () => {
   const r = insert(AGENTS.outdated)
   assert.equal(r.text, `# Guide\n\n## Releasing\n\n${text(COMMON)}\n\n${text(VANITY)}\n\nSteps with thumb.png.\n`)
-  assert.ok(r.report.includes('hub:presentation v1 is replaced with v2'), r.report.join('\n'))
-  assert.ok(r.report.some((l) => l.startsWith('hub:vanity v3 differs from this skill') && l.includes('+ `octomation/vanity-action` publishes this Go module to the module catalog behind')))
-  // the block of v0.2.1, v2, is replaced with v3, which names the card's link
-  const v2 = insert(`## Releasing\n\n${text(COMMON)}\n\n${text(VANITY).replace('v3 -->', 'v2 -->')}\n`)
-  assert.equal(v2.text, `## Releasing\n\n${text(COMMON)}\n\n${text(VANITY)}\n`)
-  assert.ok(v2.report.includes('hub:vanity v2 is replaced with v3'), v2.report.join('\n'))
-  assert.ok(text(VANITY).includes('its link gives `go install <package>@<tag>` for each, or `go get <module>@<tag>`'))
+  assert.ok(r.report.includes('replaced hub:presentation v0 with hub:presentation v1'), r.report.join('\n'))
+  assert.ok(r.report.some((l) => l.startsWith('hub:vanity v1 differs from this skill') && l.includes('+ `octomation/vanity-action` publishes this Go module to the vanity showcase')))
+  // a block of a higher version is replaced too: the markers start again
+  // at v1 with the contract
+  for (const [common, vanity] of [['v2', 'v3'], ['v2', 'v2'], ['v9', 'v9']]) {
+    const before = insert(`## Releasing\n\n${text(COMMON).replace('v1 -->', `${common} -->`)}\n\n${text(VANITY).replace('v1 -->', `${vanity} -->`)}\n`)
+    assert.equal(before.text, `## Releasing\n\n${text(COMMON)}\n\n${text(VANITY)}\n`)
+    assert.ok(before.report.includes(`replaced hub:presentation ${common} with hub:presentation v1`), before.report.join('\n'))
+    assert.ok(before.report.includes(`replaced hub:vanity ${vanity} with hub:vanity v1`), before.report.join('\n'))
+  }
+  // the block names no command: the site of the showcase makes them
+  assert.ok(!/go install|go get/.test(text(VANITY)))
   assert.ok(r.report.some((l) => /og\.png is thumb\.png now.*\n- Steps with og\.png\.\n\+ Steps with thumb\.png\./s.test(l)))
-  const newer = `## Releasing\n\n${text(COMMON).replace('v2 -->', 'v3 -->')}\n`
-  const n = insert(newer)
-  assert.ok(n.text.startsWith(`## Releasing\n\n${text(COMMON).replace('v2 -->', 'v3 -->')}\n\n${text(VANITY)}`))
-  assert.ok(n.report.some((l) => /hub:presentation v3 is newer/.test(l)))
   // a block at another heading level is the same text
   const deep = run(AGENTS.nested, 'vanity')
   assert.equal(insert(deep.replaceAll('#### How the hubs', '### How the hubs')).changed, false)
@@ -177,13 +180,13 @@ test('four skills in any order give one file, from every starting AGENTS.md', ()
 test('the common block is the canonical text, verbatim', () => {
   const canonical = readFileSync(join(SKILL, 'blocks/presentation.md'), 'utf8')
   assert.equal(COMMON.lines.join('\n') + '\n', canonical)
-  assert.equal(COMMON.lines[0], '<!-- hub:presentation v2 -->')
-  assert.equal(VANITY.lines[0], '<!-- hub:vanity v3 -->')
+  assert.equal(COMMON.lines[0], '<!-- hub:presentation v1 -->')
+  assert.equal(VANITY.lines[0], '<!-- hub:vanity v1 -->')
 })
 
 const TEMPLATES = readTemplates(join(SKILL, 'templates'))
 // the templates as connect writes them without the network: the tag, marked
-const WRITTEN = Object.fromEntries(Object.entries(TEMPLATES).map(([f, t]) => [f, apply(t, { tag: 'v0.2.2', sha: null })]))
+const WRITTEN = Object.fromEntries(Object.entries(TEMPLATES).map(([f, t]) => [f, fill(apply(t, { tag: 'v0.2.3', sha: null }), SHOWCASE)]))
 const wf = (dir, f) => readFileSync(join(dir, '.github/workflows', f), 'utf8')
 function repo(files = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'vanity-connect-'))
@@ -196,7 +199,7 @@ function repo(files = {}) {
 
 test('connect on a bare repository: AGENTS.md, cd.hub.yml from the frame, the minimal cd.yml, ci.hub.yml; a rerun changes nothing', () => {
   const dir = repo()
-  const first = connect({ path: dir })
+  const first = connect({ catalog: SHOWCASE, path: dir })
   assert.ok(first.lines.includes('AGENTS.md: written with hub:presentation and hub:vanity'))
   assert.ok(first.lines.some((l) => /PUB_VANITY/.test(l)))
   assert.ok(first.lines.some((l) => /check --tag vX\.Y\.Z/.test(l)))
@@ -206,14 +209,14 @@ test('connect on a bare repository: AGENTS.md, cd.hub.yml from the frame, the mi
   assert.ok(hub.includes(`  # hub:publish begin\n${WRITTEN['publish.vanity.yml']}  # hub:publish end\n`))
   assert.equal(wf(dir, 'cd.yml'), WRITTEN['cd.yml'])
   assert.equal(wf(dir, 'ci.hub.yml'), WRITTEN['ci.hub.yml'].replace('      # hub:check end\n', `${WRITTEN['check.vanity.yml']}      # hub:check end\n`))
-  const again = connect({ path: dir })
+  const again = connect({ catalog: SHOWCASE, path: dir })
   assert.equal(again.changed, false)
   assert.ok(again.lines.includes('AGENTS.md: up to date'))
   assert.ok(again.lines.includes('workflows: up to date'), again.lines.join('\n'))
 
   // a dry run writes nothing
   const dry = repo()
-  connect({ path: dry, dryRun: true })
+  connect({ catalog: SHOWCASE, path: dry, dryRun: true })
   assert.ok(!existsSync(join(dry, 'AGENTS.md')) && !existsSync(join(dry, '.github')))
 })
 
@@ -253,53 +256,53 @@ jobs:
 
 test('connect on a project with its release and CI: the job hub after the release, hub-check at the end of CI, the old job named', () => {
   const dir = repo({ '.github/workflows/cd.yml': RELEASE, '.github/workflows/ci.yml': CI })
-  const r = connect({ path: dir })
+  const r = connect({ catalog: SHOWCASE, path: dir })
   assert.equal(wf(dir, 'cd.yml'), RELEASE + '\n' + WRITTEN['hub.job.yml'].replaceAll('<job>', 'release'))
   assert.ok(wf(dir, 'cd.yml').includes("if: ${{ !cancelled() && needs.release.result == 'success' && startsWith(github.ref, 'refs/tags/') }}"))
   assert.equal(wf(dir, 'ci.yml'), CI + '\n' + WRITTEN['hub-check.job.yml'].replace('      # hub:check end\n', `${WRITTEN['check.vanity.yml']}      # hub:check end\n`))
   assert.ok(r.lines.some((l) => /cd\.yml:14: the job vanity calls octomation\/vanity-action outside the regions/.test(l)), r.lines.join('\n'))
   assert.ok(r.lines.some((l) => /cd\.yml:\d+: vars\.PUB_VANITY reaches a step/.test(l)))
-  assert.equal(connect({ path: dir }).lines.filter((l) => /added|inserted|written/.test(l)).length, 0)
+  assert.equal(connect({ catalog: SHOWCASE, path: dir }).lines.filter((l) => /added|inserted|written/.test(l)).length, 0)
 
   // the empty lines that end the file do not multiply; one newline ends it
   const tail = repo({ '.github/workflows/cd.yml': RELEASE + '\n\n', '.github/workflows/ci.yml': CI.replace(/\n$/, '') })
-  connect({ path: tail })
+  connect({ catalog: SHOWCASE, path: tail })
   assert.equal(wf(tail, 'cd.yml'), RELEASE + '\n' + WRITTEN['hub.job.yml'].replaceAll('<job>', 'release'))
   assert.ok(wf(tail, 'ci.yml').startsWith(CI + '\n  hub-check:\n') && wf(tail, 'ci.yml').endsWith('      # hub:check end\n'))
 
   // another top-level key after jobs: one empty line before it
   const after = repo({ '.github/workflows/ci.yml': CI + 'concurrency:\n  group: ci\n' })
-  connect({ path: after })
+  connect({ catalog: SHOWCASE, path: after })
   assert.ok(wf(after, 'ci.yml').includes('      # hub:check end\n\nconcurrency:\n  group: ci\n'), wf(after, 'ci.yml'))
   assert.ok(wf(after, 'ci.yml').includes('make test\n\n  hub-check:\n'))
 
   // one workflow runs on tags and on pull requests: both jobs in one run
   const both = repo({ '.github/workflows/ci.yml': RELEASE.replace("  push:\n    tags: [ 'v*' ]", "  pull_request:\n  push:\n    tags: [ 'v*' ]") })
-  connect({ path: both })
+  connect({ catalog: SHOWCASE, path: both })
   const once = wf(both, 'ci.yml')
   assert.ok(once.includes('\n  hub:\n') && once.includes('\n  hub-check:\n'), once)
-  assert.equal(connect({ path: both }).lines.filter((l) => /added|inserted|written/.test(l)).length, 0)
+  assert.equal(connect({ catalog: SHOWCASE, path: both }).lines.filter((l) => /added|inserted|written/.test(l)).length, 0)
   assert.equal(wf(both, 'ci.yml'), once)
 
   // no release job to be found: named with the text to add, nothing written
   const unclear = repo({ '.github/workflows/cd.yml': RELEASE.replace('goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0', 'actions/checkout@v7') })
-  const u = connect({ path: unclear })
+  const u = connect({ catalog: SHOWCASE, path: unclear })
   assert.ok(u.lines.some((l) => /no job releases.*add after the release job/s.test(l)))
   assert.ok(!wf(unclear, 'cd.yml').includes('  hub:'))
 })
 
 test('the regions: an edited one is replaced with its diff, a newer one stays, an unclosed pair or a region met twice refuses', () => {
   const dir = repo()
-  connect({ path: dir })
+  connect({ catalog: SHOWCASE, path: dir })
   const hub = wf(dir, 'cd.hub.yml')
-  writeFileSync(join(dir, '.github/workflows/cd.hub.yml'), hub.replace('          packages: all\n          # name: ecosystem/tablo', '          packages: root\n          # name: ecosystem/tablo'))
-  const edited = connect({ path: dir })
-  assert.ok(edited.lines.some((l) => /hub:link:vanity v1 differs from this skill's text \(edited by hand, or another pin of the action\); it is replaced:\n- {11}packages: root\n\+ {11}packages: all/.test(l)), edited.lines.join('\n'))
+  writeFileSync(join(dir, '.github/workflows/cd.hub.yml'), hub.replace('          catalog-repository: example/vanity\n          link-file', '          catalog-repository: example/other\n          link-file'))
+  const edited = connect({ catalog: SHOWCASE, path: dir })
+  assert.ok(edited.lines.some((l) => /hub:link:vanity v1 differs from this skill's text \(edited by hand, or another pin of the action\); it is replaced:\n- {11}catalog-repository: example\/other\n\+ {11}catalog-repository: example\/vanity/.test(l)), edited.lines.join('\n'))
   assert.equal(wf(dir, 'cd.hub.yml'), hub)
 
   const newer = hub.replace('# hub:publish:vanity v1', '# hub:publish:vanity v2')
   writeFileSync(join(dir, '.github/workflows/cd.hub.yml'), newer)
-  assert.ok(connect({ path: dir }).lines.some((l) => /hub:publish:vanity v2 is newer/.test(l)))
+  assert.ok(connect({ catalog: SHOWCASE, path: dir }).lines.some((l) => /hub:publish:vanity v2 is newer/.test(l)))
   assert.equal(wf(dir, 'cd.hub.yml'), newer)
 
   for (const broken of [hub.replace('      # hub:links end\n', ''), hub.replace('  # /hub:publish:vanity\n', ''), hub.replace('  # hub:publish end\n', `${WRITTEN['publish.vanity.yml']}  # hub:publish end\n`)]) {
@@ -308,7 +311,7 @@ test('the regions: an edited one is replaced with its diff, a newer one stays, a
     const agents = readFileSync(join(dir, 'AGENTS.md'), 'utf8')
     writeFileSync(join(dir, 'AGENTS.md'), '# Fresh\n')
     rmSync(join(dir, '.github/workflows/ci.hub.yml'))
-    assert.throws(() => connect({ path: dir }), /^Error: refused, nothing is written:\n- .*cd\.hub\.yml/)
+    assert.throws(() => connect({ catalog: SHOWCASE, path: dir }), /^Error: refused, nothing is written:\n- .*cd\.hub\.yml/)
     assert.equal(wf(dir, 'cd.hub.yml'), broken)
     assert.equal(readFileSync(join(dir, 'AGENTS.md'), 'utf8'), '# Fresh\n')
     assert.ok(!existsSync(join(dir, '.github/workflows/ci.hub.yml')))
@@ -320,25 +323,25 @@ test('the regions: an edited one is replaced with its diff, a newer one stays, a
 test('the action\'s own repository: its regions call the action by path, uses: ./; elsewhere the pin stays', () => {
   const CONFIG = (url) => `[core]\n\tbare = false\n[remote "origin"]\n\turl = ${url}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n`
   const own = repo({ 'action.yml': 'name: x\n', 'go.mod': 'module x\n', '.git/config': CONFIG('git@github.com:octomation/vanity-action.git') })
-  const first = connect({ path: own })
+  const first = connect({ catalog: SHOWCASE, path: own })
   assert.ok(first.lines.some((l) => /octomation\/vanity-action itself/.test(l)), first.lines.join('\n'))
   assert.ok(!first.lines.some((l) => /go\.mod: none/.test(l)))
   const files = ['cd.hub.yml', 'ci.hub.yml'].map((f) => wf(own, f))
   for (const t of files) assert.ok(!/octomation\/vanity-action@/.test(t), t)
   assert.equal(files.join('').match(/uses: \.\/$/gm).length, 3)
-  assert.ok(files[0].includes(`  # hub:publish begin\n${TEMPLATES['publish.vanity.yml'].replace(/octomation\/vanity-action@\S+/, './')}  # hub:publish end\n`))
-  assert.equal(connect({ path: own }).changed, false)
-  assert.ok(connect({ path: own }).lines.includes('workflows: up to date'))
+  assert.ok(files[0].includes(`  # hub:publish begin\n${fill(TEMPLATES['publish.vanity.yml'], SHOWCASE).replace(/octomation\/vanity-action@\S+/, './')}  # hub:publish end\n`))
+  assert.equal(connect({ catalog: SHOWCASE, path: own }).changed, false)
+  assert.ok(connect({ catalog: SHOWCASE, path: own }).lines.includes('workflows: up to date'))
 
   // a worktree: .git is a file, the configuration is in the common directory
   const main = repo({ '.git/config': CONFIG('https://github.com/Octomation/vanity-action'), '.git/worktrees/w/commondir': '../..\n' })
   const tree = repo({ 'action.yml': 'name: x\n', '.git': `gitdir: ${join(main, '.git/worktrees/w')}\n` })
-  connect({ path: tree })
+  connect({ catalog: SHOWCASE, path: tree })
   assert.ok(wf(tree, 'cd.hub.yml').includes('uses: ./\n'))
 
   // git reads the value: a quoted URL is the same URL
   const quoted = repo({ 'action.yml': 'name: x\n', '.git/config': CONFIG('"https://github.com/octomation/vanity-action.git"') })
-  connect({ path: quoted })
+  connect({ catalog: SHOWCASE, path: quoted })
   assert.ok(wf(quoted, 'cd.hub.yml').includes('uses: ./\n'))
 
   // another repository, another host, or no action.yml: the pin
@@ -349,14 +352,14 @@ test('the action\'s own repository: its regions call the action by path, uses: .
     { '.git/config': CONFIG('https://github.com/octomation/vanity-action.git') },
   ]) {
     const dir = repo(files)
-    const r = connect({ path: dir })
+    const r = connect({ catalog: SHOWCASE, path: dir })
     assert.ok(r.lines.some((l) => /go\.mod: none/.test(l)))
     assert.ok(wf(dir, 'cd.hub.yml').includes('uses: octomation/vanity-action@'))
     assert.ok(!/uses: \.\/$/m.test(wf(dir, 'cd.hub.yml')))
   }
 })
 
-// remote makes a repository of the action with the tag v0.2.2, lightweight
+// remote makes a repository of the action with the tag v0.2.3, lightweight
 // or annotated; returns its path and the commit of the tag
 function remote(annotated) {
   const dir = mkdtempSync(join(tmpdir(), 'vanity-remote-'))
@@ -364,9 +367,9 @@ function remote(annotated) {
   git('init', '-q', '-b', 'main')
   git('commit', '-q', '--allow-empty', '-m', 'release')
   const commit = git('rev-parse', 'HEAD')
-  if (annotated) git('tag', '-a', 'v0.2.2', '-m', 'v0.2.2')
-  else git('tag', 'v0.2.2')
-  const object = git('rev-parse', 'refs/tags/v0.2.2')
+  if (annotated) git('tag', '-a', 'v0.2.3', '-m', 'v0.2.3')
+  else git('tag', 'v0.2.3')
+  const object = git('rev-parse', 'refs/tags/v0.2.3')
   assert.equal(object === commit, !annotated)
   return { dir, commit, object }
 }
@@ -374,25 +377,25 @@ function remote(annotated) {
 test('connect pins the action by the commit of its tag, an annotated tag dereferenced; offline the tag, then the SHA on a rerun', (t) => {
   t.after(() => { process.env.VANITY_ACTION_REMOTE = OFFLINE })
   const tagOnly = TEMPLATES['publish.vanity.yml']
-  assert.ok(tagOnly.includes('uses: octomation/vanity-action@v0.2.2\n') && !/pin: sha/.test(Object.values(TEMPLATES).join('')))
+  assert.ok(tagOnly.includes('uses: octomation/vanity-action@v0.2.3\n') && !/pin: sha/.test(Object.values(TEMPLATES).join('')))
   const outputs = []
   for (const annotated of [false, true]) {
     const r = remote(annotated)
     process.env.VANITY_ACTION_REMOTE = r.dir
     const dir = repo()
-    const first = connect({ path: dir })
+    const first = connect({ catalog: SHOWCASE, path: dir })
     const all = [wf(dir, 'cd.hub.yml'), wf(dir, 'ci.hub.yml')].join('')
-    assert.equal(all.match(new RegExp(`uses: octomation/vanity-action@${r.commit} # v0\\.2\\.2$`, 'gm')).length, 3, all)
-    assert.ok(!all.includes('vanity-action@v0.2.2'))
+    assert.equal(all.match(new RegExp(`uses: octomation/vanity-action@${r.commit} # v0\\.2\\.3$`, 'gm')).length, 3, all)
+    assert.ok(!all.includes('vanity-action@v0.2.3'))
     if (annotated) assert.ok(!all.includes(r.object))
     const agents = readFileSync(join(dir, 'AGENTS.md'), 'utf8')
-    assert.ok(agents.includes(`\`npx --yes github:octomation/vanity-action#${r.commit} check --tag vX.Y.Z --packages all # v0.2.2\``), agents)
-    assert.ok(first.lines.includes(`  npx --yes github:octomation/vanity-action#${r.commit} check --tag vX.Y.Z --packages all --path ${dir} # v0.2.2`), first.lines.join('\n'))
+    assert.ok(agents.includes(`\`npx --yes github:octomation/vanity-action#${r.commit} check --tag vX.Y.Z --packages all # v0.2.3\``), agents)
+    assert.ok(first.lines.includes(`  npx --yes github:octomation/vanity-action#${r.commit} check --tag vX.Y.Z --packages all --path ${dir} # v0.2.3`), first.lines.join('\n'))
     assert.ok(!first.lines.some((l) => /could not be resolved/.test(l)))
     // a second pass changes nothing; offline it keeps the SHA of this version
-    assert.ok(connect({ path: dir }).lines.includes('workflows: up to date'))
+    assert.ok(connect({ catalog: SHOWCASE, path: dir }).lines.includes('workflows: up to date'))
     process.env.VANITY_ACTION_REMOTE = OFFLINE
-    const offline = connect({ path: dir })
+    const offline = connect({ catalog: SHOWCASE, path: dir })
     assert.equal(offline.changed, false)
     assert.ok(offline.lines.includes('workflows: up to date'), offline.lines.join('\n'))
     assert.ok(offline.lines.some((l) => l.includes(`the SHA already pinned for it, ${r.commit}, is kept`)))
@@ -400,36 +403,36 @@ test('connect pins the action by the commit of its tag, an annotated tag derefer
 
     // offline first: the tag and a note; connected again, the SHA
     const later = repo()
-    const tagged = connect({ path: later })
+    const tagged = connect({ catalog: SHOWCASE, path: later })
     assert.ok(tagged.lines.some((l) => /pinned by the tag for now, marked # pin: sha after release; connect again with the network/.test(l)))
-    assert.ok(wf(later, 'cd.hub.yml').includes('uses: octomation/vanity-action@v0.2.2 # pin: sha after release\n'))
-    assert.ok(!/vanity-action@v0\.2\.2\n/.test(wf(later, 'cd.hub.yml') + wf(later, 'ci.hub.yml')), 'never a bare tag')
-    assert.ok(readFileSync(join(later, 'AGENTS.md'), 'utf8').includes('github:octomation/vanity-action#v0.2.2 check'))
+    assert.ok(wf(later, 'cd.hub.yml').includes('uses: octomation/vanity-action@v0.2.3 # pin: sha after release\n'))
+    assert.ok(!/vanity-action@v0\.2\.3\n/.test(wf(later, 'cd.hub.yml') + wf(later, 'ci.hub.yml')), 'never a bare tag')
+    assert.ok(readFileSync(join(later, 'AGENTS.md'), 'utf8').includes('github:octomation/vanity-action#v0.2.3 check'))
     process.env.VANITY_ACTION_REMOTE = r.dir
-    const pinned = connect({ path: later })
+    const pinned = connect({ catalog: SHOWCASE, path: later })
     assert.ok(pinned.lines.some((l) => /hub:publish:vanity v1 differs from this skill's text/.test(l)), pinned.lines.join('\n'))
     for (const f of ['cd.hub.yml', 'ci.hub.yml']) assert.equal(wf(later, f), wf(dir, f))
     assert.equal(readFileSync(join(later, 'AGENTS.md'), 'utf8'), agents)
-    assert.equal(connect({ path: later }).changed, false)
+    assert.equal(connect({ catalog: SHOWCASE, path: later }).changed, false)
 
     // the action's own repository stays ./, whatever the remote says; its
     // block keeps the SHA offline, though no workflow holds it
     const own = repo({ 'action.yml': 'name: x\n', '.git/config': '[remote "origin"]\n\turl = https://github.com/octomation/vanity-action.git\n' })
-    connect({ path: own })
+    connect({ catalog: SHOWCASE, path: own })
     assert.ok(!/vanity-action@/.test(wf(own, 'cd.hub.yml') + wf(own, 'ci.hub.yml')))
     assert.ok(readFileSync(join(own, 'AGENTS.md'), 'utf8').includes(`vanity-action#${r.commit} check`))
     // without workflows (--no-workflow), the block alone keeps it too
     const bare = repo()
-    connect({ path: bare, workflow: false })
+    connect({ catalog: SHOWCASE, path: bare, workflow: false })
     assert.ok(readFileSync(join(bare, 'AGENTS.md'), 'utf8').includes(`vanity-action#${r.commit} check`))
     process.env.VANITY_ACTION_REMOTE = OFFLINE
     for (const [dir, opts] of [[own, {}], [bare, { workflow: false }]]) {
-      const again = connect({ path: dir, ...opts })
+      const again = connect({ catalog: SHOWCASE, path: dir, ...opts })
       assert.equal(again.changed, false, again.lines.join('\n'))
       assert.ok(again.lines.some((l) => l.includes(`${r.commit}, is kept`)))
       assert.ok(readFileSync(join(dir, 'AGENTS.md'), 'utf8').includes(`vanity-action#${r.commit} check`))
     }
-    assert.ok(connect({ path: own }).lines.includes('workflows: up to date'))
+    assert.ok(connect({ catalog: SHOWCASE, path: own }).lines.includes('workflows: up to date'))
   }
   // the same bytes for the same SHA: only the pin differs between the two remotes
   const [a, b] = outputs
@@ -493,4 +496,75 @@ test('the minimal cd.yml releases the tag before the job hub', () => {
   assert.match(cd, /actions\/checkout@[0-9a-f]{40} # v\d+\.\d+\.\d+/)
   assert.match(cd, /  hub:\n    needs: \[ release \]\n/)
   assert.match(cd, /permissions:\n      contents: write/)
+})
+
+test('connect names the showcase: its repository in the regions and the block, the App token for it; none is built in', () => {
+  assert.throws(() => connect({ path: repo() }), /--catalog-repository is required/)
+  assert.throws(() => connect({ catalog: 'vanity', path: repo() }), /--catalog-repository is required/)
+  for (const t of [...Object.values(TEMPLATES), ...OURS.map((b) => b.lines.join('\n'))]) assert.ok(!/octolab\/|go\.octolab\.org|owner: octolab/.test(t), t)
+  const dir = repo()
+  const r = connect({ catalog: 'acme/go-showcase', path: dir })
+  const hub = wf(dir, 'cd.hub.yml')
+  assert.match(hub, /owner: acme\n {10}repositories: go-showcase\n/)
+  assert.equal(hub.match(/catalog-repository: acme\/go-showcase$/gm).length, 2)
+  assert.match(wf(dir, 'ci.hub.yml'), /catalog-repository: acme\/go-showcase$/m)
+  assert.ok(readFileSync(join(dir, 'AGENTS.md'), 'utf8').includes('to the vanity showcase `acme/go-showcase`'))
+  assert.ok(r.lines.some((l) => l.includes('the GitHub App that writes to acme/go-showcase')))
+  assert.ok(r.lines.some((l) => l.includes('by an owner of the acme organization')))
+  assert.ok(!/<catalog-/.test(hub + readFileSync(join(dir, 'AGENTS.md'), 'utf8')))
+})
+
+// the step of the contract that merges the links, letter for letter
+const MERGE = `      - name: Merge the links
+        id: merge
+        run: |
+          shopt -s nullglob
+          files=(.hub-links/*.json)
+          links='[]'
+          if ((\${#files[@]})); then links="$(jq -c -s '.' "\${files[@]}")"; fi
+          echo "links=\${links}" >> "\${GITHUB_OUTPUT}"
+`
+// the step of the previous frame: an object by the name of the file
+const MERGE_OBJECT = `      - id: merge
+        name: Merge the links
+        run: |
+          mkdir -p .hub-links
+          links=$(jq -cn 'reduce inputs as $l ({}; . + {(input_filename | split("/")[-1] | rtrimstr(".json")): $l})' .hub-links/*.json 2>/dev/null || echo '{}')
+          echo "links=$links" >> "$GITHUB_OUTPUT"
+`
+
+test('the links merge into one array: the frame has the step of the contract, the previous step is brought to it, another refuses', () => {
+  assert.ok(TEMPLATES['cd.hub.yml'].includes(MERGE), TEMPLATES['cd.hub.yml'])
+  assert.ok(TEMPLATES['cd.hub.yml'].startsWith('# hub:cd.hub v1 '))
+  assert.ok(TEMPLATES['link.vanity.yml'].startsWith('      # hub:link:vanity v1\n') && TEMPLATES['publish.vanity.yml'].startsWith('  # hub:publish:vanity v1\n'))
+  assert.match(TEMPLATES['link.vanity.yml'], /link-file: \.hub-links\/vanity\.json\n/)
+  assert.match(TEMPLATES['publish.vanity.yml'], /links: \$\{\{ needs\.links\.outputs\.links \}\}\n/)
+  // a cd.hub.yml of the previous frame, connected before
+  const dir = repo()
+  connect({ catalog: SHOWCASE, path: dir })
+  const now = wf(dir, 'cd.hub.yml')
+  writeFileSync(join(dir, '.github/workflows/cd.hub.yml'), now.replace(MERGE, MERGE_OBJECT))
+  const r = connect({ catalog: SHOWCASE, path: dir })
+  assert.ok(r.lines.some((l) => /cd\.hub\.yml: the step Merge the links of the previous frame \(an object by channel\) is replaced: publish takes the links as one array:\n/.test(l)), r.lines.join('\n'))
+  assert.equal(wf(dir, 'cd.hub.yml'), now)
+  assert.ok(connect({ catalog: SHOWCASE, path: dir }).lines.includes('workflows: up to date'))
+  // a step of another form, or none: refused, the line named, nothing written
+  const lines = (t) => t.split('\n')
+  const frame = TEMPLATES['cd.hub.yml']
+  const other = now.replace(MERGE, MERGE.replace("links='[]'", "links='{}'"))
+  assert.throws(() => mergeStep(lines(other), { file: 'cd.hub.yml', frame }, []), /^Error: cd\.hub\.yml:\d+: the step Merge the links is neither the frame's \(one array of \.hub-links\/\*\.json\) nor the previous one/)
+  assert.throws(() => mergeStep(lines(now.replace(MERGE, '')), { file: 'cd.hub.yml', frame }, []), /no step Merge the links \(id: merge\)/)
+  assert.throws(() => mergeStep(lines(now.replace(MERGE, MERGE + MERGE)), { file: 'cd.hub.yml', frame }, []), /a second step merges the links/)
+  writeFileSync(join(dir, '.github/workflows/cd.hub.yml'), other)
+  rmSync(join(dir, 'AGENTS.md'))
+  assert.throws(() => connect({ catalog: SHOWCASE, path: dir }), /refused, nothing is written:\n- .*cd\.hub\.yml:\d+: the step Merge the links/)
+  assert.ok(!existsSync(join(dir, 'AGENTS.md')))
+})
+
+test('the previous merge step at another indent is brought to the frame at its own indent', () => {
+  const frame = TEMPLATES['cd.hub.yml']
+  const shallow = MERGE_OBJECT.split('\n').map((l) => l.replace(/^ {2}/, ''))
+  const lines = ['jobs:', '  links:', '    steps:', ...shallow.filter(Boolean), '    - run: echo']
+  const out = mergeStep(lines, { file: 'cd.hub.yml', frame }, [])
+  assert.deepEqual(out, ['jobs:', '  links:', '    steps:', ...MERGE.split('\n').filter(Boolean).map((l) => l.slice(2)), '    - run: echo'])
 })

@@ -1,47 +1,76 @@
-// The schema of the vanity channel, schema/vanity.cue, and its checks with
-// the cue of cue.mjs: one card or file of history, and the catalog's working
-// copy with every cross-file rule.
+// The contract: a copy of the CUE package hugs of octolab/hugs in
+// schema/hugs/, never edited here, and its checks with the cue of cue.mjs.
+// A record is vetted with the definition of its place: the card
+// catalog/<name>/index.json with #VanityRecord, the file of a version
+// history/<name>/<tag>.json with #VanityVersion, the entry
+// modules/<module path>.json with #VanityEntry, the mark revoked/<name>.json
+// with #VanityRevoked, the link to a neighbour with #Neighbor and the link of
+// this channel with #VanityRef.
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { cueVet } from './cue.mjs'
 
-export const SCHEMA = fileURLToPath(new URL('../schema/vanity.cue', import.meta.url))
+export const SCHEMA_DIR = fileURLToPath(new URL('../schema/hugs/', import.meta.url))
+// the number of the contract the package holds
+export const CONTRACT = 1
 
-// vet checks a card against a definition of the schema and returns the
-// problems cue reports, empty when it passes.
-export function vet(cue, card, definition = '#Card') {
-  const dir = mkdtempSync(join(tmpdir(), 'vanity-card-'))
+const packageFiles = () =>
+  readdirSync(SCHEMA_DIR)
+    .filter((f) => f.endsWith('.cue'))
+    .sort()
+    .map((f) => join(SCHEMA_DIR, f))
+
+// DEFINITIONS: the definition of each place of a showcase, by its path.
+export const DEFINITIONS = [
+  [/^catalog\/.+\/index\.json$/, '#VanityRecord'],
+  [/^history\/.+\/v[0-9]+\.[0-9]+\.[0-9]+\.json$/, '#VanityVersion'],
+  [/^modules\/.+\.json$/, '#VanityEntry'],
+  [/^revoked\/.+\.json$/, '#VanityRevoked'],
+]
+
+export const definitionOf = (path) => DEFINITIONS.find(([re]) => re.test(path))?.[1] ?? null
+
+// vet checks one value (bytes or a string of JSON) against a definition of
+// the package and returns the problems cue reports, empty when it passes.
+export function vet(cue, bytes, definition) {
+  return vetMany(cue, [['value.json', bytes]], definition)
+}
+
+// vetMany checks several values against one definition in one run of cue:
+// files is a list of [name, bytes]; a problem names the file.
+export function vetMany(cue, files, definition) {
+  if (!files.length) return []
+  const dir = mkdtempSync(join(tmpdir(), 'vanity-vet-'))
   try {
-    const file = join(dir, 'index.json')
-    writeFileSync(file, card)
-    return cueVet(cue, ['-c', '-d', definition, SCHEMA, file]).map((line) => line.replaceAll(dir, '.'))
+    const listed = []
+    for (const [name, bytes] of files) {
+      const file = join(dir, ...name.split('/'))
+      mkdirSync(join(file, '..'), { recursive: true })
+      writeFileSync(file, bytes)
+      listed.push(file)
+    }
+    // cue names a file relative to its working directory: the values as
+    // ./<name>, the package as schema/hugs/<file>
+    return cueVet(cue, ['-c', '-d', definition, ...packageFiles(), ...listed.map((f) => `./${f.slice(dir.length + 1)}`)], { cwd: dir }).map((line) =>
+      line.replace(/(?:\.\.\/)+(?:[^\s:]*\/)?schema\/hugs\//g, 'schema/hugs/').replaceAll(SCHEMA_DIR, 'schema/hugs/'),
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
 }
 
-// vetCatalog runs the check of the catalog's working copy, the one command
-// of the contract, over the entries and cards of files (a Map of path to
-// bytes): every cross-file rule of schema/vanity.cue applies. Returns the
-// problems, empty when it passes.
+// vetCatalog checks every record of a showcase (a Map of path to bytes)
+// with the definition of its place, one run of cue per definition. Files of
+// no place are not its business. Returns the problems, empty when it passes.
 export function vetCatalog(cue, files) {
-  const dir = mkdtempSync(join(tmpdir(), 'vanity-catalog-'))
-  try {
-    const listed = []
-    for (const [path, bytes] of files) {
-      if (!/^modules\/.+\.json$/.test(path) && !/^cards\/.+\/index\.json$/.test(path) && !/^history\/.+\/v[0-9]+\.[0-9]+\.[0-9]+\.json$/.test(path) && !/^revoked\/.+\.json$/.test(path)) continue
-      const file = join(dir, ...path.split('/'))
-      mkdirSync(join(file, '..'), { recursive: true })
-      writeFileSync(file, bytes)
-      listed.push(file)
-    }
-    if (!listed.length) return []
-    return cueVet(cue, ['-c', SCHEMA, '--with-context', '-l', '"files"', '-l', 'filename', ...listed.sort()]).map((line) => line.replaceAll(`${dir}/`, ''))
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
+  const out = []
+  for (const [, definition] of DEFINITIONS) {
+    const group = [...files].filter(([p]) => definitionOf(p) === definition).sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    out.push(...vetMany(cue, group, definition))
   }
+  return out
 }

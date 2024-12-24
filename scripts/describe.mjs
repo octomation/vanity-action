@@ -4,20 +4,19 @@
 // It reads the catalog from the working copy and writes its changes there
 // (fill.mjs); it never commits to the catalog itself.
 // It writes a derived card for every public module that has none, or has an
-// old derived one, with the neighbours the links files of the other hubs
+// old derived one, with the neighbours the links files of the other channels
 // give, and the files of history of the versions the catalog already held.
 // A published card is never touched: the catalog does not follow the
 // repositories, a publisher publishes again. One failing module does
-// not stop the others; the catalog with every change passes the schema
-// before anything is written.
+// not stop the others; the catalog with every change passes vet before
+// anything is written.
 
-import { checkBytes } from './bytes.mjs'
-import { canonical, card, cardPath, CARD_SCHEMA, mainPackagesOf, picturePath } from './card.mjs'
+import { canonical, card, cardPath, CARD_SCHEMA, CARDS, mainPackagesOf, picturePath } from './card.mjs'
 import { coreOf } from './core.mjs'
 import { historyOf, historyPath, HISTORY } from './history.mjs'
-import { neighborsOf } from './neighbors.mjs'
+import { neighborsOf } from './link.mjs'
 import { ensureCue } from './cue.mjs'
-import { vetCatalog } from './schema.mjs'
+import { vetFiles } from './vet.mjs'
 import { MODULES, parseEntry } from './entry.mjs'
 import { registryOf } from './gate.mjs'
 import { RefusedError, UsageError } from './go.mjs'
@@ -27,7 +26,7 @@ import { apiSnapshot, cloneArtifact, releaseOf, repositoryById } from './snapsho
 function cardsByModule(files) {
   const out = new Map()
   for (const [path, bytes] of files) {
-    if (!/^cards\/.+\/index\.json$/.test(path)) continue
+    if (!new RegExp(`^${CARDS}/.+/index\\.json$`).test(path)) continue
     try {
       const c = JSON.parse(bytes.toString('utf8'))
       if (typeof c?.module === 'string') out.set(c.module, { path, card: c })
@@ -39,22 +38,25 @@ function cardsByModule(files) {
 }
 
 // linksFor finds the links of one repository in the links files of the
-// neighbours: by repository_id, else by owner/name without ASCII case.
+// neighbours, each { "<repository_id>": link with repository }: by
+// repository_id, else by owner/name without ASCII case; one link per file,
+// in the order of the files.
 export function linksFor(files, id, repository) {
-  const out = {}
-  for (const [channel, byId] of Object.entries(files || {})) {
+  const out = []
+  for (const byId of files || []) {
     let l = byId[String(id)]
     if (!l) l = Object.values(byId).find((x) => typeof x?.repository === 'string' && x.repository.toLowerCase() === String(repository).toLowerCase())
     if (!l) continue
     const { repository: _, ...link } = l
-    out[channel] = link
+    out.push(link)
   }
   return out
 }
 
-// describe runs over the catalog. opts: catalog, gate (the value of
-// PUB_VANITY), links ({ <channel>: <links file> } of the neighbours), name
-// (one module, optional), publisher, dryRun. deps: state() for the files of
+// describe runs over the catalog. opts: catalog (the showcase repository,
+// owner/name), host (of its site), gate (the value of PUB_VANITY), links
+// (the links files of the neighbours), name (one module, optional),
+// writtenBy, dryRun. deps: state() for the files of
 // the catalog ({ oid, files }), commit(changes, message) that writes the
 // changes, the source client that reads GitHub, artifact(repository, ref,
 // { scope }) to list a module, versions(entry) for the versions the catalog
@@ -126,7 +128,7 @@ export async function describe(opts, deps = {}) {
           if (prev?.profile === 'published') continue
           let h
           try {
-            h = v.tag === card.tag ? historyOf(card, { listedAt: v.listed_at }) : await olderVersion(entry, { card }, v, { src, artifact, publisher: opts.publisher })
+            h = v.tag === card.tag ? historyOf(card, { listedAt: v.listed_at }) : await olderVersion(entry, { card }, v, { src, artifact, writtenBy: opts.writtenBy })
           } catch (err) {
             warn(`${entry.name} ${v.tag}: no file of history, ${err.message}`)
             continue
@@ -141,7 +143,7 @@ export async function describe(opts, deps = {}) {
         }
         return wrote
       }
-      const result = await one(entry, held, { gate, src, artifact, warn, publisher: opts.publisher, links: opts.links })
+      const result = await one(entry, held, { gate, src, artifact, warn, writtenBy: opts.writtenBy, links: opts.links, catalog, cue: deps.cue })
       if (result.kept) {
         // a published card stays as it is; its missing files of
         // history are written all the same
@@ -218,20 +220,17 @@ export async function describe(opts, deps = {}) {
   // the check of the working copy, before anything is written: a refusal
   // writes nothing at all
   const cue = deps.cue || (await ensureCue())
-  // a card of a newer schema is kept as it is and not checked against
-  // the schema this action knows (case 2)
-  // a version file of such a card is not checked either
-  const opaque = new Set([...files].filter(([p, b]) => /^cards\/.+\/index\.json$/.test(p) && newer(b)).map(([p]) => p.slice(6, -11)))
-  const known = new Map([...files].filter(([p, b]) => (!/^cards\/.+\/index\.json$/.test(p) || !newer(b)) && ![...opaque].some((n) => p.startsWith(`${HISTORY}/${n}/`))))
-  const problems = [...checkBytes(files), ...(deps.vetCatalog || vetCatalog)(cue, known)]
-  if (problems.length) throw new RefusedError(`the catalog with these cards does not pass schema/vanity.cue; nothing is written:\n${problems.join('\n')}`)
+  // a card of a newer contract is kept as it is and not checked against the
+  // contract this action knows (case 2), nor are its version files
+  const problems = vetFiles(cue, files, { host: opts.host, ...(deps.vetCatalog ? { vetCatalog: deps.vetCatalog } : {}) })
+  if (problems.length) throw new RefusedError(`the catalog with these cards does not pass vet; nothing is written:\n${problems.join('\n')}`)
   if (opts.dryRun) {
     for (const c of changes) log(`would ${c.delete ? 'delete' : 'write'} ${c.path}`)
     return out
   }
   const message = {
     headline: described.length === 1 ? `chore(${described[0]}): describe` : `chore: describe ${described.length} cards`,
-    body: [...described.map((n) => `- ${n}`), '', `Described-by: ${opts.publisher}`].join('\n'),
+    body: [...described.map((n) => `- ${n}`), '', `Described-by: ${opts.writtenBy}`].join('\n'),
   }
   const oid = await deps.commit(changes, message)
   return { ...out, changed: true, 'catalog-commit': oid || '' }
@@ -245,7 +244,7 @@ export async function describe(opts, deps = {}) {
 // skipped (a schema newer than this action knows) or
 // untouched (a refusal for this entity, with refusal); kept (a published
 // card).
-export function transition({ previous, version, snapshot, name, module, mains = [], packages, publisher }) {
+export function transition({ previous, version, snapshot, name, module, mains = [], packages, writtenBy }) {
   if (previous && Number.isInteger(previous.schema) && previous.schema > CARD_SCHEMA) {
     return { action: 'skipped', record: previous, reason: `the card has schema ${previous.schema}, newer than this action knows (${CARD_SCHEMA})` }
   }
@@ -254,7 +253,7 @@ export function transition({ previous, version, snapshot, name, module, mains = 
   // case 3: everything else gets a derived card, written whole
   if (!snapshot) return { action: 'untouched', record: previous, refusal: version ? `no tag ${version}` : 'no snapshot' }
   const { core, diagnostics } = coreOf(snapshot)
-  const record = card({ core, profile: 'derived', publisher, name, module, mainPackages: mainPackagesOf(module, mains), packages })
+  const record = card({ core, profile: 'derived', writtenBy, name, module, mainPackages: mainPackagesOf(module, mains), packages })
   return { action: previous ? 'replaced-by-derived' : 'written', record, diagnostics }
 }
 
@@ -275,17 +274,7 @@ async function byId(rest, id, name) {
   }
 }
 
-// newer tells a card of a schema newer than this action knows.
-function newer(bytes) {
-  try {
-    const s = JSON.parse(bytes.toString('utf8')).schema
-    return Number.isInteger(s) && s > CARD_SCHEMA
-  } catch {
-    return false
-  }
-}
-
-async function one(entry, held, { gate, src, artifact, warn, publisher, links }) {
+async function one(entry, held, { gate, src, artifact, warn, writtenBy, links, catalog, cue }) {
   if (entry.visibility !== 'public') {
     // a published card is the publisher's even here: publish of the
     // private module or revoke takes it away, describe keeps it
@@ -294,7 +283,7 @@ async function one(entry, held, { gate, src, artifact, warn, publisher, links })
     return { skip: `${entry.visibility}: a card is public, this module gets none` }
   }
   const previous = held?.card ?? null
-  const base = { previous, version: entry.version, name: entry.name, module: entry.module, packages: entry.packages, publisher }
+  const base = { previous, version: entry.version, name: entry.name, module: entry.module, packages: entry.packages, writtenBy }
   if (previous && Number.isInteger(previous.schema) && previous.schema > CARD_SCHEMA) return { skip: transition({ ...base, snapshot: null }).reason }
 
   // a published card is the publisher's: describe never touches it.
@@ -327,10 +316,14 @@ async function one(entry, held, { gate, src, artifact, warn, publisher, links })
   if (listed.module !== entry.module) warn(`${entry.name}: go.mod at ${tag ?? repo.default_branch} declares ${listed.module}, the entry ${entry.module}`)
   if (tag && listed.commit && listed.commit !== entry.commit) throw new RefusedError(`${repo.full_name} ${tag} checked out at ${listed.commit}, the entry at ${entry.commit}`)
   const t = transition({ ...base, snapshot, mains: listed.mains })
-  // the neighbours as the links files of the other hubs give them
+  // the neighbours as the links files of the other channels give them; a
+  // set the contract refuses is left out with a warning
   if (links) {
-    const n = neighborsOf(linksFor(links, repo.id, repo.full_name), () => {})
-    if (n) t.record.neighbors = n
+    try {
+      t.record.neighbors = await neighborsOf(linksFor(links, repo.id, repo.full_name), catalog, { cue })
+    } catch (err) {
+      warn(`${entry.name}: no neighbors, ${err.message}`)
+    }
   }
   report(entry.name, t.diagnostics, warn)
   renamed(entry, repo, warn)
@@ -340,7 +333,7 @@ async function one(entry, held, { gate, src, artifact, warn, publisher, links })
 // olderVersion builds the derived file of history of a version older than
 // the card's: the release of the publisher's tag and the packages
 // main of a checkout of it; the commit must be the one the catalog held.
-async function olderVersion(entry, result, v, { src, artifact, publisher }) {
+async function olderVersion(entry, result, v, { src, artifact, writtenBy }) {
   const repository = result.card.repository
   const release = await releaseOf(src.rest, repository, v.tag)
   if (!release) throw new RefusedError(`${repository} has no tag ${v.tag}`)
@@ -348,7 +341,7 @@ async function olderVersion(entry, result, v, { src, artifact, publisher }) {
   const listed = await artifact(repository, v.tag, { scope: 'root' })
   if (listed.commit && listed.commit !== release.sha) throw new RefusedError(`${repository} ${v.tag} checked out at ${listed.commit}, the tag at ${release.sha}`)
   const { core } = coreOf({ repo: { ...REPO_STUB, id: result.card.repository_id, full_name: repository }, release, readme: null, thumb: null })
-  const c = { profile: 'derived', repository_id: result.card.repository_id, tag: v.tag, sha: release.sha, published_at: core.published_at, slogan: core.slogan, links: { release: core.links.release }, publisher, module: listed.module, main_packages: mainPackagesOf(listed.module, listed.mains || []) }
+  const c = { profile: 'derived', repository_id: result.card.repository_id, tag: v.tag, sha: release.sha, published_at: core.published_at, slogan: core.slogan, links: { release: core.links.release }, written_by: writtenBy, module: listed.module, main_packages: mainPackagesOf(listed.module, listed.mains || []) }
   return historyOf(c, { listedAt: v.listed_at })
 }
 const REPO_STUB = { description: null, homepage: null, topics: [], is_template: false, archived: false, fork: false, parent: null, license: null, default_branch: 'main', private: false, visibility: 'public' }

@@ -94,7 +94,7 @@ jobs:
           [ "${DECISION}" = pass ] || { echo "::error::decision ${DECISION}"; exit 1; }
           [ "${MODULE}" = go.octolab.org/toolset/fixture ] || { echo "::error::module ${MODULE}"; exit 1; }
           [ "${ENTRY_PATH}" = modules/go.octolab.org/toolset/fixture.json ] || { echo "::error::entry-path ${ENTRY_PATH}"; exit 1; }
-          [ "${CARD_PATH}" = cards/fixture/index.json ] || { echo "::error::card-path ${CARD_PATH}"; exit 1; }
+          [ "${CARD_PATH}" = catalog/fixture/index.json ] || { echo "::error::card-path ${CARD_PATH}"; exit 1; }
           node action/bin/vanity-action.mjs entry --path . --repository "${GITHUB_REPOSITORY}" \
             --branch main --visibility public --topics '' --packages all >"${RUNNER_TEMP}/entry.json"
           jq -e --slurpfile want action/tests/fixtures/module.packages.json --arg sha "$(git rev-parse HEAD)" \

@@ -1,30 +1,32 @@
 ---
 name: vanity-action
-description: Connect a Go module's repository to the OctoLab module catalog behind go.octolab.org with octomation/vanity-action. Inserts the hubs' common block and the vanity channel block into AGENTS.md, puts the vanity regions into .github/workflows/cd.hub.yml, the job hub into the release workflow and the vanity check into CI, names what the catalog owner and the maintainer still have to do, and runs check to show what the card is missing. Use when a Go module should appear on go.octolab.org, when AGENTS.md lacks the hub:vanity block, or to see what the module's card would show before a release.
+description: Connect a Go module's repository to a vanity showcase of Hugs, such as octolab/vanity behind go.octolab.org, with octomation/vanity-action. Inserts the hubs' common block and the vanity channel block into AGENTS.md, puts the vanity regions into .github/workflows/cd.hub.yml, the job hub into the release workflow and the vanity check into CI, names what the showcase owner and the maintainer still have to do, and runs check to show what the card is missing. Use when a Go module should appear on the site of a vanity showcase, when AGENTS.md lacks the hub:vanity block, or to see what the module's card would show before a release.
 metadata:
   tool: "vanity-action"
-  version: "0.2.2"
-  tool-version-range: ">=0.2.2 <0.3.0"
-  summary: "Connects a Go module to go.octolab.org: AGENTS.md blocks, the hub workflows and a check of the card."
+  version: "0.2.3"
+  tool-version-range: ">=0.2.3 <0.3.0"
+  summary: "Connects a Go module to a vanity showcase of Hugs: AGENTS.md blocks, the hub workflows and a check of the card."
   platforms: "macos linux windows"
 ---
 
-# Connect a Go module to go.octolab.org
+# Connect a Go module to a vanity showcase
 
-The catalog [octolab/vanity](https://github.com/octolab/vanity) serves the import paths `go.octolab.org/...` and shows a card and a page per version for each module. The module's own workflow writes them through `octomation/vanity-action`; nothing in the catalog is written by hand.
+A vanity showcase is a repository with `hugs.json` of the type `vanity` at its root, such as [octolab/vanity](https://github.com/octolab/vanity): its site, `site` in `hugs.json` (`https://go.octolab.org` there), serves the import paths of its host and shows a card and a page per version for each module. The module's own workflow writes the facts of the module through `octomation/vanity-action`, by the contract of Hugs; the site makes the pages and the commands from them. Nothing in the showcase is written by hand.
 
 ## Steps
 
 1. From the root of the module's repository, run the script of this skill:
 
    ```sh
-   node <skill-dir>/scripts/connect.mjs            # --dry-run to see the plan, --no-workflow to keep the workflows as they are
+   node <skill-dir>/scripts/connect.mjs --catalog-repository <owner/name>   # --dry-run to see the plan, --no-workflow to keep the workflows as they are
    ```
+
+   `--catalog-repository` names the vanity showcase, and is required: the skill knows none of its own. It goes into the regions (`catalog-repository`), the App token of the job `vanity` (its owner and name) and the block `hub:vanity`.
 
    It changes these files, and only inside the markers of the hubs:
 
-   - `AGENTS.md`: the common block `hub:presentation` and the block `hub:vanity`, in the section about releases. The text is [blocks/presentation.md](blocks/presentation.md) and [blocks/vanity.md](blocks/vanity.md), verbatim. The blocks of other hubs (`brew`, `install`, `skills`) stay where they are, and the order is the same whichever skill runs first. A second run changes nothing. A block edited by hand is replaced, and the script shows the diff. A newer block is left alone and named. Outside the blocks, fenced code included, `og.png` becomes `thumb.png`, with the diff; a size or a check of the picture's geometry that contradicts it is named, not edited.
-   - `.github/workflows/cd.hub.yml`, the workflow of all hubs, from the frame [templates/cd.hub.yml](templates/cd.hub.yml) when there is none: the step `Link vanity` ([templates/link.vanity.yml](templates/link.vanity.yml)) and the job `vanity` ([templates/publish.vanity.yml](templates/publish.vanity.yml)), each between its markers, in the order of the channels.
+   - `AGENTS.md`: the common block `hub:presentation` and the block `hub:vanity`, in the section about releases. The text is [blocks/presentation.md](blocks/presentation.md) and [blocks/vanity.md](blocks/vanity.md), verbatim, with the showcase named. The blocks of other hubs (`brew`, `install`, `skills`) stay where they are, and the order is the same whichever skill runs first. A second run changes nothing. A block edited by hand is replaced, and the script shows the diff. The markers start again at `v1` with the contract of Hugs: a block of any other version, lower or higher, is replaced and named. Outside the blocks, fenced code included, `og.png` becomes `thumb.png`, with the diff; a size or a check of the picture's geometry that contradicts it is named, not edited.
+   - `.github/workflows/cd.hub.yml`, the workflow of all hubs, from the frame [templates/cd.hub.yml](templates/cd.hub.yml) when there is none: the step `Link vanity` ([templates/link.vanity.yml](templates/link.vanity.yml)) and the job `vanity` ([templates/publish.vanity.yml](templates/publish.vanity.yml)), each between its markers, in the order of the channels. Each link step writes one object into `.hub-links/<channel>.json`; the step `Merge the links` of the frame gives every `publish` the array of them. The step of the previous frame, which merged them into an object by channel, is replaced with it and its diff shown; a step of another form refuses, with its line.
    - The release workflow, the one that runs on tags and has a job that releases (GoReleaser or a GitHub release): the job `hub` after it ([templates/hub.job.yml](templates/hub.job.yml)). No release workflow: the minimal `.github/workflows/cd.yml` ([templates/cd.yml](templates/cd.yml)): the job `release` creates the GitHub release of the tag from its annotation, then the job `hub` runs. When the release job is not clear, the script names the text to add and changes nothing.
    - CI, the workflow that runs on pull requests: the job `hub-check` ([templates/hub-check.job.yml](templates/hub-check.job.yml)) and the step `Check vanity` ([templates/check.vanity.yml](templates/check.vanity.yml)). No CI: [templates/ci.hub.yml](templates/ci.hub.yml).
 
@@ -37,20 +39,22 @@ The catalog [octolab/vanity](https://github.com/octolab/vanity) serves the impor
 2. Set the inputs that apply, the same in the regions `link`, `publish` and `check`: `name` when the catalog name is not the repository name (kebab-case segments joined by `/`), and `packages` (`all`, `root` or `auto`). Every other text on the card comes from the repository, so the action has no inputs for them.
 
 3. Tell the people what only they can do; the script prints this list:
-   - the secrets `OCTOLAB_RELEASER_CLIENT_ID` and `OCTOLAB_RELEASER_KEY` of the GitHub App that writes to the catalog;
-   - the admission of the name in the organization variable `PUB_VANITY`, by an owner of `octolab`. The refusal of the first `publish`, or of `check` with the catalog token, prints the command to run.
+   - the secrets `OCTOLAB_RELEASER_CLIENT_ID` and `OCTOLAB_RELEASER_KEY` of the GitHub App that writes to the showcase;
+   - the admission of the name in the organization variable `PUB_VANITY`, by an owner of the showcase's organization. The refusal of the first `publish`, or of `check` with the catalog token, prints the command to run.
 
 4. Run `check` with the tag the next release will get, read its warnings, and fix what it refuses; run it again before every tag:
 
    ```sh
-   npx --yes github:octomation/vanity-action#v0.2.2 check --tag vX.Y.Z --packages all
+   npx --yes github:octomation/vanity-action#v0.2.3 check --tag vX.Y.Z --packages all
    ```
 
    It prints the module's entry and a preview of its card: everything except the fields of the release. Warnings name a field and a problem, for example `project.kind: warning no-declaration` (no `kind--<kind>` topic) or `thumb: warning no-file` (no `docs/public/thumb.png`). A form error is a refusal; `check` counts the topics before it refuses. `check` writes nothing. Without a catalog token it says the admission was not checked. CI runs it too, with the patch after the latest stable tag, or with the first release (`v0.1.0`, `vN.0.0` for a `/vN` module) when there is none.
 
 ## What publish does
 
-On a stable tag, `publish` writes the entry, the card, the version file `history/<name>/<tag>.json` and the catalog tag `<name>--vX.Y.Z`, in one commit (`decision: publish`). The card carries the module's packages and its own link: the page `https://<module path>/` and `go install <package>@<tag>` of each command, or `go get <module>@<tag>` for a library, the same link `Link vanity` gives the other hubs; the version file carries the commands of its version.
+Before anything is written, `publish` reads `hugs.json` of the showcase: no file, another type than `vanity`, or a contract older than the action's refuses; a module outside the host of `site` is skipped with a warning.
+
+On a stable tag, `publish` writes the entry `modules/<module path>.json`, the card `catalog/<name>/index.json`, the version file `history/<name>/<tag>.json` and the catalog tag `<name>--vX.Y.Z`, in one commit (`decision: publish`). The card carries `type: vanity`, `written_by` (the action and its version), the module's packages main and all its packages, and `neighbors`: the facts the other channels of the release gave, from the input `links`. It carries no page and no command: the site of the showcase makes them. `Link vanity` gives the other channels the facts of this module (`#VanityRef`: the showcase, the name, the tag, the module path and its packages main).
 
 Between releases the catalog does not follow the repository. To bring the card up to date without a release (a new description, topics, website, or the neighbours), run the `Hubs` workflow (`cd.hub.yml`) by hand with the tag, or with an empty tag for the latest stable release. The same tag published again rewrites the card and its version file from what GitHub tells now, where the data changed (`decision: publish`, no new catalog tag); a run with nothing new writes nothing (`decision: unchanged`). A tag older than the catalog's current version writes only its version file (`decision: history`). A prerelease tag, or a tag whose GitHub release is a draft or a prerelease: `publish` ends with `decision: skip`, a notice and a green step, nothing written, and `link` gives no link (`decision: none`).
 
@@ -61,9 +65,12 @@ It fails only on identity, admission, signature and the artifact:
 - the tag is not annotated, signed and verified;
 - the module breaks the major version rule, or overlaps another module's packages.
 
-A module outside `go.octolab.org`, and a template's module in a project generated from it, are skipped: the run stays green with a warning.
+- the showcase has no `hugs.json`, is of another type, or accepts an older contract;
+- a link of the input `links` has a form the contract does not know, or two links have the same type and showcase.
 
-A problem of a text — description, topics, homepage, README, picture or the name of the release — leaves that field `null` and becomes a warning. The links of the other hubs that cannot be read are dropped with a warning. The release goes out anyway.
+A module outside the host of the showcase's site, and a template's module in a project generated from it, are skipped: the run stays green with a warning.
+
+A problem of a text — description, topics, homepage, README, picture or the name of the release — leaves that field `null` and becomes a warning. The link to this showcase itself is dropped with a notice. The release goes out anyway.
 
 ## Promises and trade-offs
 
@@ -75,27 +82,26 @@ Say them to the user when they matter:
 4. A revoked module disappears from the catalog: its card and version files go, and the site shows no page for it. The entry stays, so the import path keeps resolving for those who already depend on the module; what was already spread is revoked by Go's own means (a `retract` directive in `go.mod` of a new version).
 5. The App token of the publish step is minted without `permission-*` and gets all the permissions of the App installation: it needs them to read the admission variable `PUB_VANITY`. The risk is accepted: every publisher is in the owner's own organizations.
 
-## Move the catalog to a new card
+## Move the showcase to the contract of Hugs
 
-For an owner of the catalog, when a version of the action changes the form of the card: the catalog's check (`vet`) names the fix. From v0.2.2 a card carries `packages` and `link`, and a version file `install`; the check of v0.2.2 refuses the cards of v0.2.1, and the check of v0.2.1 refuses the new fields. In a clone of the catalog, rewrite the cards and the version files in place, without the network, then check, and hand the change to the owner as one commit with the new pin of the catalog's check and its copy of `schema/vanity.cue`:
+For an owner of the showcase, when it moves to v0.2.3: the showcase's check (`vet`) names the fix. From v0.2.3 the cards live in `catalog/<name>/index.json` instead of `cards/`, carry `type` and `written_by` instead of `publisher`, `neighbors` as an array of facts, and neither a link nor commands; a version file carries no commands either; the root holds `hugs.json` (`{"schema": 1, "type": "vanity", "site": "https://<host>"}`). `vet` refuses a showcase with `cards/`. There is no rewrite: each module publishes its current version again on v0.2.3 (its `Hubs` workflow by hand), which writes the new card and version file. The check:
 
 ```sh
-npx --yes github:octomation/vanity-action#v0.2.2 rewrite --hub .
-npx --yes github:octomation/vanity-action#v0.2.2 vet .
+npx --yes github:octomation/vanity-action#v0.2.3 vet .
 ```
 
-The entries keep their bytes. A card behind its entry is left and named: it has no packages to take, so before the catalog moves, publish that module's current version again with the action it still pins (its `Hubs` workflow by hand with the entry's tag), then rewrite. The modules move to v0.2.2 before their next publication: run connect in each, or take Dependabot's update.
+With `PUB_VANITY` in the environment (the showcase's CI passes the organization variable), `vet` also holds the published cards and version files to the repositories it admits.
 
 ## Revoke
 
 Only when the owner asks. Under the owner's `gh` login (writing organization variables needs `admin:org`):
 
 ```sh
-node <skill>/scripts/revoke.mjs <name>... --reason <text> [--hub <dir>] [--dry-run] [--no-push]
+node <skill>/scripts/revoke.mjs <name>... --catalog <owner/name> --reason <text> [--hub <dir>] [--dry-run] [--no-push]
 ```
 
-The names are positional, at least one; `--reason` is required, one line. `--hub` is a local clone of the catalog `octolab/vanity`; without it the script clones the catalog into a temporary directory. `--dry-run` prints the plan (the change of `PUB_VANITY`, the files removed, the commit message) and writes nothing; without it the script acts. `--no-push` commits locally and does not push; a later run without it pushes the commit.
+The names are positional, at least one; `--catalog` names the showcase and is required, the script knows none of its own; `--reason` is required, one line. `--hub` is a local clone of the showcase; without it the script clones it into a temporary directory. `--dry-run` prints the plan (the change of `PUB_VANITY`, the files removed, the commit message) and writes nothing; without it the script acts. `--no-push` commits locally and does not push; a later run without it pushes the commit.
 
 The catalog's own option: `--check <cmd>`, the check of the catalog that runs before the commit; by default the one the catalog's build runs, `vanity-action vet` of this version, pinned by the commit of its tag.
 
-In this order, each step skipped when it is done already, so a second run finishes an interrupted one: the names leave `PUB_VANITY`; in the clone one commit deletes `cards/<name>/` and `history/<name>/` and writes the mark `revoked/<name>.json` with the reason, while the entry `modules/<module path>.json` stays for the import path; the check of the catalog runs, then the push. The message names what is revoked and why: the commit is the audit. `publish` refuses a revoked name. Neighbours' records keep their links to it until their next publication.
+In this order, each step skipped when it is done already, so a second run finishes an interrupted one: the names leave `PUB_VANITY`; in the clone one commit deletes `catalog/<name>/` (the card and its picture) and `history/<name>/` and writes the mark `revoked/<name>.json` with the reason, while the entry `modules/<module path>.json` stays for the import path; the check of the catalog runs, then the push. The message names what is revoked and why: the commit is the audit. `publish` refuses a revoked name. Neighbours' records keep their links to it until their next publication.

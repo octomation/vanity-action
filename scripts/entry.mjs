@@ -1,6 +1,6 @@
 // The catalog entry: its canonical bytes, its rules, the catalog invariants,
-// Go's version rules, and the entry of a local module. The same rules hold in
-// octolab/vanity (bin/catalog.py); keep them in step.
+// Go's version rules, and the entry of a local module. The action is the one
+// place of these rules: a showcase checks its entries with vet.
 
 import { RefusedError, UsageError, checkoutRoot, git, listMainPackages, listPackages, materialize, modulePath } from './go.mjs'
 
@@ -16,7 +16,10 @@ export const MAX_TOPICS = 20
 // is a directory of another (refs/tags/a--v1.0.0 beside refs/tags/a/b--v1.0.0).
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/
 export const MAX_NAME = 64
-const MODULE = /^go\.octolab\.org(\/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)*$/
+// a Go module path as #VanityModule of the contract reads one: a host name
+// with a dot, then lowercase path elements; its host is the showcase's,
+// which checkCatalog holds it to
+const MODULE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+(\/[a-z0-9]([a-z0-9._-]*[a-z0-9])?)*$/
 const REPOSITORY = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
 const BRANCH = /^[A-Za-z0-9._/-]+$/
 const PACKAGE = /^(\/[A-Za-z0-9._~+-]+)+$/
@@ -110,7 +113,7 @@ export function checkEntry(e, path) {
   if (keys.length !== KEYS.length || keys.some((k, i) => k !== KEYS[i])) add(`keys must be exactly ${KEYS.join(', ')}, in this order`)
   if (e.schema !== SCHEMA) add(`schema must be ${SCHEMA}`)
   if (!isStr(e.name) || !NAME.test(e.name) || e.name.length > MAX_NAME) add(`name must be kebab-case segments (a-z, 0-9, -) joined by /, at most ${MAX_NAME} characters`)
-  if (!isStr(e.module) || !MODULE.test(e.module) || e.module.includes('..')) add('module must be go.octolab.org or a path under it')
+  if (!isStr(e.module) || !MODULE.test(e.module) || e.module.includes('..')) add('module must be a Go module path: a host name with a dot, then lowercase path elements')
   else {
     if (path && path !== entryPath(e.module)) add(`module ${e.module} belongs at ${entryPath(e.module)}`)
     const bad = suffixProblem(e.module)
@@ -182,9 +185,10 @@ export function rendered(e) {
 }
 
 // checkCatalog checks the invariants of a whole catalog, given as a map of
-// path -> bytes of every file under modules/:
-//   S1 every file is a valid entry at its own path
-//   S2 the root module go.octolab.org exists
+// path -> bytes of every file under modules/, and host, the host of the
+// site of the showcase:
+//   S1 every file is a valid entry at its own path, of a module of host
+//   S2 the root module, host itself, exists
 //   S3 full package paths are disjoint across entries
 //   S4 names are unique across entries
 //   S5 no entry renders a page (a parent of its packages) that another entry
@@ -206,7 +210,8 @@ export function catalogProgress(files) {
   return { published: total - seeds.length, total, seeds, text }
 }
 
-export function checkCatalog(files) {
+export function checkCatalog(files, host) {
+  if (typeof host !== 'string' || !MODULE.test(host) || host.includes('/')) throw new UsageError(`the host of the catalog ${JSON.stringify(host ?? null)} is not a host name`)
   const errors = []
   const entries = []
   for (const [path, bytes] of files) {
@@ -216,9 +221,11 @@ export function checkCatalog(files) {
     }
     const { entry, errors: problems } = parseEntry(bytes, path)
     errors.push(...problems)
-    if (!problems.length) entries.push(entry)
+    if (problems.length) continue
+    if (entry.module !== host && !entry.module.startsWith(`${host}/`)) errors.push(`${path}: ${entry.module} is not a module of ${host}, the host of the site of the catalog`)
+    else entries.push(entry)
   }
-  if (!files.has(entryPath('go.octolab.org'))) errors.push(`${entryPath('go.octolab.org')}: the root module is missing`)
+  if (!files.has(entryPath(host))) errors.push(`${entryPath(host)}: the root module is missing`)
   const owners = new Map()
   for (const e of entries) {
     for (const p of e.packages) {
