@@ -48,7 +48,7 @@ jobs:
       # hub:link:changelog v1
       - name: Link changelog
         continue-on-error: true
-        uses: octomation/changelog-action@8fe00c7879e1349929441f8e6fbe4f65b1590d7c # v0.2.1
+        uses: octomation/changelog-action@4fe6f9b7e97656bedf9697887005613a8283a9db # v0.2.2
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
@@ -58,7 +58,7 @@ jobs:
       # hub:link:skills v1
       - name: Link skills
         continue-on-error: true
-        uses: octomation/skills-action@f8faf397961cf17d88179b8bc2a3b867888a15f2 # v0.3.3
+        uses: octomation/skills-action@8deac244a683b6a8f9b060da171532570c7872bc # v0.3.4
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
@@ -99,7 +99,7 @@ jobs:
           owner: octolab
           repositories: skills
       - name: Publish skills
-        uses: octomation/skills-action@f8faf397961cf17d88179b8bc2a3b867888a15f2 # v0.3.3
+        uses: octomation/skills-action@8deac244a683b6a8f9b060da171532570c7872bc # v0.3.4
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}
