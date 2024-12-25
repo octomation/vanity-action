@@ -1,15 +1,16 @@
 ---
 title: Publish from a module
-description: The hubs' workflow cd.hub.yml with the vanity regions, the job hub in the release workflow and the check in CI; the catalog token, publishing a tag again, the name in the catalog, private repositories, the neighbours, revoking a module, pinning the action, and the promises and trade-offs.
+description: The hubs' workflow cd.hub.yml with the vanity regions, the job hub in the release workflow and the check in CI; the showcase and its token, publishing a tag again, the name in the showcase, private repositories, the neighbours, revoking a module, pinning the action, and the promises and trade-offs.
 ---
 
 # Publish from a module
 
 The action runs in the module’s own repository, on its release tag, with the
 release checked out at the workspace root. It reads the repository and the
-tag with the workflow’s token and writes to the catalog the workflow names
-in `catalog-repository` with a token of the Releaser App. It changes nothing
-in your repository.
+tag with the workflow’s token and writes to the vanity showcase the
+workflow names in `catalog-repository` with a token of a GitHub App
+installed on it. The action knows no showcase of its own: the examples
+below use octolab/vanity. It changes nothing in your repository.
 
 ## The layout
 
@@ -19,9 +20,10 @@ vanity parts into it, between markers:
 
 - the release workflow, `cd.yml`, calls `.github/workflows/cd.hub.yml` with
   the released tag once the release is built: the job `hub`;
-- `cd.hub.yml` resolves the tag (job `tag`), runs the `link` of every hub
-  the repository uses (job `links`), and publishes to each hub in a job of
-  its own: vanity’s is the job `vanity`;
+- `cd.hub.yml` resolves the tag (job `tag`), runs the `link` of every
+  channel the repository uses and merges their refs into one array (job
+  `links`), and publishes to each showcase in a job of its own: vanity’s is
+  the job `vanity`;
 - CI runs `check` of every hub on every pull request and push to `main`, in
   the job `hub-check`.
 
@@ -29,7 +31,7 @@ Run the skill from the root of the repository; it writes what is missing
 and names what only people can do:
 
 ```sh
-node <skill-dir>/scripts/connect.mjs            # --dry-run to see the plan
+node <skill-dir>/scripts/connect.mjs --catalog-repository <owner/name>   # --dry-run to see the plan
 ```
 
 [Get started](/quick-start/#4-connect-the-module) has the whole run.
@@ -100,12 +102,13 @@ jobs:
 
 ## The vanity regions of cd.hub.yml
 
-The step `Link vanity` in the job `links` gives the other hubs the module’s
-page and its `go install` commands:
+The step `Link vanity` in the job `links` gives the other channels the
+module’s facts, its path and its packages main, for the showcase it names:
 
 ```yaml
       # hub:link:vanity v1
-      # link lists the module's packages with the go of the runner
+      # link gives the facts of the module for the vanity showcase it names;
+      # it lists the module's packages with the go of the runner
       - name: Set up Go for vanity
         continue-on-error: true
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -114,12 +117,12 @@ page and its `go install` commands:
           cache: false
       - name: Link vanity
         continue-on-error: true
-        uses: octomation/vanity-action@v0.2.2
+        uses: octomation/vanity-action@v0.2.3
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
+          catalog-repository: octolab/vanity
           link-file: .hub-links/vanity.json
-          packages: all
           # name: ecosystem/tablo # when the repository name is taken or doesn't fit
       # /hub:link:vanity
 ```
@@ -151,10 +154,11 @@ The job `vanity` publishes the tag:
           private-key: ${{ secrets.OCTOLAB_RELEASER_KEY }}
           owner: octolab
           repositories: vanity
-      # a problem of the card's texts is a warning and never stops the
-      # release; identity, admission, signature and the artifact do; a
-      # prerelease tag is skipped
-      - uses: octomation/vanity-action@v0.2.2
+      # links: the facts of the other channels of this release; the link to
+      # this showcase itself is dropped. A problem of the card's texts is a
+      # warning and never stops the release; the showcase, identity,
+      # admission, signature and the artifact do; a prerelease tag is skipped
+      - uses: octomation/vanity-action@v0.2.3
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}
@@ -166,9 +170,11 @@ The job `vanity` publishes the tag:
   # /hub:publish:vanity
 ```
 
-The skill writes the action pinned to the commit of the tag `v0.2.2`, with
-the version in a comment. Set `name` and `packages` the same in
-the regions `link`, `publish` and `check`.
+The skill writes the action pinned to the commit of the tag `v0.2.3`, with
+the version in a comment, and the showcase of `--catalog-repository` into
+`catalog-repository` of the three regions and into `owner` and
+`repositories` of the token. Set `name` and `packages` the same in the
+regions `link`, `publish` and `check`.
 
 ## The check in CI
 
@@ -186,7 +192,7 @@ The job `hub-check` of CI holds the step `Check vanity`:
           cache: false
       - name: Check vanity
         if: ${{ !cancelled() }}
-        uses: octomation/vanity-action@v0.2.2
+        uses: octomation/vanity-action@v0.2.3
         with:
           command: check
           catalog-repository: octolab/vanity
@@ -202,21 +208,21 @@ has what it prints.
 ## The catalog token
 
 The token is minted without `permission-*` inputs: it then carries every
-permission the App has on the catalog, Contents: write and Variables: read.
-The action needs both: it writes the commit and the tag, and it reads the
-gate, `PUB_VANITY`, one of the organization variables shared with the
-catalog. A token narrowed to `permission-contents: write` can’t read the
+permission the App has on the showcase, Contents: write and Variables:
+read. The action needs both: it reads `hugs.json`, writes the commit and the
+tag, and reads the gate, `PUB_VANITY`, one of the organization variables
+shared with the showcase. A token narrowed to `permission-contents: write` can’t read the
 gate, and the run fails with `cannot read the organization variables (403)`.
 [The card and the gate](/card/#the-gate) has the gate and its refusals.
 
 The secrets `OCTOLAB_RELEASER_CLIENT_ID` and `OCTOLAB_RELEASER_KEY` are
-organization secrets in the OctoLab organizations; elsewhere, ask a catalog
-maintainer. Credentials that exist but can’t write to the catalog fail the
-job loudly, with the API’s answer.
+organization secrets in the OctoLab organizations; elsewhere, ask a
+maintainer of the showcase. Credentials that exist but can’t write to the
+showcase fail the job loudly, with the API’s answer.
 
 ## Publish again
 
-Between releases the catalog does not follow the repository. To bring the
+Between releases the showcase does not follow the repository. To bring the
 card up to date without a release, run the workflow `Hubs` by hand
 (**Actions → Hubs → Run workflow**), with the tag or with an empty tag for
 the latest stable release:
@@ -230,7 +236,7 @@ A rerun is always safe:
 - the same tag, something changed on GitHub: `publish`, the card and its
   version file are written again, and the catalog tag stays where it is;
 - the same tag, nothing changed: `unchanged`, nothing is written;
-- a tag older than the catalog’s current version: `history`, only the
+- a tag older than the showcase’s current version: `history`, only the
   version file of that tag;
 - a prerelease tag, or a tag whose GitHub release is a draft or a
   prerelease: `skip`, a notice and a green step.
@@ -240,14 +246,15 @@ A rerun is always safe:
 ## Try it dry
 
 With `dry-run: true` on the step that calls `publish`, the action does
-everything but write: it checks the tag, lists the packages, asks the gate,
-reads the catalog, decides, checks the card against its schema, and logs the
-entry and the card as diffs against the ones in the catalog. The step
+everything but write: it checks the tag, lists the packages, reads
+`hugs.json`, asks the gate, reads the showcase, decides, checks the card
+against the contract, and logs the entry and the card as diffs against the
+ones in the showcase. The step
 summary says `(dry run)`.
 
-## The name in the catalog
+## The name in the showcase
 
-Each module has a short name, unique in the catalog: the repository name by
+Each module has a short name, unique in the showcase: the repository name by
 default. It is the scope of the commit, `chore(<name>): publish vX.Y.Z`, and
 the prefix of the catalog tag, `<name>--vX.Y.Z`. Set the `name` input when
 the repository name is taken or doesn’t fit, the same in the three regions:
@@ -260,7 +267,8 @@ with:
 
 A name is kebab-case segments joined by `/`, at most 64 characters:
 `indexit`, `go-module`, `ecosystem/tablo`. Once published, a module keeps its
-name: a release under another name fails, and a catalog maintainer renames it.
+name: a release under another name fails, and a maintainer of the showcase
+renames it.
 
 ## Private and internal repositories
 
@@ -271,28 +279,32 @@ whatever the visibility. [Which packages are listed](/packages/) has the rules.
 
 ## The neighbours
 
-The job `links` of `cd.hub.yml` merges the links of every hub the
-repository uses, and `publish` lays them into the card as `neighbors`: the
-Homebrew tap, the install scripts, the skills hub and the changelog. A link
-that is missing or bad never fails the publication: it is dropped, with a
-warning. [The card and the gate](/card/#the-neighbours) has the rules.
+The job `links` of `cd.hub.yml` merges the refs of every channel the
+repository uses into one array, and `publish` lays them into the card as
+`neighbors`: the Homebrew tap, the install scripts, the skills showcase and
+the changelog, each the type, the showcase, the name, the tag and the facts
+of its type. No links is no neighbours, with a warning. A link of a form the
+contract does not know, or a second link of one type and showcase, refuses
+the publication; the link to this showcase itself is dropped.
+[The card and the gate](/card/#the-neighbours) has the rules.
 
 ## Revoke a module
 
-Taking a module out of the catalog is the owner’s step, run through the
+Taking a module out of the showcase is the owner’s step, run through the
 skill’s script with the owner’s `gh`:
 
 ```sh
-node <skill-dir>/scripts/revoke.mjs <name>... --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]
+node <skill-dir>/scripts/revoke.mjs <name>... --catalog <owner/name> --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]
 ```
 
-The names leave `PUB_VANITY`; one commit to the catalog deletes the card,
-its picture and the version files and writes the mark
+`--catalog` names the showcase and is required. The names leave
+`PUB_VANITY`; one commit to the showcase deletes `catalog/<name>/`, the card
+and its picture, and the version files, and writes the mark
 `revoked/<name>.json`; the entry stays, so the import path keeps resolving.
 `--dry-run` prints the plan, `--no-push` commits without pushing, `--hub`
-names a local clone of the catalog (without it the script clones one), and
-`--check` replaces the check of the catalog that runs before the commit.
-[The card and the gate](/card/#a-revoked-module) has what the catalog keeps.
+names a local clone of the showcase (without it the script clones one), and
+`--check` replaces the check of the showcase that runs before the commit.
+[The card and the gate](/card/#a-revoked-module) has what the showcase keeps.
 
 ## Pin the action
 
@@ -312,7 +324,18 @@ updates:
       interval: weekly
 ```
 
-## Upgrade from v0.2
+## Upgrade from v0.2.2
+
+v0.2.3 writes the facts of a module by contract 1 of Hugs. The showcase
+moves first: its owner adds `hugs.json` and moves the pin of its check to
+`vet` of v0.2.3; until then, `publish` of v0.2.3 refuses it. Then run the
+skill again with `--catalog-repository`, or take Dependabot’s update: the
+regions get `catalog-repository`, and the step `Merge the links` of
+`cd.hub.yml` gives an array. Publish the current version again, with the
+workflow `Hubs` by hand: that writes the card `catalog/<name>/index.json`
+and the version file in the new form. There is no rewrite.
+
+## Upgrade from v0.2.0
 
 - The input `source-tag` is gone: the action reads only `tag`. A workflow
   that still passes it gets the runner’s warning about an unexpected input.
@@ -321,30 +344,29 @@ updates:
 - `decision` has the words of every hub action: `republish` is `publish`,
   `published` is `unchanged`; `catalog-commit` is empty when nothing was
   committed.
-- The links of the other hubs follow the rules every hub shares, and
-  `link --hub` gives one link per repository, the main module’s.
+- `link --hub` gives one link per repository, the main module’s.
 
-## Upgrade from v0.1
+## Upgrade from v0.1.0
 
 Run the skill: it writes `cd.hub.yml` with the vanity regions, the job `hub`
 in the release workflow and the check in CI, and names the old job that
-called the action; remove that job. The catalog’s owner admits the module to
+called the action; remove that job. The showcase’s owner admits the module to
 `PUB_VANITY` once: a release before that fails with the command that admits
 it; after it, rerun the failed job.
 
 ## Promises and trade-offs
 
-1. The catalog does not follow the repository: a change of the description,
+1. The showcase does not follow the repository: a change of the description,
    topics, website, archived flag, name or release text reaches the card
    only when the project publishes again (the `Hubs` workflow by hand, an
    empty tag for the latest stable release).
 2. What the card says about the neighbours is what the publisher passed at
-   the time of publishing; it may differ from the neighbour’s catalog (a
+   the time of publishing; it may differ from the neighbour’s showcase (a
    publish failed there, the neighbour was revoked). Publishing again fixes
    it.
 3. No data about a neighbour, no neighbour block: a missing link is not an
    error for the card, the build or the publish.
-4. A revoked module disappears from the catalog: its card and version files
+4. A revoked module disappears from the showcase: its card and version files
    go, and the site shows no page for it. The entry stays, so the import
    path keeps resolving for those who already depend on the module; what
    was already spread is revoked by Go’s own means (a `retract` directive in
@@ -359,6 +381,6 @@ it; after it, rerun the failed job.
 The action runs on the runner’s own Node.js, as a `node24` action, and needs
 `go` and `git` on `PATH`. Go 1.21 or later works, whatever the module’s `go`
 directive says: no toolchain is switched and nothing is downloaded but `cue`
-v0.18.0, checked by its sha256, to check the card, when the runner has no
+v0.18.0, checked by its sha256, to check the records, when the runner has no
 `cue` of that version. The workflow’s own token is enough to read the
 repository and its tag; the job needs no permission beyond `contents: read`.

@@ -1,35 +1,36 @@
 # Agent guide
 
-This repository is the publisher of the
-[octolab/vanity](https://github.com/octolab/vanity) catalog behind
-`go.octolab.org`: the action that a module's release workflow calls to write
-its entry and its card into the catalog the workflow names (`check` before
-the tag, `link` for the neighbouring hubs, `publish` on it), and the
-command line that prints an entry or a card's preview for maintainers and
-rewrites a catalog's cards in the form of a new version. The
-local `describe` of the command line fills a catalog once, when it is
-prepared; nothing rewrites the cards on a schedule. The catalog holds only data and
-renders the pages. The action owns the card format, `schema/vanity.cue`, and
-follows the model of
+This repository is the writer of the vanity channel of Hugs: the action
+that a Go module's release workflow calls to write the module's facts into
+the vanity showcase the workflow names, such as
+[octolab/vanity](https://github.com/octolab/vanity) behind
+`go.octolab.org` (`check` before the tag, `link` for the other channels of
+the release, `publish` on it), and the command line that prints an entry or
+a card's preview for maintainers and checks a showcase (`vet`). It writes by
+contract 1 of Hugs: `schema/hugs/` is a copy of the package of the contract,
+never edited here, and the action knows no showcase, host, page or command
+of its own. The showcase names its site in `hugs.json`; Hugs makes the
+pages and the commands from the facts. The local `describe` of the command
+line fills a showcase once, when it is prepared; nothing rewrites the cards
+on a schedule. It follows the model of
 [octomation/changelog-action](https://github.com/octomation/changelog-action):
-one organization variable as the gate, a schema the catalog pins, the hub
-passed in the call. Read this before changing anything.
+one organization variable as the gate, the showcase passed in the call.
+Read this before changing anything.
 
 ## Layout
 
 ```text
 action.yml               node24 action: command check, link or publish
 scripts/action.mjs       the action's entry point: inputs, outputs, step summary
-bin/vanity-action.mjs    the command line for maintainers (npx): check, link, describe, core, vet, rewrite, entry
+bin/vanity-action.mjs    the command line for maintainers (npx): check, link, describe, core, vet, entry
 scripts/cli.mjs          the entry command: flags and repository metadata
 scripts/entry.mjs        the entry: canonical bytes, rules, catalog invariants, versions
 scripts/go.mjs           git and go: the commit's tree, the module path, the packages
 scripts/packages.go      the package lister, run with the runner's go
 scripts/github.mjs       REST and GraphQL on fetch
 scripts/publish.mjs      the publication through the GitHub API: gate, entry, card, history, commit, tag
-scripts/address.mjs      the rule of addresses: the page, go install and go get, the packages; the one code path of every link
-scripts/link.mjs         link: what the catalog tells its neighbours about a module; link --hub for a catalog
-scripts/neighbors.mjs    the links of the other hubs laid into a card: the rules the hub actions share
+scripts/showcase.mjs     hugs.json of the showcase: the gate before any write, the host of its site
+scripts/link.mjs         link: the module's #VanityRef for the other channels; link --hub; the neighbors of a card
 scripts/history.mjs      the version file history/<name>/<tag>.json of a card
 scripts/gate.mjs         PUB_VANITY: parsing, decisions, the command that admits a module
 scripts/core.mjs         the core of a card: pure functions of a snapshot, the hubs' shared rules (tests/spec/)
@@ -38,19 +39,19 @@ scripts/card.mjs         the card: its path, its profiles, the preview, its cano
 scripts/check.mjs        check: the entry and the card's preview of a working copy, before the tag
 scripts/describe.mjs     describe: the initial fill of a catalog, derived cards and version files
 scripts/fill.mjs         describe on a working copy of a catalog, run once and locally; writes files, never commits
-scripts/rewrite.mjs      rewrite: the cards and the version files of a catalog in the form of this version, in place
-scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card, the fix of a link (vet)
-scripts/vet-bundle.mjs   builds vet.mjs, the byte check in one file for a catalog
+scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card, the agreement of the files, admission
+scripts/vet.mjs          vet: the check of a showcase for its CI, by the package and by code
 scripts/note.mjs         what a project provides, a port of changelog-action's note.mjs
 scripts/cue.mjs          cue v0.18.0, downloaded and checked by sha256; the same file in every hub action
-scripts/schema.mjs       schema/vanity.cue: the vet of a card and of a catalog
+scripts/schema.mjs       schema/hugs/: the definition of each path, the vet of records and of a showcase
 scripts/release-note.mjs cd's check of this repository's own note and picture
-schema/vanity.cue        the contract: the entry, the card and the catalog as a whole
+schema/hugs/             the package of contract 1 of Hugs, a copy as it is: the records of every type
 skills/vanity-action/    the connection skill: AGENTS.md blocks, the workflows, check, revoke
 tests/                   unit and end-to-end tests on a fake GitHub
 tests/fixtures/module/   a module with every kind of directory the lister meets
 tests/spec/              data of the shared specification (REVISION); VANITY_SPEC points elsewhere
-tests/e2e/               offline end to end: catalog stubs (VANITY_HUB), artifacts, run.mjs
+tests/fixtures/showcase/ the made-up showcase example/vanity of the package's examples, with a root module
+tests/e2e/               offline end to end: showcase stubs (VANITY_HUB), artifacts, run.mjs
 docs/                    the site at vanity-action.octolab.org: Nextra, see docs/README.md
 docs/content/changelog/  the release notes, also the bodies of the GitHub releases and the announcements
 docs/public/thumb.png    the picture of the project, rendered from docs/scripts/thumb.html
@@ -65,8 +66,8 @@ dependencies of its own, in `docs/package.json`; the action never loads them. No
 the tests download it like the action does. `scripts/packages.go` imports the
 standard library only and runs in GOPATH mode, so it needs no `go.mod`.
 `package.json` ships `bin/`, `schema/` and `scripts/`: `npx` runs the entry
-command from them, and a catalog runs `vet` and checks with `schema/` of
-one commit of a tag, pinned by SHA with the version in a comment.
+command from them, and a showcase runs `vet` of one commit of a tag, pinned
+by SHA with the version in a comment.
 
 The entry format and the catalog invariants are defined twice, here in
 `scripts/entry.mjs` and in the catalog's `bin/catalog.py`; a change of one is
@@ -74,17 +75,26 @@ a change of both, and must keep reading the entries already published.
 
 ## The card and the gate
 
-`schema/vanity.cue` is the contract with every catalog and every module: a
-change a catalog must follow (a new required field, a narrower rule) is a
-breaking release, a patch of the current minor before 1.0 (see Versions).
-The card carries its own `link` and its `packages`, and each version file
-its `install`, all made by `scripts/address.mjs`, the code `link` prints
-the neighbours' link with: never write a page address or a command
-anywhere else. A catalog moves to a new form of the card with `rewrite`,
-in one commit with the pin of its check. README's "The card", "The gate" and "What a
-catalog repository provides" describe both sides; change them together with
-the schema and the code. The card's bytes are canonical: two runs of one
-release write the same bytes, which a test keeps.
+`schema/hugs/` is the contract with every showcase and every module: the
+package of Hugs, copied without a change; a new version of it comes from
+Hugs, never from an edit here. The action writes `#VanityRecord`
+(`catalog/<name>/index.json`), `#VanityVersion` (`history/<name>/<tag>.json`),
+`#VanityEntry` (`modules/<module path>.json`), `#VanityRevoked` and, from
+`link`, `#VanityRef`; `publish` vets the card, the version file and the
+entry against the package before it writes, and `vet` every record of a
+showcase.
+What the package cannot see is code here: canonical bytes, the agreement
+of the entries, cards and version files, the admission (`scripts/bytes.mjs`),
+the root module and the host of the site (`scripts/entry.mjs`), the link to
+the own showcase and a second link of one type and showcase
+(`scripts/link.mjs`). Never write a page address, a host or a command: the
+site of the showcase makes them. Before anything is written, `publish`
+reads `hugs.json` of the showcase (`scripts/showcase.mjs`). A change a
+showcase must follow is a breaking release, a patch of the current minor
+before 1.0 (see Versions). README's "The card", "The gate" and "What a
+showcase repository provides" describe both sides; change them together
+with the code. The card's bytes are canonical: two runs of one release
+write the same bytes, which a test keeps.
 
 `scripts/note.mjs` is a port of changelog-action's `scripts/note.mjs`: a
 module gives one description and one picture to both actions, and this
@@ -266,9 +276,8 @@ used again; our own rule is stricter: releases and tags stay.
    announcement" for a refusal.
 6. Move the SHA pin in the modules' workflows (the skill run again, or
    Dependabot). A release that changes the form of the card moves the
-   catalog first: `vanity-action rewrite --hub .` in its checkout, the pin
-   of its check and its copy of `schema/vanity.cue` in one commit; then the
-   modules, since the catalog's check refuses the cards of the older form.
+   showcase first: the pin of its check, `vet`, and what the release note
+   names; then the modules, which publish again on the new pin.
 
 Until `cd` publishes the release, the tag is not locked: if `cd` fails, fix
 the cause and dispatch it again, or delete the tag before anyone pins it.

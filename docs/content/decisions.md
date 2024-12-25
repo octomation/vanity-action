@@ -1,11 +1,11 @@
 ---
 title: What the action decides
-description: The steps of a publication in order, what each one checks, the gate, the decision the state of the catalog leads to, and what the action writes there; the commit with the entry, the card and the version file, its message and the catalog tag.
+description: The steps of a publication in order, what each one checks, the showcase and its hugs.json, the gate, the decision the state of the showcase leads to, and what the action writes there; the commit with the entry, the card and the version file, its message and the catalog tag.
 ---
 
 # What the action decides
 
-A run of `command: publish` goes through five steps. Each can end the run:
+A run of `command: publish` goes through six steps. Each can end the run:
 successfully when there is nothing to do, with a failure when publishing would
 break a rule. Only the last one writes.
 
@@ -15,8 +15,8 @@ The action checks its inputs and that `go` and `git` are on `PATH`. A usage
 error, such as a missing `token` or `catalog-repository`, or `packages: some`,
 exits with code 2.
 
-A prerelease tag ends here, successfully, as `skip`, with a notice: the catalog
-keeps stable releases only. So does a stable tag whose GitHub release is marked
+A prerelease tag ends here, successfully, as `skip`, with a notice: the
+showcase keeps stable releases only. So does a stable tag whose GitHub release is marked
 a draft or a prerelease; a tag without a release is judged by its form alone.
 
 ## 2. The repository and the module
@@ -29,53 +29,70 @@ lists the packages of the checked out commit, as
 [Which packages are listed](/packages/) describes, and reads the module path
 from `go.mod`.
 
-A module that has nothing to do with the catalog ends here with a warning, as
-`skip`, before the release tag is even looked at:
+## 3. The showcase
 
-- a module path outside `go.octolab.org`;
+The action reads `hugs.json` at the root of the showcase’s `main` through
+the API, before anything is decided:
+
+```json
+{"schema": 1, "type": "vanity", "site": "https://go.octolab.org"}
+```
+
+No file, a `type` other than `vanity`, a `schema` lower than the contract
+the action writes, or no `site` of the form `https://<host>` refuses the
+run; nothing is written. The host of `site` is the host of every module of
+the showcase.
+
+A module that has nothing to do with the showcase ends here with a warning,
+as `skip`, before the release tag is even looked at:
+
+- a module path outside the host of `site`;
 - the module path of the template the repository was generated from, while
-  the catalog gives that path to the template.
+  the showcase gives that path to the template.
 
 So a project generated from go-module, go-service or go-tool keeps a green
 release until it declares a module of its own; then it publishes like any other.
 
-## 3. The release tag
+## 4. The release tag
 
 The tag must be a stable `vX.Y.Z`, annotated, signed and verified by GitHub,
 and point at the checked out commit; its major version must fit the module
 path. [What a module promises](/rules/#2-a-release-is-a-signed-tag-on-the-released-commit)
 has each rule. The entry of the release is built and checked on its own here.
 
-## 4. The gate
+## 5. The gate
 
-The catalog’s organization variable `PUB_VANITY` must admit the module’s
+The showcase’s organization variable `PUB_VANITY` must admit the module’s
 name for the id of this repository. The action reads it with the catalog
 token. A refusal fails the run before anything is written, with the command
 that admits the module; a gate that can’t be read fails it too, since the job
 can be rerun and nothing unchecked is written. A dry run and a retry ask the
 gate as well. [The card and the gate](/card/#the-gate) has every refusal.
 
-## 5. The catalog
+## 6. The showcase’s state
 
-The action reads the catalog’s `main`, every entry under `modules/`, the
-files of the module’s card `cards/<name>/`, its version files
-`history/<name>/`, and its tags, and decides:
+The action checks the links of the other channels against the contract
+(see [the neighbours](/card/#the-neighbours)): a link of unknown form, or a
+second link of one type and showcase, refuses here. Then it reads the
+showcase’s `main`, every entry under `modules/`, the files of the module’s
+card `catalog/<name>/`, its version files `history/<name>/`, and its tags,
+and decides:
 
-| State of the catalog | Decision |
+| State of the showcase | Decision |
 |:--|:--|
 | `<name>--vX.Y.Z` exists with the same release, nothing to change | `unchanged`: success, nothing written |
 | `<name>--vX.Y.Z` exists with the same release; the card or its version file would change | `publish`: writes the card and the version file again, no new tag |
 | `<name>--vX.Y.Z` exists with another release, or off `main`; a version file of the tag with another commit | failure: the release is frozen |
 | no entry, a seeded entry (`version: null`), or an older version | `publish`: writes the entry, the card and the version file, tags the commit |
-| the same version on `main`, its tag missing | `publish` or `unchanged`: a repeat never tags the catalog |
+| the same version on `main`, its tag missing | `publish` or `unchanged`: a repeat never tags the showcase |
 | a newer version on `main` | `history`: writes the version file of this tag only, or `unchanged` when it is there as it is |
 | the module is revoked (`revoked/<name>.json`) | failure |
 | the entry belongs to another repository or name | failure: a maintainer moves or renames it |
-| the result breaks a catalog rule | failure, naming the rule |
+| the result breaks a rule of the showcase | failure, naming the rule |
 
 The words are the same in every hub action: `publish` when something was
 written, `unchanged` when nothing was, `history` for an older tag and
-`skip` for a release the catalog does not take.
+`skip` for a release the showcase does not take.
 
 “The same release” is the same name, module, version, source commit, scope
 and packages. Branch, visibility and topics are repository metadata: they
@@ -88,13 +105,15 @@ same release.
 
 ## What a publication writes
 
-One commit and one tag in the catalog, and nothing else. The commit holds
-the entry `modules/<module path>.json`, the card `cards/<name>/index.json`,
-with `cards/<name>/thumb.png` when the release has a picture, and the
+One commit and one tag in the showcase, and nothing else. The commit holds
+the entry `modules/<module path>.json`, the card `catalog/<name>/index.json`,
+with `catalog/<name>/thumb.png` when the release has a picture, and the
 version file `history/<name>/<tag>.json`; a file whose bytes are the same is
 not sent again, and a picture the release no longer has is removed. The
-card and the version file are checked against `schema/vanity.cue` first: a
-record that fails writes nothing. [The card and the gate](/card/) has their
+card, the version file and a new entry are checked against the contract
+first, `#VanityRecord`, `#VanityVersion` and `#VanityEntry` of
+`schema/hugs/`: a record that fails
+writes nothing. [The card and the gate](/card/) has their
 format. A tag published again writes the card and its version file, the
 entry only when its visibility changed, and never a new tag;
 `catalog-commit` is empty when nothing was committed.
@@ -108,28 +127,24 @@ chore(indexit): publish v0.4.2
 Source: octopot/indexit@9f41c0e8d2f4… (v0.4.2)
 Module: go.octolab.org/toolset/indexit
 Scope: all (3 packages)
-Card: cards/indexit/index.json with cards/indexit/thumb.png
+Card: catalog/indexit/index.json with catalog/indexit/thumb.png
 History: history/indexit/v0.4.2.json
-Publisher: octomation/vanity-action@v0.2.2
+Written-by: octomation/vanity-action@v0.2.3
 ```
 
-The publisher is the version of the action’s `package.json`, whatever ref
-the workflow pins: a tag or its commit.
+The writer is the version of the action’s `package.json`, whatever ref the
+workflow pins: a tag or its commit. The card and the version file carry the
+same value as `written_by`.
 
-### The card carries its link and its packages
+### Facts, not pages
 
-The catalog sites of the line move onto one build that knows no hub by
-name, and a page built from the cards of every hub repeated each hub’s rule
-of addresses and commands. So the card carries the link `link` prints for
-the neighbours, made by the same code, `scripts/address.mjs`: the page
-`https://<module path>/` and `go install <package>@<tag>` of each package a
-user installs, or `go get <module>@<tag>` for a library. Its `packages` are
-those of the entry written in the same commit, as full import paths, so a
-page lists them without reading the entry. The version file carries the
-commands of its own version. The schema and `vet` refuse a card whose link
-or packages are not what the entry and the rule give, so a page shows them
-as they are and derives none. The fields arrived within `schema: 1`: a
-reader of schema 1 takes them as optional.
+The sites of the showcases are made by Hugs, one build that makes every
+page and every command from the facts its channels write. So the card
+carries the facts of the module, `module`, `main_packages` and `packages`,
+the latter those of the entry written in the same commit, as full import
+paths, and no page and no command: the site makes the module's page and its
+`go install` or `go get` commands from them and from its own `site`. The
+version file carries the module and its packages main at its tag.
 
 The catalog tag `<name>--vX.Y.Z` is a lightweight tag on that commit, created
 only after GitHub reports the commit verified. When the tag appears meanwhile,
@@ -140,14 +155,14 @@ or on a commit on `main` that holds the same release.
 
 Another module may be published between the read and the write. The commit
 names the head it was built on, so GitHub refuses it when `main` has moved;
-the action then reads the catalog again and decides again, in up to five
+the action then reads the showcase again and decides again, in up to five
 attempts with a growing pause. After five attempts the job fails: run it again.
 
 ## The log and the summary
 
 The log has, in this order, one line for the release, the gate’s decision,
 the state of the migration from seeds, the entry and the card as diffs
-against the ones in the catalog, the picture, the commit it wrote, and the
+against the ones in the showcase, the picture, the commit it wrote, and the
 decision:
 
 ```text
@@ -160,9 +175,9 @@ modules/go.octolab.org/toolset/indexit.json:
 -   "version": "v0.4.1",
 +   "version": "v0.4.2",
   …
-cards/indexit/index.json:
+catalog/indexit/index.json:
   …
-cards/indexit/thumb.png: 522015 bytes, unchanged
+catalog/indexit/thumb.png: 522015 bytes, unchanged
 published https://github.com/octolab/vanity/commit/5d1e2a7… as indexit--v0.4.2
 decision: publish
 ```

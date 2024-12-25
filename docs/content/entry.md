@@ -1,18 +1,19 @@
 ---
 title: The entry and the catalog
-description: The format of a catalog entry, modules/<module path>.json, in its canonical bytes; the rule of each key, the invariants of the catalog as a whole, and the catalog tags.
+description: The format of an entry of a vanity showcase, modules/<module path>.json, in its canonical bytes; the rule of each key, the invariants of the showcase as a whole, and the catalog tags.
 ---
 
 # The entry and the catalog
 
-The catalog, [octolab/vanity](https://github.com/octolab/vanity), holds one
-file per module, `modules/<module path>.json`, and renders the pages of
-`go.octolab.org` from them. A release replaces its module’s entry and touches
-no other file.
+A vanity showcase, such as [octolab/vanity](https://github.com/octolab/vanity),
+holds one file per module, `modules/<module path>.json`, and its site serves
+the import paths of its host from them, `go.octolab.org` for octolab/vanity.
+A release replaces its module’s entry and touches no other entry.
 
 ## The entry
 
-An entry is written in canonical bytes: two-space JSON, keys in this order,
+An entry is `#VanityEntry` of the contract of Hugs, written in canonical
+bytes: two-space JSON, keys in this order,
 ASCII, a final newline. In JavaScript, that is
 `JSON.stringify(entry, null, 2) + "\n"` with the keys in order. The same
 values always give the same bytes.
@@ -43,8 +44,8 @@ values always give the same bytes.
 | Key | Rule |
 |:--|:--|
 | `schema` | `1` |
-| `name` | kebab-case segments joined by `/`: `^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$`, at most 64 characters, unique in the catalog |
-| `module` | `go.octolab.org` or a lowercase path under it; the entry’s path is `modules/<module>.json` |
+| `name` | kebab-case segments joined by `/`: `^[a-z0-9]+(-[a-z0-9]+)*(/[a-z0-9]+(-[a-z0-9]+)*)*$`, at most 64 characters, unique in the showcase |
+| `module` | the host of the showcase’s site or a lowercase path under it; the entry’s path is `modules/<module>.json` |
 | `repository` | `https://github.com/<owner>/<name>`, the repository that publishes it |
 | `branch` | the default branch |
 | `visibility` | `public`, `private` or `internal` |
@@ -60,21 +61,23 @@ with `.` or `_`. The version obeys Go’s
 
 ### Seeded entries
 
-An entry with `"version": null` is a seed: a catalog maintainer wrote it, with
+An entry with `"version": null` is a seed: a maintainer of the showcase wrote it, with
 the [entry command](/entry-command/), for a module that has not published
 itself yet. Its first release through the action replaces it. A publication
-logs how far the catalog has come: `Self-published: N of M modules; on
+logs how far the showcase has come: `Self-published: N of M modules; on
 seeds: K (…)`.
 
 ## The catalog
 
-The catalog as a whole keeps five invariants. The action checks all of them
-on the catalog as it would be with the new entry, and refuses before writing
-when one breaks; octolab/vanity checks them again before it deploys.
+The showcase as a whole keeps five invariants. The action checks all of
+them on the showcase as it would be with the new entry, and refuses before
+writing when one breaks; the showcase checks them again with `vet` before it
+deploys. The host is the host of `site` in the showcase’s `hugs.json`.
 
 1. Every file under `modules/` is a valid entry, in canonical bytes, at its
-   own path.
-2. The root module, `modules/go.octolab.org.json`, exists.
+   own path, of a module of the host.
+2. The root module, the host itself, exists: `modules/go.octolab.org.json`
+   in octolab/vanity.
 3. No package path is listed by two entries.
 4. No entry renders a page over another entry’s package. The pages of an
    entry are its packages and their parent directories inside the module:
@@ -94,7 +97,7 @@ release frozen: a later run of the same version finds it and compares.
 
 ## Kept in step
 
-The entry format and the catalog invariants are defined twice: in this
-repository, in `scripts/entry.mjs`, and in the catalog, in `bin/catalog.py`.
-A change of one is a change of both, and must keep reading the entries
-already published.
+The entry format is `#VanityEntry` of the contract, `schema/hugs/`, and the
+invariants of the showcase are code, `scripts/entry.mjs`, which `publish`
+and `vet` both run. A change of the format comes from Hugs, and must keep
+reading the entries already published.

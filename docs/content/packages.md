@@ -5,9 +5,9 @@ description: How the action lists a module's packages from the released commit's
 
 # Which packages are listed
 
-The catalog renders a page for every package of an entry, so that `go get`
-and `godoc` find it. The action lists those packages from the released
-commit, the same way on every runner.
+The site of the showcase renders a page for every package of an entry, so
+that `go get` and `godoc` find it. The action lists those packages from the
+released commit, the same way on every runner.
 
 ## From the commit, not the working directory
 

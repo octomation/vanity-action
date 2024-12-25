@@ -1,19 +1,21 @@
 ---
 title: Get started
-description: Publish a Go module to go.octolab.org with its next release, step by step. The module path, the Releaser secrets and the admission, a signing key GitHub knows, the connection by the skill, and the first signed tag.
+description: Publish a Go module to a vanity showcase of Hugs with its next release, step by step. The module path under the showcase’s host, the Releaser secrets and the admission, a signing key GitHub knows, the connection by the skill, and the first signed tag.
 ---
 
 # Get started
 
-By the end of this page, your module’s next release tag puts it on
-`go.octolab.org`: `go get go.octolab.org/<path>@vX.Y.Z` resolves to your
-repository, and the catalog has your entry and your module's card. It takes
-five steps, and the first three are done once per repository.
+By the end of this page, your module’s next release tag puts it into a
+vanity showcase of Hugs: `go get <host>/<path>@vX.Y.Z` resolves to your
+repository, and the showcase has your entry and your module's card. The
+examples use [octolab/vanity](https://github.com/octolab/vanity), whose site
+is `https://go.octolab.org`; put the showcase you publish to in their place.
+It takes five steps, and the first three are done once per repository.
 
 ## 1. Declare the module path
 
-The module path is the `go.octolab.org` URL, in the `go.mod` at the root of
-the repository:
+The module path is under the host of the showcase’s site, the `site` of
+its `hugs.json`, in the `go.mod` at the root of the repository:
 
 ```go
 module go.octolab.org/toolset/indexit
@@ -26,8 +28,9 @@ for `v2.x.y` releases.
 
 ## 2. Make the Releaser credentials available, and get admitted
 
-The action writes to [octolab/vanity](https://github.com/octolab/vanity) with
-a token of the OctoLab Releaser GitHub App, minted in the job from two secrets:
+The action writes to the showcase with a token of a GitHub App installed on
+it, the OctoLab Releaser App for octolab/vanity, minted in the job from two
+secrets:
 
 | Secret | What it is |
 |:--|:--|
@@ -36,16 +39,16 @@ a token of the OctoLab Releaser GitHub App, minted in the job from two secrets:
 
 In the OctoLab organizations they are organization secrets: check that the
 repository can see them in **Settings → Secrets and variables → Actions**.
-Elsewhere, ask a catalog maintainer; see
+Elsewhere, ask a maintainer of the showcase; see
 [Publish from a module](/publish/#the-catalog-token).
 
-The catalog admits a module by the organization variable `PUB_VANITY`: its
+The showcase admits a module by the organization variable `PUB_VANITY`: its
 name, the repository name by default, maps to the id of your repository. An
-owner of octolab adds it once; a release before that fails with the command
+owner of the showcase’s organization adds it once; a release before that fails with the command
 that does it, and a rerun of the job publishes. See
 [The card and the gate](/card/#the-gate).
 
-Optionally, describe the module for its card on the catalog's site: the
+Optionally, describe the module for its card on the showcase's site: the
 repository's description on GitHub as `<emoji> <what it is>`, an https
 homepage, the topics `kind--<kind>`, `theme--<theme>` and
 `family--<family>`, and a picture `docs/public/thumb.png` of 2400×1260. The
@@ -75,14 +78,15 @@ one run. Copy it from the release tag, then run its script from the root of
 the repository:
 
 ```sh
-curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.2.2.tar.gz \
-  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.2.2/skills/vanity-action
-node ~/.claude/skills/vanity-action/scripts/connect.mjs --dry-run   # the plan
-node ~/.claude/skills/vanity-action/scripts/connect.mjs
+curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.2.3.tar.gz \
+  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.2.3/skills/vanity-action
+node ~/.claude/skills/vanity-action/scripts/connect.mjs --catalog-repository octolab/vanity --dry-run   # the plan
+node ~/.claude/skills/vanity-action/scripts/connect.mjs --catalog-repository octolab/vanity
 ```
 
-or ask your agent to connect the module to `go.octolab.org`. The script
-writes, each part between its markers:
+or ask your agent to connect the module to the showcase. `--catalog-repository`
+names the showcase and is required: the skill knows none of its own. The
+script writes, each part between its markers:
 
 - `.github/workflows/cd.hub.yml`, the hubs’ shared workflow, with the step
   `Link vanity` and the job `vanity` that publishes the tag;
@@ -92,13 +96,13 @@ writes, each part between its markers:
 - the job `hub-check` in CI with the step `Check vanity`;
 - the hubs’ common block and the vanity block in `AGENTS.md`.
 
-It pins the action to the commit of the tag `v0.2.2`, with the version in a
+It pins the action to the commit of the tag `v0.2.3`, with the version in a
 comment. [Publish from a module](/publish/) shows every region.
 
 Before the tag, check what the card will say:
 
 ```sh
-npx --yes github:octomation/vanity-action#v0.2.2 check --tag v0.4.2 --packages all
+npx --yes github:octomation/vanity-action#v0.2.3 check --tag v0.4.2 --packages all
 ```
 
 ## 5. Push a signed tag
@@ -116,12 +120,12 @@ catalog tag and the card:
 |:--|:--|:--|--:|:--|
 | `go.octolab.org/toolset/indexit` v0.4.2 | publish | all | 3 | indexit--v0.4.2 |
 
-Card: `cards/indexit/index.json`
+Card: `catalog/indexit/index.json`
 
-In octolab/vanity, `main` has a new commit `chore(indexit): publish v0.4.2`
+In the showcase, `main` has a new commit `chore(indexit): publish v0.4.2`
 signed by the App, with the entry, the card and the version file
-`history/indexit/v0.4.2.json`, tagged `indexit--v0.4.2`. Once the catalog
-deploys its pages, the import path resolves:
+`history/indexit/v0.4.2.json`, tagged `indexit--v0.4.2`. Once the showcase
+deploys its site, the import path resolves:
 
 ```sh
 go get go.octolab.org/toolset/indexit@v0.4.2
@@ -130,6 +134,6 @@ go get go.octolab.org/toolset/indexit@v0.4.2
 ## Next
 
 - [Publish from a module](/publish/): the layout, publishing a tag again,
-  the name in the catalog, revoking a module, the promises and trade-offs.
+  the name in the showcase, revoking a module, the promises and trade-offs.
 - [What a module promises](/rules/): the rules the action checks on every release.
 - [Troubleshooting](/troubleshooting/): what each refusal means and how to fix it.

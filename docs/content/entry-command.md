@@ -1,16 +1,16 @@
 ---
 title: Print an entry
-description: The entry command for catalog maintainers and module authors. Print the canonical entry of a checkout or a plain directory with npx, without a release; its flags, where the metadata comes from, and command entry in a workflow.
+description: The entry command for showcase maintainers and module authors. Print the canonical entry of a checkout or a plain directory with npx, without a release; its flags, where the metadata comes from, and command entry in a workflow.
 ---
 
 # Print an entry
 
 The `entry` command prints the canonical entry of a module, the way a
-publication would write it, and writes nothing. Catalog maintainers seed the
-catalog with it; module authors check their packages before a release.
+publication would write it, and writes nothing. Showcase maintainers seed the
+showcase with it; module authors check their packages before a release.
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.2 \
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.3 \
   entry --path . --repository OWNER/NAME --packages all
 ```
 
@@ -22,7 +22,7 @@ directory without either needs it.
 ## Flags
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.2 entry --path . \
+npx --yes github:octomation/vanity-action#v0.2.3 entry --path . \
   [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] \
   [--branch B] [--visibility V] [--topics a,b] [--commit SHA] [--version vX.Y.Z]
 ```
@@ -30,7 +30,7 @@ npx --yes github:octomation/vanity-action#v0.2.2 entry --path . \
 | Flag | Default | |
 |:--|:--|:--|
 | `--path` | `.` | the module: the root of a git checkout, or a plain directory with `--commit` |
-| `--name` | repository name | short name in the catalog |
+| `--name` | repository name | short name in the showcase |
 | `--packages` | `auto` | `auto`, `all` or `root`, as [the input](/packages/#auto-all-and-root) |
 | `--repository` | `GITHUB_REPOSITORY`, then the GitHub `origin` | `OWNER/NAME`; required for a plain directory outside GitHub Actions |
 | `--branch` | from GitHub | the default branch |
@@ -47,14 +47,14 @@ Branch, visibility and topics not given on flags come from the repository on
 GitHub, read with `GITHUB_TOKEN` or `GH_TOKEN`:
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.2 \
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.2.3 \
   entry --path . --repository octopot/indexit
 ```
 
 Give all three to work offline:
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.2.2 entry --path . \
+npx --yes github:octomation/vanity-action#v0.2.3 entry --path . \
   --repository octopot/indexit --branch main --visibility public --topics go,telegram
 ```
 
@@ -76,7 +76,7 @@ needs the tag the next release will get:
 ```yaml
 - name: Check the module
   id: check
-  uses: octomation/vanity-action@v0.2.2
+  uses: octomation/vanity-action@v0.2.3
   with:
     command: check
     catalog-repository: octolab/vanity

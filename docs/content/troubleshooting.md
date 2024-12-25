@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: What each warning, notice and error of the action means and how to fix it. Credentials, the gate, the card, the release tag and its signature, the module path and major version, names, frozen releases and the catalog rules.
+description: What each warning, notice and error of the action means and how to fix it. The showcase and its hugs.json, credentials, the gate, the card, the neighbours, the release tag and its signature, the module path and major version, names, frozen releases and the rules of the showcase.
 ---
 
 # Troubleshooting
@@ -20,11 +20,13 @@ As intended: `vX.Y.Z-…` tags are not published. The stable release will be.
 As intended: the GitHub release of the tag is not a stable release. Publish it,
 or clear its pre-release mark, then run the workflow `Hubs` by hand with the tag.
 
-**`<module> is not a go.octolab.org module: nothing to publish.`**
+**`<module> is not a module of <host>, the site of <catalog>: nothing to publish. Remove the vanity job, or declare a <host> module path in go.mod.`**
 
-`go.mod` declares a path outside `go.octolab.org`, typically in a project
-generated from a template. Declare a `go.octolab.org` path, or remove the
-vanity job.
+`go.mod` declares a path outside the host of the showcase’s site, typically
+in a project generated from a template, or the workflow names another
+showcase than the one the module belongs to. Declare a path under that
+host, name the right showcase in `catalog-repository`, or remove the vanity
+job.
 
 **`<module> belongs to <template>, the template this repository was generated from: nothing to publish.`**
 
@@ -33,7 +35,7 @@ The project still declares its template’s module path. Rename the module in
 
 **`<module> <tag> is older than <current>, and the module is <visibility>: no file of history`**
 
-A tag older than the catalog’s current version of a module that is not
+A tag older than the showcase’s current version of a module that is not
 public: `history`, and nothing to write, since only a public module has
 version files. Nothing to fix.
 
@@ -43,6 +45,38 @@ The tag was published again and nothing on GitHub changed since: no commit,
 `catalog-commit` is empty. Change the description, topics or release
 first, then run `Hubs` again.
 
+## The showcase
+
+`publish` reads `hugs.json` of the showcase before anything is written; a
+refusal here writes nothing.
+
+**`<catalog> has no hugs.json on main: it is not a showcase of the Hugs contract; its owner adds hugs.json with the type vanity and the site`**
+
+`catalog-repository` names a repository without `hugs.json`: another
+repository than the showcase, or a showcase that has not moved to the
+contract yet. Its owner adds `{"schema": 1, "type": "vanity", "site":
+"https://<host>"}` at the root; see
+[Move a showcase to the contract of Hugs](/card/#move-a-showcase-to-the-contract-of-hugs).
+
+**`<catalog> is a showcase of type "<type>", not vanity: name the vanity showcase in catalog-repository`**
+
+The workflow names a showcase of another channel, such as the Homebrew tap.
+Name the vanity showcase.
+
+**`<catalog> accepts the contract <N>, this action writes the contract <M>: the showcase moves to a version of Hugs that accepts it first`**
+
+The showcase takes an older contract than the action writes. Its owner moves
+it first; until then keep the pin the showcase accepts.
+
+**`<catalog>: hugs.json has no site of the form https://<host>`**, **`hugs.json is not JSON`**, and the like
+
+The file is broken. Its owner fixes it.
+
+**`<catalog>: the host of the site <site> has no dot: no Go module path lives under it`**
+
+A Go module path starts with a host name with a dot. The owner names the
+site the showcase serves the import paths on.
+
 ## The gate
 
 The gate refuses before anything is written; after the fix, rerun the failed
@@ -50,13 +84,13 @@ job: `gh run rerun <run-id> --failed`.
 
 **`<catalog> does not admit <name> from <repository>. The owner admits it: id="$(gh api repos/<repository> -q .id)" && … Then run the job again.`**
 
-`PUB_VANITY` has no entry for the module’s name. An owner of the catalog’s
+`PUB_VANITY` has no entry for the module’s name. An owner of the showcase’s
 organization runs the printed command with their own `gh`: it adds the name
 with your repository’s id and reads the variable back.
 
 **`<catalog> has no PUB_VANITY shared with it, so it admits no module. The owner of <org> creates it with the first module: …`**
 
-The catalog has no gate yet. Its owner creates the variable with the printed
+The showcase has no gate yet. Its owner creates the variable with the printed
 command.
 
 **`<catalog> admits <name> for another repository, not <repository>; set the name input to another name, or the owner moves the name`**
@@ -68,11 +102,11 @@ owner to move the name, for example to a repository that replaced the old one.
 
 The catalog token can’t read the gate. Drop `permission-contents: write` and
 any other `permission-*` input from the step that mints it, and check that
-the App has Variables: read on the catalog.
+the App has Variables: read on the showcase.
 
 **`<catalog>: the organization variables are not readable (404); install the App on it, then run the job again`**, **`<catalog>: the organization variables could not be read (<status>); run the job again`**
 
-The App is not installed on the catalog, or the API didn’t answer. The gate
+The App is not installed on the showcase, or the API didn’t answer. The gate
 never publishes unchecked: fix the installation, or rerun the job.
 
 **`<catalog>: PUB_VANITY is not valid JSON; the owner fixes the variable`**, and the like
@@ -132,36 +166,49 @@ The tag has no GitHub release: the card goes without `published_at`,
 Title the GitHub release `<tag> — Slogan.`, with a slogan of at most 48
 characters.
 
-**`the card does not pass schema/vanity.cue: …`**, **`the catalog with these cards does not pass schema/vanity.cue; nothing is written: …`**
+**`the card does not pass #VanityRecord of the contract: …`**, **`history/<name>/<tag>.json does not pass #VanityVersion of the contract: …`**, **`the catalog with these cards does not pass vet; nothing is written: …`**
 
-The card `publish` built, or the catalog the initial fill built, fails its schema, named by `cue vet` below
-the line; nothing was written. Report it: it is a bug of the action, or a
-catalog edited by hand.
+The card or the version file `publish` built, or the showcase the initial
+fill built, fails the contract or the check, named below the line; nothing
+was written. Report it: it is a bug of the action, or a showcase edited by
+hand.
 
 **`describe`: `<name>: <repository> has no tag <tag>, the version of the entry`**, **`repository <id> not found`**
 
-The local initial fill of a catalog lists it as failed: the module’s card
+The local initial fill of a showcase lists it as failed: the module’s card
 stays as it is and the others are written. Restore the tag, or let a
 maintainer fix the entry.
 
 ## The neighbours
 
-A link of another hub never fails the publication; what is wrong with it is
-dropped, with a warning. [The neighbours](/card/#the-neighbours) has the
-rules.
+The links of the other channels are checked against the contract before
+anything is written. [The neighbours](/card/#the-neighbours) has the rules.
 
-**`links: none given; the card has no neighbors`**, **`links: not JSON`**, **`links: not a JSON object`**
+**`links: none given; the card has no neighbors`**
 
-The job `links` of `cd.hub.yml` gave nothing usable: no hub gave a link, or
-the input is not `${{ needs.links.outputs.links }}`.
+A warning: no channel gave a link, or the input is not
+`${{ needs.links.outputs.links }}`. The card goes without neighbours.
 
-**`links.<channel> has no https url of one line and at most 2048 characters; the link is dropped`**
+**`links: not JSON; give the array the workflow collects with jq -s from .hub-links/*.json`**, **`links: not a JSON array; …`**
 
-That hub gave a link without a good address. Its own `link` is to blame.
+The input is not the array of refs. The step `Merge the links` of the
+previous frame of `cd.hub.yml` merged an object by channel: run the skill
+again, which replaces the step with the one of the contract.
 
-**`links.<channel>.install: the <id> command is not one line of at most 512 characters; dropped`**, **`links.<channel>.life: the <role> command is not one line of at most 512 characters; dropped`**, **`links.<channel>.<fact> is not valid; dropped`**
+**`links: a link of a form the contract does not know: …`**
 
-One command or one fact is dropped, the rest of the link stays.
+A channel gave a ref that is not a `#Neighbor` of the contract, named below
+the line by `cue vet`: typically an action of that channel on a version
+before the contract. Move that channel’s pin, or leave its link out.
+
+**`links[<i>]: a second link of type <type> to <showcase> (links[<j>] is the first); one channel per type and showcase`**
+
+Two link steps write a ref of one type into one showcase. Keep one.
+
+**`links[<i>]: the link to <showcase> itself; dropped`**
+
+A notice: the vanity link of this release names this showcase, and a card
+does not list itself.
 
 ## The release tag
 
@@ -237,10 +284,25 @@ A `/vN` module releases `vN.x.y` only: a `/v2` module takes no `v3.0.0`.
 
 **`name "<name>" must be kebab-case segments (a-z, 0-9, -) joined by /, at most 64 characters; the repository name <repo> doesn't fit, set the name input`**
 
-The repository name is not a valid catalog name, such as one with capitals or
-dots. Set the `name` input.
+The repository name is not a valid name in the showcase, such as one with
+capitals or dots. Set the `name` input.
 
-## The catalog
+## The showcase’s rules
+
+**`modules/<module path>.json does not pass #VanityEntry of the contract:`** and the lines of `cue`
+
+The entry this release would write breaks the contract; nothing is written.
+The lines name the field. Report it as a bug of the action, with the log.
+
+**`<path>: schema <N>, not the contract 1 this vet reads; move the showcase's check to a version of the action that writes it`**
+
+`vet` met a card written by a later version of the action. Move the pin of
+the showcase's check to that version.
+
+**`<path>: no record of the contract (a card catalog/<name>/index.json, its thumb.png, a file history/<name>/vX.Y.Z.json)`**
+
+`vet` met a file under `catalog/` or `history/` that is no record: a draft,
+a prerelease tag's file, a leftover. Remove it.
 
 **`<name>--<tag> already exists on <sha> with another release of <module>; a published release is frozen, ship a new version`**
 
@@ -254,64 +316,48 @@ Another module took the name. Set the `name` input to a free one.
 **`<module> is published under the name <old>, not <name>; set the name input to <old>, or a maintainer renames it`**
 
 The module keeps the name it was published with. Set `name: <old>`, or ask
-a catalog maintainer to rename it.
+a maintainer of the showcase to rename it.
 
 **`<module> is claimed by <repository>; a maintainer moves it to <yours>`**
 
 The entry belongs to another repository, such as the one the module moved
-from. A catalog maintainer moves it.
+from. A maintainer of the showcase moves it.
 
 **`the catalog with this entry is invalid: …`**
 
-The new entry would break a [catalog invariant](/entry/#the-catalog), named
-after the colon:
+The new entry would break an [invariant of the showcase](/entry/#the-catalog),
+named after the colon:
 
 - `package <path> is listed by both <a> and <b>`: two modules publish the
   same package; one of them has to give it up.
 - `<a> renders <page>, which <b> publishes as a package`: a parent directory
   of your package is another module’s package.
+- `<path>: <module> is not a module of <host>, the host of the site of the catalog`:
+  an entry outside the host of `site`;
 - `name <name> is taken by both <a> and <b>`: set another `name`.
 
-**`cards/<name>/index.json: no link; vanity-action rewrite --hub . writes it, or publish <name> again`**, **`no packages; …`**, **`history/<name>/<tag>.json: no install; …`**
+**`cards/: the cards of the previous contract; the showcase holds them in catalog/<name>/index.json now, and a publication of this action writes them there`**
 
-The catalog’s check (`vet`, and `cue vet` with `field is required but not
-present` on `link`, `packages` or `install`) refuses a card or a version
-file written by v0.2.1 or older: since v0.2.2 a card carries its own link
-and its packages, and a version file the commands of its version. When the
-catalog moved to v0.2.2, its owner runs `vanity-action rewrite --hub .` in
-its checkout once, in the commit of the new pin; after that, a module whose
-workflow still pins v0.2.1 writes a card the catalog refuses: move the pin
-(run the skill again, or take Dependabot’s update) and publish again.
+The showcase’s check, `vet` of v0.2.3, refuses a showcase that still has the
+cards of the previous layout. There is no rewrite: see
+[Move a showcase to the contract of Hugs](/card/#move-a-showcase-to-the-contract-of-hugs).
 
-**`cards/<name>/index.json: link is not the one the rule of addresses gives for <module> at <tag>, …`**, **`packages are not the <n> of its entry …`**, **`install is not the commands of <module> at <tag>, …`**
+**`catalog/<name>/index.json: packages are not the <n> of its entry modules/<module>.json; publish <name> again`**, **`sha <sha> of <tag>, its entry holds <commit>`**, **`history/<name>/<tag>.json: differs from catalog/<name>/index.json in …`**
 
-The file was edited by hand, or written by another tool: the link, the
-packages and the commands follow from the entry and the rule of addresses,
-never from a hand. `vanity-action rewrite --hub .` writes them again.
+The records of the showcase do not agree: a file edited by hand, or written
+by another tool. Publish the module again, with the `Hubs` workflow by hand
+and the entry’s tag.
 
-**`no packages, and the card is behind its entry <version>; publish <name> <version> again`**
-
-The card is of an older version than its entry, and the catalog holds the
-packages of the entry’s version only. Publish the entry’s version again:
-the `Hubs` workflow by hand with that tag. Do it before the catalog moves,
-with the action the module still pins, then run `rewrite`; after the move
-the catalog refuses a card of the older pin, and the module first moves its
-pin to the new version.
-
-**A catalog on v0.2.1 refuses a card with `field not allowed` on `link` or `packages`**
-
-The catalog pins a check older than the module’s action. The catalog moves
-first, then the modules: see [Move a catalog to a new form of the card](/card/#move-a-catalog-to-a-new-form-of-the-card).
-
-**`main of octolab/vanity kept moving; 5 attempts failed, run it again`**
+**`main of <catalog> kept moving; 5 attempts failed, run it again`**
 
 Other publications kept landing in between. Rerun the job.
 
 **`<catalog>@<sha>: GitHub does not report the commit as verified; refusing to tag it`**
 
 The entry is on `main`, but GitHub has not verified the commit yet, and the
-catalog tag was not created. A repeat never tags the catalog: a catalog
-maintainer checks the commit and creates the tag `<name>--<tag>` on it.
+catalog tag was not created. A repeat never tags the showcase: a maintainer
+of the showcase checks the commit and creates the tag `<name>--<tag>` on
+it.
 
 ## Tokens and the API
 
@@ -320,17 +366,19 @@ maintainer checks the commit and creates the tag `<name>--<tag>` on it.
 `github-token` can’t read the module’s repository. The workflow’s own token
 can; a custom one needs read access.
 
-**`octolab/vanity: no main branch, or the token can't read it`**, or a
+**`<catalog>: no main branch, or the token can't read it`**, or a
 `GET …: 403`, `POST …: 403` or `graphql: …` error
 
-The catalog token can’t read or write the catalog. Mint it as the job does,
-for `owner: octolab` and `repositories: vanity`, without `permission-*`
-inputs, and check that the Releaser App is installed on the catalog.
+The catalog token can’t read or write the showcase. Mint it as the job
+does, with the owner and the name of the showcase in `owner` and
+`repositories`, without `permission-*` inputs, and check that the App is
+installed on the showcase.
 
-**`publish needs the input(s): catalog-repository`**
+**`publish needs the input(s): catalog-repository`**, **`check needs the input catalog-repository`**, **`link needs the input catalog-repository: the showcase the channel publishes into`**
 
-Since v0.2.0 the workflow names its catalog: `catalog-repository:
-octolab/vanity`.
+The workflow names its showcase in every region, `catalog-repository:
+<owner/name>`; `link` needs it since v0.2.3. Run the skill again with
+`--catalog-repository`.
 
 **`go is not on PATH; set it up before the action`**
 
