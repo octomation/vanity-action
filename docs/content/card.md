@@ -1,6 +1,6 @@
 ---
 title: The card and the gate
-description: The card of a module that a release writes next to its entry, catalog/<name>/index.json with its picture, by the contract of Hugs, and where its fields come from; the topic axes, the neighbours, the version history and a revoked module; the gate PUB_VANITY that admits a module, and what a showcase repository provides.
+description: The card of a module that a release writes next to its entry, catalog/<name>/index.json with its picture, by the contract of Hugs, and where its fields come from; the topic axes, the neighbours, the version history and a revoked module; the gate PUB_VANITY that admits a repository by its id, and what a showcase repository provides.
 ---
 
 # The card and the gate
@@ -9,7 +9,7 @@ A publication writes three files about the module: the entry, which the
 showcase serves `go get` from, the card, which the showcase's site shows,
 and the version file of the tag. The showcase does not follow the
 repository: the card changes when the module publishes again. And the
-action writes only into a showcase that admits the module. The records hold
+action writes only into a showcase that admits its repository. The records hold
 facts, by contract 1 of Hugs, never a page, a link or a command: the site of
 the showcase makes them. The model is the one of
 [changelog-action](https://changelog-action.octolab.org/): one variable of
@@ -49,7 +49,7 @@ A module that is not public gets no card: the showcase is public.
   "links": {
     "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
   },
-  "written_by": "octomation/vanity-action@v0.2.3",
+  "written_by": "octomation/vanity-action@v0.3.0",
   "project": {
     "name": "maintainer",
     "title": "I'm a maintainer",
@@ -227,56 +227,117 @@ tag older than the showcase’s current version writes only that file
 ### A revoked module
 
 An owner of the showcase’s organization revokes a module with the skill’s
-`revoke.mjs --catalog <owner/name>`: the name leaves `PUB_VANITY`, and one
-commit deletes `catalog/<name>/`, the card and its picture, and the version
+`revoke.mjs --catalog <owner/name>`: one commit deletes `catalog/<name>/`, the card and its picture, and the version
 files and writes the mark `revoked/<name>.json` with the reason. The entry
 stays, so the import path keeps resolving for those who already depend on
 the module; the site shows no page for it, and `publish` refuses the name.
 What was already spread is revoked by Go’s own means, a `retract` directive
-in `go.mod` of a new version.
+in `go.mod` of a new version. `PUB_VANITY` is not touched: whether the
+publisher stays admitted is the owner’s separate decision, and `revoke.mjs`
+prints the command that removes its key, without running it, since that
+stops every module of the repository. While the repository stays admitted,
+the mark keeps the module out all the same: `publish` refuses a revoked
+name, and `vet` refuses a card next to a mark. The revocation does not free
+the name: its line of [`ownership.yml`](#ownershipyml) stays, and only a
+maintainer’s commit that removes the line frees it.
 
 ## The gate
 
-A showcase admits a module by one organization variable of its owner,
-`PUB_VANITY`: a JSON object of module name, the entry’s `name`, to the id of
-the repository that releases it. It is shared with the showcase repository
-alone (visibility `selected`):
+A showcase admits publishers by one organization variable of its owner,
+`PUB_VANITY`, shared with the showcase repository alone (visibility
+`selected`): a JSON object of repository id to `owner/repo`. A repository
+is admitted when its id is a key, and that is the whole check; one key
+admits every module of the repository:
 
 ```json
-{"pkg": 123456789, "indexit": 865234102, "ecosystem/tablo": 556677889}
+{"123456789": "octolab/pkg", "865234102": "octopot/indexit"}
 ```
 
-The action reads it with the catalog token before anything is written, a dry
-run and a retry included. The token is minted without `permission-*` inputs,
-so it carries the App’s Variables: read. The decision:
+The value is for the people who read the variable and decides nothing:
+repositories are renamed and moved, the id stays. A value that does not
+name the repository that publishes brings a warning that suggests updating
+it, never a refusal. The gate holds no module names, and never reads or
+writes [`ownership.yml`](#ownershipyml), which says which repository holds
+which name. `publish` reads that file on the showcase it is about to write,
+so an admitted repository can’t take a name the showcase holds for another
+one; an entry name is one module's, and an entry stays with the repository
+it names.
+
+The action reads the variable with the catalog token before anything is
+written, a dry run and a retry included. The token is minted without
+`permission-*` inputs, so it carries the App’s Variables: read. The
+decision:
 
 | `PUB_VANITY` | Result |
 |:--|:--|
-| maps the name to this repository’s id | admitted: the run goes on |
-| doesn’t have the name | refused, with the command that admits it |
-| maps the name to another id | refused: set the `name` input, or the owner moves the name |
-| is missing, or not a JSON object of ids | refused: the owner creates or fixes it |
+| has this repository’s id as a key | admitted: the run goes on; a value that does not name it is a warning |
+| doesn’t have it | refused, with the command that admits it |
+| is missing | refused, with the command that creates it with this repository |
+| is not `{"<repository id>": "owner/repo"}`, the earlier form of module name to id included | refused with a fixed message: the owner rewrites it |
 | can’t be read: 401, 403, 404, another error | refused: grant Variables: read, install the App, or rerun |
 
-The command that admits a module reads the variable, adds the pair, writes
-it back and reads it again, so a concurrent edit that lost the pair fails
-the command instead of the next release. For octolab/vanity:
+The command that admits a repository reads the variable, adds the pair of
+its id and `owner/repo`, writes it back and reads it again to show the key
+is there. Its `jq` fails, and nothing is written, unless every key of the
+variable is a repository id and every value a string, so it never adds a
+pair to a gate of the earlier form. Run for an admitted repository, it
+brings the value up to date. For octolab/vanity:
 
 ```sh
 id="$(gh api repos/octopot/indexit -q .id)" \
   && v="$(gh variable get PUB_VANITY --org octolab)" \
-  && v="$(printf '%s' "$v" | jq -ce --arg p 'indexit' --argjson id "$id" '. + {($p): $id}')" \
-  && gh variable set PUB_VANITY --org octolab --visibility selected --repos vanity --body "$v" \
-  && gh variable get PUB_VANITY --org octolab | jq -e --arg p 'indexit' --argjson id "$id" '.[$p] == $id'
+  && v="$(printf '%s' "$v" | jq -ce --arg id "$id" --arg r octopot/indexit 'if type == "object" and (keys | all(test("^[1-9][0-9]*$"))) and all(.[]; type == "string") then . + {($id): $r} else error("…") end')" \
+  && gh api -X PATCH orgs/octolab/actions/variables/PUB_VANITY -f value="$v" \
+  && gh variable get PUB_VANITY --org octolab | jq -e --arg id "$id" '.[$id] != null'
 ```
 
 An owner of the showcase’s organization runs it with their own `gh`; then
 rerun the failed job. The log of the job carries the decision and this
-command, never the registry.
+command, never a key or a value of the variable.
 
 The gate states intent and stops mistakes. It is not an access boundary:
 anyone who can mint a token for the showcase can write past it, and the
 showcase checks every publication again before it deploys.
+
+## ownership.yml
+
+The names a showcase holds, one line per name, in a file at its root and
+in its history: like `CODEOWNERS`, it says who holds what, though not in
+its form.
+
+```yaml
+cli: {"175062925": "octolab/cli"}
+ecosystem/tablo: {"203407151": "octopot/tablo"}
+maintainer: {"325270885": "octomation/maintainer"}
+```
+
+A line is `<name>: {"<repository id>": "owner/repo"}`. The name is the
+module’s name as in `catalog/<name>/`, kebab-case segments joined by `/`,
+written bare; never the import path. The id is the repository’s id, a
+decimal number; `owner/repo` is for the reader and decides nothing.
+Nothing else is in the file: no comments, no blank lines, no indentation,
+no other keys. The lines are sorted bytewise by name, every name once, LF
+line ends, a newline at the end; an empty file holds no names. It is valid
+YAML, but read by this line grammar alone, and `publish` writes it in the
+same form.
+
+| Who | What |
+|:--|:--|
+| the first publication of a name | adds its line, sorted, in the same commit as the records, with a notice |
+| a publication by the id of the line | goes on; a stale `owner/repo` is rewritten in the same commit, with a notice |
+| a publication by another id | refused: `<name> is held by <owner/repo> (repository <id>) in ownership.yml` |
+| `describe` | adds the line of a name with a card and no line, for the card’s repository; seeds a missing file from the records first, and names the names it left without a line (a private module, a revoked or failed one) |
+| a maintainer | reserves a name before it publishes by adding its line, and frees one by removing it, each in a commit of its own |
+| `revoke.mjs` | nothing: a revocation does not free a name, its line stays |
+
+`vet` holds the records to the file: a showcase without it (an empty file
+is the showcase that holds no names), a name with
+records (an entry, a card, a version file, a mark) and no line, and a card,
+version file or mark whose `repository_id` is not the line’s are refused.
+A line without records is a reservation and passes. `check` says whose a
+name is before the tag: `yours`, `free`, or `held by`, which refuses. The
+gate never reads the file: `PUB_VANITY` admits a repository, the file says
+which names it holds.
 
 ## What a showcase repository provides
 
@@ -292,6 +353,9 @@ showcase checks every publication again before it deploys.
   a lower `schema` than the action writes. The host of `site` is the host of
   every module of the showcase, and the showcase holds the root module
   entry of that host, `modules/<host>.json`.
+- **`ownership.yml`** at its root, [above](#ownershipyml): seeded from the
+  records before the showcase takes v0.3.0; `publish` refuses a showcase
+  without it.
 - **A branch `main`** that the action commits to and tags.
 - **The check**, `vanity-action vet` of the action version the showcase
   takes, pinned by the commit of its tag. It checks the whole showcase:
@@ -303,17 +367,20 @@ showcase checks every publication again before it deploys.
   public module, the card's tag not newer than the entry's version and, at
   that version, its commit and packages, a version file next to its card,
   of the same repository and, at the card’s tag, equal to it, a mark with
-  its entry and without a card). It names a card of a newer contract than
+  its entry and without a card), and `ownership.yml`: every name with
+  records has its line, every card, version file and mark the line’s
+  `repository_id`. It names a card of a newer contract than
   the one it reads, and a file under `catalog/` or `history/` that is no
-  record. With `PUB_VANITY` in the environment it also holds the published cards and version files to the repositories the
-  variable admits:
+  record. So one module name belongs to one `repository_id`. It reads no
+  gate: `PUB_VANITY` admits publishers, and is read where a publication is
+  judged, never by a check of the whole showcase:
 
   ```sh
-  npx --yes github:octomation/vanity-action#v0.2.3 vet .
+  npx --yes github:octomation/vanity-action#v0.3.0 vet .
   ```
 
   It prints `OK <N> records`, or one line per problem and exit 1.
-- **The gate**, `PUB_VANITY`, above, and publishers allowed to write
+- **The gate**, `PUB_VANITY`, above: the repositories allowed to write
   `modules/<module path>.json`, `catalog/<name>/index.json`,
   `catalog/<name>/thumb.png` and `history/<name>/<tag>.json`.
 - **A GitHub App** installed on the showcase, with Contents: write and

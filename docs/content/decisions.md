@@ -62,12 +62,15 @@ has each rule. The entry of the release is built and checked on its own here.
 
 ## 5. The gate
 
-The showcase’s organization variable `PUB_VANITY` must admit the module’s
-name for the id of this repository. The action reads it with the catalog
-token. A refusal fails the run before anything is written, with the command
-that admits the module; a gate that can’t be read fails it too, since the job
-can be rerun and nothing unchecked is written. A dry run and a retry ask the
-gate as well. [The card and the gate](/card/#the-gate) has every refusal.
+The showcase’s organization variable `PUB_VANITY` must admit this
+repository: its id is a key of the variable. The action reads it with the
+catalog token. A refusal fails the run before anything is written, with the
+command that admits the repository; a gate that can’t be read, or is not of
+the form `{"<repository id>": "owner/repo"}`, fails it too, since the job can
+be rerun and nothing unchecked is written. A dry run and a retry ask the
+gate as well. The gate decides nothing about names: whose a name is,
+[`ownership.yml`](/card/#ownershipyml) of the showcase says, in the next
+step. [The card and the gate](/card/#the-gate) has every refusal.
 
 ## 6. The showcase’s state
 
@@ -75,8 +78,8 @@ The action checks the links of the other channels against the contract
 (see [the neighbours](/card/#the-neighbours)): a link of unknown form, or a
 second link of one type and showcase, refuses here. Then it reads the
 showcase’s `main`, every entry under `modules/`, the files of the module’s
-card `catalog/<name>/`, its version files `history/<name>/`, and its tags,
-and decides:
+card `catalog/<name>/`, its version files `history/<name>/`,
+`ownership.yml` and its tags, and decides:
 
 | State of the showcase | Decision |
 |:--|:--|
@@ -88,6 +91,10 @@ and decides:
 | a newer version on `main` | `history`: writes the version file of this tag only, or `unchanged` when it is there as it is |
 | the module is revoked (`revoked/<name>.json`) | failure |
 | the entry belongs to another repository or name | failure: a maintainer moves or renames it |
+| the name’s line of `ownership.yml` is another repository’s | failure: choose another name, or a maintainer moves the line |
+| no line of the name | the line is claimed in the same commit, with a notice |
+| this repository’s line under an old `owner/repo` | the label is rewritten in the same commit, with a notice |
+| no `ownership.yml`, one that breaks its form, a card or version file of the name of another repository than the line’s (than this one, with no line yet), or one whose repository can’t be read | failure: a maintainer fixes the showcase |
 | the result breaks a rule of the showcase | failure, naming the rule |
 
 The words are the same in every hub action: `publish` when something was
@@ -129,7 +136,7 @@ Module: go.octolab.org/toolset/indexit
 Scope: all (3 packages)
 Card: catalog/indexit/index.json with catalog/indexit/thumb.png
 History: history/indexit/v0.4.2.json
-Written-by: octomation/vanity-action@v0.2.3
+Written-by: octomation/vanity-action@v0.3.0
 ```
 
 The writer is the version of the action’s `package.json`, whatever ref the
@@ -167,7 +174,7 @@ decision:
 
 ```text
 go.octolab.org/toolset/indexit v0.4.2 (indexit): scope all, 3 package(s), commit 9f41c0e8d2f4…
-octolab/vanity admits indexit from octopot/indexit
+octolab/vanity admits octopot/indexit (repository 865234102)
 Self-published: 12 of 17 modules; on seeds: 5 (…)
 modules/go.octolab.org/toolset/indexit.json:
   {

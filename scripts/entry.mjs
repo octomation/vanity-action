@@ -16,6 +16,9 @@ export const MAX_TOPICS = 20
 // is a directory of another (refs/tags/a--v1.0.0 beside refs/tags/a/b--v1.0.0).
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/
 export const MAX_NAME = 64
+
+// isName is the rule of a module name: kebab-case segments joined by /.
+export const isName = (name) => typeof name === 'string' && name.length <= MAX_NAME && NAME.test(name)
 // a Go module path as #VanityModule of the contract reads one: a host name
 // with a dot, then lowercase path elements; its host is the showcase's,
 // which checkCatalog holds it to
@@ -263,7 +266,7 @@ export function resolveScope(packages, visibility) {
 }
 
 export function checkName(name, repository) {
-  if (!NAME.test(name) || name.length > MAX_NAME) {
+  if (!isName(name)) {
     throw new UsageError(
       `name ${JSON.stringify(name)} must be kebab-case segments (a-z, 0-9, -) joined by /, at most ${MAX_NAME} characters` +
         (repository ? `; the repository name ${repository} doesn't fit, set the name input` : ''),

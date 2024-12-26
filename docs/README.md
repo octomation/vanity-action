@@ -41,7 +41,7 @@ For a production server: `npm run build`, then `npm start`.
 | `content/decisions.md` | The steps of a publication, the decision table, the commit and the tag it writes |
 | `content/packages.md` | How the packages are listed, and `packages: auto`, `all` and `root` |
 | `content/entry.md` | The entry format, the catalog invariants and the catalog tags |
-| `content/card.md` | The card of a module, its schema, and the gate `PUB_VANITY` |
+| `content/card.md` | The card of a module, its schema, and the gate `PUB_VANITY`, which admits repositories by id |
 | `content/reference.md` | Inputs, outputs, the step summary and the exit codes |
 | `content/entry-command.md` | The `entry` command for maintainers |
 | `content/troubleshooting.md` | Every warning, notice and refusal, quoted, with its fix |

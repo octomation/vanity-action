@@ -261,7 +261,7 @@ export function connect({ path = '.', catalog, dryRun = false, workflow = true }
   lines.push(
     'For people:',
     `- the secrets OCTOLAB_RELEASER_CLIENT_ID and OCTOLAB_RELEASER_KEY, for the organization or the repository: the GitHub App that writes to ${catalog};`,
-    `- the admission of the name in PUB_VANITY, by an owner of the ${catalog.split('/')[0]} organization: the refusal of the first publish (or check with the catalog token) prints the command;`,
+    `- the admission of the repository in PUB_VANITY, by an owner of the ${catalog.split('/')[0]} organization: one key per repository, by its id, whatever modules it publishes; the refusal of the first publish (or check with the catalog token) prints the command;`,
     '- the repository description, topics and README of hub:presentation, and the picture docs/public/thumb.png;',
     '- to update the card without a release: run the workflow Hubs by hand.',
     'Check now, and before every tag, with the tag the release will get:',

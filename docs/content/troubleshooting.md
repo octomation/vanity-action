@@ -82,21 +82,31 @@ site the showcase serves the import paths on.
 The gate refuses before anything is written; after the fix, rerun the failed
 job: `gh run rerun <run-id> --failed`.
 
-**`<catalog> does not admit <name> from <repository>. The owner admits it: id="$(gh api repos/<repository> -q .id)" && … Then run the job again.`**
+**`<catalog> does not admit <repository> (repository <id>). The owner admits it: id="$(gh api repos/<repository> -q .id)" && … Then run the job again.`**
 
-`PUB_VANITY` has no entry for the module’s name. An owner of the showcase’s
-organization runs the printed command with their own `gh`: it adds the name
-with your repository’s id and reads the variable back.
+`PUB_VANITY` has no key for your repository’s id. An owner of the
+showcase’s organization runs the printed command with their own `gh`: it
+adds the pair of the id and `owner/repo` and reads the variable back. One
+key admits every module of the repository.
 
-**`<catalog> has no PUB_VANITY shared with it, so it admits no module. The owner of <org> creates it with the first module: …`**
+**`<catalog> has no PUB_VANITY shared with it, so it admits no repository. The owner of <org> creates it with the first repository: …`**
 
 The showcase has no gate yet. Its owner creates the variable with the printed
 command.
 
-**`<catalog> admits <name> for another repository, not <repository>; set the name input to another name, or the owner moves the name`**
+**`<catalog> admits <repository> by its id, but the value of its key in PUB_VANITY does not name <repository>; the owner may bring it up to date: …`** (a warning titled `PUB_VANITY`)
 
-The name belongs to another repository’s id. Set the `name` input, or ask the
-owner to move the name, for example to a repository that replaced the old one.
+The repository was renamed or moved since it was admitted. Nothing is
+refused: the id decides. The owner may run the printed command, which
+rewrites the value.
+
+**`<module> is claimed by <repository URL>; a maintainer moves it to <repository URL>`**, **`name <name> is taken by both <module> and <module>`**
+
+The module, or its name, belongs to another repository in the showcase.
+The gate admits repositories, not names, so this is the showcase’s own
+rule ([ownership.yml](#ownershipyml) below holds the names): set the `name` input to another name, or ask a maintainer of the
+showcase to move the module, for example to a repository that replaced the
+old one.
 
 **`<catalog>: the token cannot read the organization variables shared with it (403); grant the App the repository permission Variables: read and mint the token without permission-* inputs, or wait out a rate limit, then run the job again`**
 
@@ -109,15 +119,103 @@ the App has Variables: read on the showcase.
 The App is not installed on the showcase, or the API didn’t answer. The gate
 never publishes unchecked: fix the installation, or rerun the job.
 
-**`<catalog>: PUB_VANITY is not valid JSON; the owner fixes the variable`**, and the like
+**`<catalog>: PUB_VANITY: a key is not a repository id; the gate is {"<repository id>": "owner/repo"}; the owner fixes the variable`**, and the like
 
-The variable is broken. Its owner fixes it: a JSON object of module name to
-repository id.
+The variable is not of its form: broken, or of the earlier form, module
+name to repository id, which v0.3.0 no longer reads. Its owner rewrites it
+as a JSON object of repository id to `owner/repo`, one key per publishing
+repository. The message is fixed: it never shows a key or a value of the
+variable. The same for `PUB_VANITY is not valid JSON`, `is not a JSON
+object` and `a value is not an owner/repo string`.
 
 **`<repository> has id <id>, but the workflow runs in repository <other>`**
 
 The `github-token` reads another repository than the one the workflow runs
 in. Use the workflow’s own token.
+
+## ownership.yml
+
+[`ownership.yml`](/card/#ownershipyml) of the showcase says which
+repository holds which name. `publish` reads it on the head it writes on;
+a refusal here writes nothing.
+
+**`<name> is held by <owner/repo> (repository <id>) in ownership.yml; choose another name, or a maintainer moves the line`**
+
+Another repository holds the name, by its first publication or a
+maintainer’s reservation. Set the `name` input to a free one, or ask a
+maintainer of the showcase to move the line to your repository’s id. The
+same in `check`: **`<name>: held by <owner/repo> (repository <id>)`**.
+
+**`<catalog>: ownership.yml is missing; every showcase holds its names in it`**
+
+The showcase has no `ownership.yml`. Its maintainer seeds it from the
+records, a line per name, and commits it; then rerun the job. `vet` says
+the same of the checkout.
+
+**`<catalog>: ownership.yml:<n>: expected <name>: {"<repository id>": "owner/repo"}`**, **`ownership.yml:<n>: <name> is out of order; lines are sorted by name`**, **`ownership.yml:<n>: <name> appears twice`**
+
+A hand edit broke the file at line `<n>`: a comment, a blank line, an
+indent, quotes around the name, an id with a leading zero, an unsorted or
+repeated name, a last line without its newline. The maintainer fixes the line; `vet` names it too.
+
+**`<catalog>: ownership.yml is not a regular file; a maintainer repairs it`**
+
+The file is a link or a directory. A maintainer replaces it with the file.
+
+**`<catalog>: <path>: repository <id> does not hold <name>; ownership.yml gives it to <owner/repo> (<id>)`**
+
+A card or a version file of the name carries another `repository_id` than
+its line: the showcase is inconsistent. A maintainer decides whose the name
+is and fixes the line or removes the stray records. `vet` names every such
+record, a mark of a revoked module included.
+
+**`<catalog>: <path> is of repository <id>, and ownership.yml has no line of <name>; the showcase is inconsistent, a maintainer fixes it`**
+
+The name has no line, so the first publication would claim it, but a card
+or a version file of it belongs to another repository. A maintainer adds
+the line of the repository that holds the name.
+
+**`history/<name>/<tag>.json names no repository_id of a repository; a maintainer repairs it`**
+
+A version file of the name names no repository: whose it is can’t be told,
+so nothing is written over it.
+
+**`<name> has records but no line in ownership.yml`** (`vet`)
+
+An entry, a card, a version file or a mark of the name is there, and the
+file has no line of it: added by hand, or from before the file. The
+maintainer adds the line of the repository that holds the name.
+
+**`not checked: ownership.yml of <showcase> is not readable`** (a warning of `check`)
+
+`check` read the file neither without a token nor through the API. Nothing
+is refused; `publish` reads it with the catalog token.
+
+**`<showcase>: ownership.yml is missing; every showcase holds its names in it`** (a warning of `check`)
+
+The showcase is readable and has no file: `publish` would refuse. Its
+maintainer adds it, an empty one when it holds no names yet.
+
+**`ownership.yml:<n>: expected …; nothing is written`** and the other messages of the form (`describe`)
+
+`describe` reads the file of the working copy before it decides anything.
+Fix the file, then run it again. A working copy without the file gets one,
+seeded from the `repository_id` of its cards, version files and marks; a
+name whose records name two repositories stops it, **`ownership.yml is
+missing, and the records of <name> name the repositories <a>, <b>: a
+maintainer writes the line of <name>`**. A name another line holds fails
+its module alone, with the message of `publish`.
+
+**`<name> has records but no line in ownership.yml; the check of the showcase refuses it until a maintainer adds the line`** (a warning of `describe`)
+
+`describe` wrote no line for the name: a private module, which gets no
+card and whose repository it does not read, a revoked one, or a module
+that failed. Everything else is written; the maintainer adds the line
+before the showcase's check passes.
+
+Notices, nothing to do: **`<name>: claimed in ownership.yml for <owner/repo> (repository <id>)`**, the first publication took the name in the same commit; **`<name>: the line of ownership.yml named <old>, now <owner/repo> (repository <id>); rewritten`**, the repository was renamed or moved.
+
+Plain lines of `check`, nothing to do: **`ownership: <name>: yours`** and **`ownership: <name>: free, claimed by the first publication; a maintainer can reserve it now`**, the line of the name or none yet; **`ownership.yml is not checked: no catalog-repository`**, `check` ran without `--catalog-repository`: pass the showcase to see whose the name is.
 
 ## The card
 

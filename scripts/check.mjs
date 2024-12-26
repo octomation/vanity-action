@@ -2,15 +2,18 @@
 // the entry the release would publish and the preview of the card, prints
 // the warnings about what the project provides, and refuses what the release would publish
 // wrong: a form error, the tag, the module path, a package the card could
-// not list, and the admission when a token of the catalog is given. The
+// not list, the admission when a token of the catalog is given, and a name
+// that ownership.yml of the showcase gives to another repository. The
 // host of the module path is taken from go.mod as it is: publish holds it to
 // the site of the showcase. It writes nothing.
 
 import { cardPath, mainPackagesOf, preview } from './card.mjs'
 import { coreOf, outsideDictionary } from './core.mjs'
 import { report } from './describe.mjs'
-import { buildEntry, checkName, entryPath, isStable, majorProblem, normalizePackages, parseVersion, resolveScope } from './entry.mjs'
-import { admitted } from './gate.mjs'
+import { buildEntry, checkName, entryPath, isName, isStable, majorProblem, normalizePackages, parseVersion, resolveScope } from './entry.mjs'
+import { admitted, VARIABLE } from './gate.mjs'
+import { earlyCheck, UNCHECKED } from './ownership.mjs'
+import { printWarning } from './log.mjs'
 import { RefusedError, UsageError, git, listMainPackages, listPackages, modulePath, checkoutRoot } from './go.mjs'
 import { repositoryByName, workingFiles } from './snapshot.mjs'
 
@@ -29,10 +32,11 @@ export function occupancy(topics, diagnostics) {
 // check runs on the working copy at opts.path. opts: path, repository
 // (owner/name), name, packages, tag, catalog, token presence via deps.
 // deps: sourceClient (reads the repository), catalogClient (with a token of
-// the catalog, optional), log, warn, files and listing for tests.
+// the catalog, optional), raw (reads ownership.yml of a public showcase
+// without a token; null: never), log, warn, files and listing for tests.
 export async function check(opts, deps = {}) {
   const log = deps.log || console.log
-  const warn = deps.warn || ((m) => log(`::warning title=Vanity::${m}`))
+  const warn = deps.warn || printWarning(log)
   const tag = opts.tag
   if (!tag) throw new UsageError('tag is required: check runs before the tag, name the tag the release will get')
   const v = parseVersion(tag)
@@ -103,13 +107,26 @@ export async function check(opts, deps = {}) {
   // the admission, when a token of the catalog is given
   let admission = 'not checked: no token of the catalog'
   if (deps.catalogClient && opts.catalog) {
-    const gate = await admitted({ rest: deps.catalogClient.rest, catalog: opts.catalog, name, repository: repo.full_name, repositoryId: repo.id })
+    const gate = await admitted({ rest: deps.catalogClient.rest, catalog: opts.catalog, repository: repo.full_name, repositoryId: repo.id })
     if (gate.status !== 'admitted') refusals.push(gate.reason)
-    else admission = `${opts.catalog} admits ${name}`
+    else admission = `${opts.catalog} admits ${repo.full_name} (repository ${repo.id})`
+    if (gate.warning) warn(gate.warning, { title: VARIABLE, command: gate.command })
   }
   log(`admission: ${admission}`)
 
-  const out = { decision: refusals.length ? 'refuse' : 'pass', module, name, 'entry-path': entryPath(module), 'card-path': repo.visibility === 'public' ? cardPath(name) : '', entry, preview: view, diagnostics }
+  // whose the name is in the showcase now: ownership.yml, read without a
+  // token from a public showcase, else with the token of the catalog or,
+  // without one, the token that reads the repository. A file that cannot
+  // be read is said, never passed in silence
+  let ownership = null
+  if (opts.catalog) {
+    ownership = await earlyCheck({ showcase: opts.catalog, name, repositoryId: repo.id, isName, raw: deps.raw ?? null, rest: deps.catalogClient?.rest ?? deps.sourceClient?.rest ?? null })
+    if (ownership.status === 'held' || ownership.status === 'invalid') refusals.push(ownership.message)
+    else if (ownership.status === 'unreadable' || ownership.status === 'missing') warn(ownership.message)
+    else log(`ownership: ${ownership.message}`)
+  } else log(UNCHECKED)
+
+  const out = { decision: refusals.length ? 'refuse' : 'pass', ownership: ownership?.status ?? null, module, name, 'entry-path': entryPath(module), 'card-path': repo.visibility === 'public' ? cardPath(name) : '', entry, preview: view, diagnostics }
   if (refusals.length) {
     const err = new RefusedError(`check refuses ${tag}:\n${refusals.map((r) => `- ${r}`).join('\n')}`)
     err.out = out

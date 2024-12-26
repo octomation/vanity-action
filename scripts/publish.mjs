@@ -4,8 +4,10 @@
 // history/<name>/<tag>.json, written in one GitHub-signed commit on main,
 // and one lightweight tag <name>--vX.Y.Z on that commit, once hugs.json of
 // the showcase takes the records of this action and its PUB_VANITY admits
-// the module. No clone, no branch, nothing else. See README.md for the
-// contract.
+// the repository. The name is the repository's by ownership.yml of the
+// showcase: the first publication claims its line in the same commit, a
+// line of another repository refuses. No clone, no branch, nothing else.
+// See README.md for the contract.
 
 import { readFileSync } from 'node:fs'
 
@@ -16,8 +18,10 @@ import { neighborsOf } from './link.mjs'
 import { ensureCue } from './cue.mjs'
 import { vet } from './schema.mjs'
 import { inHost, readShowcase } from './showcase.mjs'
+import { claim, FILE as OWNERSHIP, formatOwnership, heldBy, notHolder, OwnershipError, readOwnership } from './ownership.mjs'
 import { report } from './describe.mjs'
-import { admitted } from './gate.mjs'
+import { admitted, VARIABLE } from './gate.mjs'
+import { printNotice, printWarning } from './log.mjs'
 import { client, encodePath, repositoryMetadata } from './github.mjs'
 import { RefusedError, UsageError, checkoutRoot, git } from './go.mjs'
 import { commitFiles, releaseMark, releaseOf, repoOf } from './snapshot.mjs'
@@ -32,6 +36,7 @@ import {
   entryPath,
   format,
   identity,
+  isName,
   localModule,
   majorProblem,
   MODULES,
@@ -81,9 +86,10 @@ async function headOf(rest, catalog) {
   return ref.object.sha
 }
 
-// catalogState reads main: its head, every file under modules/, and the
-// files of the module's card directory (its own files, not those of a
-// nested name such as catalog/<name>/<segment>/). Anything else under catalog/
+// catalogState reads main: its head, every file under modules/, the files
+// of the module's card directory (its own files, not those of a nested name
+// such as catalog/<name>/<segment>/) and ownership.yml (null when there is
+// none, false when it is not a regular file). Anything else under catalog/
 // is not the action's business.
 async function catalogState(rest, catalog, blobs, name) {
   const oid = await headOf(rest, catalog)
@@ -92,6 +98,7 @@ async function catalogState(rest, catalog, blobs, name) {
   if (tree.truncated) refuse(`${catalog}@${oid}: the tree is too large to read in one request`)
   const files = new Map()
   const card = new Map()
+  let ownership = null
   const own = `${cardDir(name)}/`
   const ownHistory = `${historyDir(name)}/`
   const mark = `revoked/${name}.json`
@@ -105,6 +112,10 @@ async function catalogState(rest, catalog, blobs, name) {
   }
   for (const item of tree.tree) {
     if (item.type === 'tree') continue
+    if (item.path === OWNERSHIP) {
+      ownership = item.type === 'blob' && item.mode !== '120000' ? await read(item) : false
+      continue
+    }
     const mine = (item.path.startsWith(own) && !item.path.slice(own.length).includes('/')) || (item.path.startsWith(ownHistory) && !item.path.slice(ownHistory.length).includes('/')) || item.path === mark
     if (mine) {
       // a card file that is not a regular file is replaced like any other
@@ -118,7 +129,33 @@ async function catalogState(rest, catalog, blobs, name) {
     }
     files.set(item.path, await read(item))
   }
-  return { oid, files, card }
+  return { oid, files, card, ownership }
+}
+
+// owning decides the name by ownership.yml at the head the commit is built
+// on: a missing or unreadable file and a line of another repository refuse;
+// so do records of the name (ids, read fail closed) that its line, or the
+// claim, would not cover: the showcase is inconsistent, a maintainer fixes
+// it. Returns null when the line is this repository's as it stands, else
+// { bytes, notice }: the file with the line claimed or its label rewritten,
+// written in the same commit as the records.
+export function owning(catalog, ownership, name, records, id, label) {
+  if (ownership === false) refuse(`${catalog}: ${OWNERSHIP} is not a regular file; a maintainer repairs it`)
+  let entries
+  try {
+    entries = readOwnership(ownership, { isName })
+  } catch (err) {
+    if (err instanceof OwnershipError) refuse(`${catalog}: ${err.message}`)
+    throw err
+  }
+  const c = claim(entries, name, id, label)
+  if (c.status === 'held') refuse(heldBy(name, c.entry))
+  const line = entries.get(name)
+  for (const r of records) {
+    if (line && String(r.id) !== line.id) refuse(`${catalog}: ${notHolder(r.path, r.id, name, line)}`)
+    if (!line && r.id !== id) refuse(`${catalog}: ${r.path} is of repository ${r.id}, and ${OWNERSHIP} has no line of ${name}; the showcase is inconsistent, a maintainer fixes it`)
+  }
+  return c.status === 'yours' ? null : { bytes: Buffer.from(formatOwnership(c.entries)), notice: c.notice }
 }
 
 // tagCommit returns the commit a catalog tag points at, or null.
@@ -254,9 +291,8 @@ export function diff(before, after) {
 // and in the offline mode.
 export async function publish(opts, deps = {}) {
   const log = deps.log || console.log
-  const escape = (m) => String(m).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
-  const notice = deps.notice || ((m) => log(`::notice::${escape(m)}`))
-  const warn = deps.warn || ((m) => log(`::warning title=Vanity::${escape(m)}`))
+  const notice = deps.notice || printNotice(log)
+  const warn = deps.warn || printWarning(log)
   const wait = deps.wait || sleep
   const cat = deps.catalogClient || client(opts.token)
   const src = deps.sourceClient || client(opts.githubToken)
@@ -361,19 +397,24 @@ export async function publish(opts, deps = {}) {
   log(`${entry.module} ${tag} (${name}): scope ${scope}, ${entry.packages.length} package(s), commit ${entry.commit}`)
 
   // the name of the entry on main comes before the gate: a module published
-  // under another name is refused with its own fix, not with a command that
-  // would admit a name nobody needs. The repository is left to the loop: a
-  // retry of a published release from a moved repository stays green there.
+  // under another name is refused with its own fix first. The repository is
+  // left to the loop: a retry of a published release from a moved
+  // repository stays green there.
   const owned = await entryAt(cat.rest, catalog, entry.module, 'main')
   if (typeof owned?.name === 'string' && owned.name !== name) {
     refuse(`${entry.module} is published under the name ${owned.name}, not ${name}; set the name input to ${owned.name}, or a maintainer renames it`)
   }
 
   // the gate, before anything is written or decided: a dry run and a retry
-  // read it too, and a gate that cannot be read refuses
-  const gate = await admitted({ rest: cat.rest, catalog, name, repository: caller, repositoryId: meta.id })
+  // read it too, and a gate that cannot be read refuses. It admits the
+  // repository by its id, nothing else: that the module and its name are
+  // this repository's is the rule of the catalog, held below on the files
+  // the commit would leave
+  const gate = await admitted({ rest: cat.rest, catalog, repository: caller, repositoryId: meta.id })
   if (gate.status !== 'admitted') refuse(gate.reason)
-  log(`${catalog} admits ${name} from ${caller}`)
+  log(`${catalog} admits ${caller} (repository ${meta.id})`)
+  // the owner's to do: a warning under the variable's name
+  if (gate.warning) warn(gate.warning, { title: VARIABLE, command: gate.command })
 
   // the card, built and checked once, when the entry is written: the core
   // of the release and the fields of the channel. A
@@ -455,7 +496,7 @@ export async function publish(opts, deps = {}) {
         refuse(`${ctag} points at ${tagged}, which is not on main of ${catalog}; a maintainer has to look at it`)
       }
       if (published.repository.toLowerCase() !== entry.repository.toLowerCase()) {
-        log(`::warning::${ctag} was published from ${published.repository}, not ${entry.repository}`)
+        warn(`${ctag} was published from ${published.repository}, not ${entry.repository}`)
       }
       log(`${ctag} is already published on ${tagged}`)
     }
@@ -510,6 +551,39 @@ export async function publish(opts, deps = {}) {
       log(`${p}:\n${diff(held ? Buffer.from(held).toString('utf8') : '', Buffer.from(bytes).toString('utf8'))}`)
       return true
     }
+    // the records of the name on main are read before any branch writes or
+    // deletes one: the files of its versions, then its card. A record that
+    // is not a regular file, or does not read, is never replaced or deleted:
+    // whose it is can't be told. Whose the name is, ownership.yml says: a
+    // repository recreated under the same name is another repository
+    const records = []
+    for (const [p, b] of state.card) {
+      if (!p.startsWith(`${historyDir(name)}/`) || p.slice(historyDir(name).length + 1).includes('/')) continue
+      if (!b) refuse(`${p} is not a regular file; a maintainer repairs it`)
+      let other
+      try {
+        other = JSON.parse(Buffer.from(b).toString('utf8'))
+      } catch {
+        other = null
+      }
+      if (!other || typeof other !== 'object' || Array.isArray(other)) refuse(`${p} is not a JSON object; a maintainer repairs it`)
+      if (!Number.isSafeInteger(other.repository_id) || other.repository_id <= 0) refuse(`${p} names no repository_id of a repository; a maintainer repairs it`)
+      records.push({ path: p, id: other.repository_id })
+    }
+    if (state.card.has(cardPath(name))) {
+      const b = state.card.get(cardPath(name))
+      let held = null
+      try {
+        held = b ? JSON.parse(Buffer.from(b).toString('utf8')) : null
+      } catch {
+        held = null
+      }
+      const id = held && typeof held === 'object' && !Array.isArray(held) ? held.repository_id : undefined
+      if (!Number.isSafeInteger(id) || id <= 0) refuse(`${cardPath(name)} is not a card whose repository can be read; a maintainer repairs it`)
+      records.push({ path: cardPath(name), id })
+    }
+    const claimed = owning(catalog, state.ownership, name, records, meta.id, caller)
+
     // a card is public: a module that is not any more loses it, its picture
     // and its files of history (the catalog is public)
     const dropPrivate = () => {
@@ -523,15 +597,6 @@ export async function publish(opts, deps = {}) {
     const historyFor = async (c, held) => {
       // the version file of this tag: its sha never changes
       if (held && held.sha !== entry.commit) refuse(`${hpath} holds ${tag} at ${held.sha}, this release is ${entry.commit}; a published release is frozen`)
-      if (held && held.repository_id !== c.repository_id) refuse(`${hpath} belongs to repository ${held.repository_id}, this release to ${c.repository_id}; a published version never changes its repository`)
-      // nor do the other versions of the name: a repository recreated under
-      // the same name is another repository
-      for (const [p, b] of state.card) {
-        if (!p.startsWith(`${historyDir(name)}/`) || p.slice(historyDir(name).length + 1).includes("/") || p === hpath) continue
-        if (!b) continue
-        const other = JSON.parse(Buffer.from(b).toString('utf8'))
-        if (other.repository_id !== c.repository_id) refuse(`${p} belongs to repository ${other.repository_id}, this release to ${c.repository_id}; the versions of ${name} stay with their repository: a maintainer revokes the name or the module takes another one`)
-      }
       const listedAt = held ? (held.listed_at ?? null) : tagged ? await dateOf(tagged) : now()
       const h = historyOf(c, { listedAt })
       const bytes = Buffer.from(canonical(h))
@@ -604,6 +669,7 @@ export async function publish(opts, deps = {}) {
         const card = await cardOfRelease(order > 0 ? entry.packages : current.packages)
         const cpath = cardPath(name)
         const ppath = picturePath(name)
+        const hbytes = await historyFor(card.card, heldH)
         put(cpath, card.bytes, state.card.get(cpath))
         if (card.thumb) {
           const picture = state.card.get(ppath)
@@ -613,7 +679,7 @@ export async function publish(opts, deps = {}) {
           deletions.push({ path: ppath })
           log(`${ppath}: removed, the release has no picture that passes the check`)
         }
-        put(hpath, await historyFor(card.card, heldH), state.card.get(hpath))
+        put(hpath, hbytes, state.card.get(hpath))
       } else dropPrivate()
     }
 
@@ -635,6 +701,12 @@ export async function publish(opts, deps = {}) {
         const differ = ['profile', 'repository_id', 'tag', 'sha', 'published_at', 'slogan', 'links', 'notes', 'written_by', 'module', 'main_packages'].filter((k) => JSON.stringify(k === 'links' ? { release: h.links?.release } : h[k]) !== JSON.stringify(want[k]))
         if (differ.length) refuse(`${historyPath(name, c.tag)} would differ from ${cardPath(name)} in ${differ.join(', ')}; a maintainer has to look at it`)
       }
+    }
+
+    // the line of the name, claimed or relabelled, goes with the records
+    if (claimed) {
+      put(OWNERSHIP, claimed.bytes, state.ownership)
+      if (opts.dryRun) log(`would write ${OWNERSHIP}: ${claimed.notice}`)
     }
 
     const cpath = public_ ? cardPath(name) : ''
@@ -664,6 +736,7 @@ export async function publish(opts, deps = {}) {
               `Scope: ${packages}`,
               public_ ? (order >= 0 ? `Card: ${cpath}${built?.thumb ? ` with ${picturePath(name)}` : ''}` : 'Card: unchanged, an older version') : 'Card: none, the module is not public',
               ...(public_ ? [`History: ${hpath}`] : []),
+              ...(claimed ? [`Ownership: ${claimed.notice}`] : []),
               `Written-by: ${opts.writtenBy || WRITER}`,
             ].join('\n'),
           },
@@ -681,6 +754,7 @@ export async function publish(opts, deps = {}) {
     }
 
     await requireVerified(cat.rest, catalog, created.oid, wait)
+    if (claimed) notice(claimed.notice)
     // a repeat never tags: the catalog tag belongs to the first publication
     if (decision !== 'publish') {
       log(`${decision === 'history' ? 'added the history in' : 'published again in'} ${created.url}`)

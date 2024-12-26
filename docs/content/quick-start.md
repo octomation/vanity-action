@@ -42,10 +42,11 @@ repository can see them in **Settings → Secrets and variables → Actions**.
 Elsewhere, ask a maintainer of the showcase; see
 [Publish from a module](/publish/#the-catalog-token).
 
-The showcase admits a module by the organization variable `PUB_VANITY`: its
-name, the repository name by default, maps to the id of your repository. An
-owner of the showcase’s organization adds it once; a release before that fails with the command
-that does it, and a rerun of the job publishes. See
+The showcase admits your repository by the organization variable
+`PUB_VANITY`: its id is a key there, with `owner/repo` as the value for the
+reader. An owner of the showcase’s organization adds it once, and one key
+admits every module of the repository; a release before that fails with the
+command that does it, and a rerun of the job publishes. See
 [The card and the gate](/card/#the-gate).
 
 Optionally, describe the module for its card on the showcase's site: the
@@ -78,8 +79,8 @@ one run. Copy it from the release tag, then run its script from the root of
 the repository:
 
 ```sh
-curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.2.3.tar.gz \
-  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.2.3/skills/vanity-action
+curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.3.0.tar.gz \
+  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.3.0/skills/vanity-action
 node ~/.claude/skills/vanity-action/scripts/connect.mjs --catalog-repository octolab/vanity --dry-run   # the plan
 node ~/.claude/skills/vanity-action/scripts/connect.mjs --catalog-repository octolab/vanity
 ```
@@ -96,13 +97,13 @@ script writes, each part between its markers:
 - the job `hub-check` in CI with the step `Check vanity`;
 - the hubs’ common block and the vanity block in `AGENTS.md`.
 
-It pins the action to the commit of the tag `v0.2.3`, with the version in a
+It pins the action to the commit of the tag `v0.3.0`, with the version in a
 comment. [Publish from a module](/publish/) shows every region.
 
 Before the tag, check what the card will say:
 
 ```sh
-npx --yes github:octomation/vanity-action#v0.2.3 check --tag v0.4.2 --packages all
+npx --yes github:octomation/vanity-action#v0.3.0 check --tag v0.4.2 --packages all
 ```
 
 ## 5. Push a signed tag

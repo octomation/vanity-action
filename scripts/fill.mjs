@@ -73,8 +73,8 @@ export function readLinks(paths) {
 
 // fill runs describe on the working copy at hub. opts: hub, catalog (the
 // showcase repository of the working copy), out (a directory for the
-// changed files; the working copy itself when empty), gate (the value of
-// PUB_VANITY, a JSON text), links, name, writtenBy, token.
+// changed files; the working copy itself when empty), links, name,
+// writtenBy, token.
 export async function fill(opts, deps = {}) {
   const showcase = readShowcaseDir(opts.hub)
   if (showcase.problem) throw new UsageError(`${opts.hub}: ${showcase.problem}`)
@@ -83,7 +83,7 @@ export async function fill(opts, deps = {}) {
   const gh = deps.sourceClient || client(opts.token)
   const written = []
   const out = await describe(
-    { catalog: opts.catalog, host: showcase.host, gate: opts.gate, links: opts.links, name: opts.name, writtenBy: opts.writtenBy, dryRun: false },
+    { catalog: opts.catalog, host: showcase.host, links: opts.links, name: opts.name, writtenBy: opts.writtenBy, dryRun: false },
     {
       ...deps,
       catalogClient: gh,

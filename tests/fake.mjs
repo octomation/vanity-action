@@ -93,6 +93,8 @@ export function entry(fields = {}) {
   }
 }
 
+// the line of ROOT_ENTRY in ownership.yml of the fake catalog
+export const ROOT_LINE = 'pkg: {"5000005": "octolab/pkg"}\n'
 export const ROOT_ENTRY = {
   schema: 1,
   name: 'pkg',
@@ -109,14 +111,16 @@ export const ROOT_ENTRY = {
 
 // FakeGitHub holds a source repository (metadata and release tags), a
 // catalog whose main is a list of snapshots, and the organization variables
-// the catalog sees: by default PUB_VANITY admits fixture from the source.
+// the catalog sees: by default PUB_VANITY admits the source repository.
 export class FakeGitHub {
   // files replaces the seeded entries with a whole catalog (path to string
   // or Buffer); source answers the requests of any repository but the
   // catalog, before the built-in source (the offline mode serves snapshots).
   // showcase is hugs.json of the catalog, written unless files holds one;
   // null: none. catalog names the catalog repository.
-  constructor({ metadata = {}, entries = [ROOT_ENTRY], registry = { fixture: SOURCE_ID }, files: seed = null, source = null, showcase = SHOWCASE, catalog = CATALOG } = {}) {
+  // ownership is ownership.yml of the catalog, written unless it is null or
+  // files seeds a whole catalog; by default the line of ROOT_ENTRY.
+  constructor({ metadata = {}, entries = [ROOT_ENTRY], registry = { [String(SOURCE_ID)]: SOURCE }, files: seed = null, source = null, showcase = SHOWCASE, catalog = CATALOG, ownership = ROOT_LINE } = {}) {
     this.source = source
     this.catalog = catalog
     this.metadata = {
@@ -143,6 +147,7 @@ export class FakeGitHub {
     this.modes = {} // path -> tree mode, e.g. 120000 for a symbolic link
     const files = {}
     if (showcase) files['hugs.json'] = `${JSON.stringify(showcase, null, 2)}\n`
+    if (ownership !== null && !seed) files['ownership.yml'] = ownership
     if (seed) Object.assign(files, seed)
     else for (const e of entries) files[`modules/${e.module}.json`] = format(e)
     this.push(files, 'seed', { type: 'User' })
@@ -164,10 +169,10 @@ export class FakeGitHub {
     return this.push({ ...this.head().files, [`modules/${e.module}.json`]: format(e) }, message, author)
   }
 
-  // admit adds a name to PUB_VANITY, for the source repository by default.
-  admit(name, id = SOURCE_ID) {
+  // admit adds a repository to PUB_VANITY, the source repository by default.
+  admit(id = SOURCE_ID, repository = SOURCE) {
     const v = this.variables.find((x) => x.name === 'PUB_VANITY')
-    v.value = JSON.stringify({ ...JSON.parse(v.value), [name]: id })
+    v.value = JSON.stringify({ ...JSON.parse(v.value), [String(id)]: repository })
   }
 
   // tagRelease points refs/tags/<tag> at a tag object named objectName
@@ -267,7 +272,8 @@ export class FakeGitHub {
         return t ? { object: { type: 'commit', sha: t } } : null
       }
       if (method === 'GET' && rest[0] === 'contents') {
-        const c = this.find(q.get('ref'))
+        // no ref: the default branch, as GitHub reads it
+        const c = q.get('ref') ? this.find(q.get('ref')) : this.head()
         const v = c?.files[rest.slice(1).join('/')]
         if (v === undefined) return null
         // above 1 MB GitHub returns no content

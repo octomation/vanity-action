@@ -5,7 +5,7 @@ import { test } from 'node:test'
 
 import { format } from '../scripts/entry.mjs'
 import { publish } from '../scripts/publish.mjs'
-import { CATALOG, FIXTURE_PACKAGES, FakeGitHub, MODULE, RELEASER, ROOT_ENTRY, SOURCE, SOURCE_ID, entry, git, makeRepo } from './fake.mjs'
+import { CATALOG, FIXTURE_PACKAGES, FakeGitHub, MODULE, RELEASER, ROOT_ENTRY, ROOT_LINE, SOURCE, entry, git, makeRepo } from './fake.mjs'
 
 const repo = makeRepo()
 const PATH = `modules/${MODULE}.json`
@@ -35,8 +35,10 @@ test('first publication writes the entry in one commit and tags it', async () =>
   assert.equal(gh.head().files['modules/go.octolab.org.json'], format(ROOT_ENTRY))
   assert.equal(
     gh.head().message,
-    `chore(fixture): publish v1.0.0\n\nSource: ${SOURCE}@${repo.sha} (v1.0.0)\nModule: ${MODULE}\nScope: all (${FIXTURE_PACKAGES.length} packages)\nCard: catalog/fixture/index.json\nHistory: history/fixture/v1.0.0.json\nWritten-by: octomation/vanity-action@v0.1.0`,
+    `chore(fixture): publish v1.0.0\n\nSource: ${SOURCE}@${repo.sha} (v1.0.0)\nModule: ${MODULE}\nScope: all (${FIXTURE_PACKAGES.length} packages)\nCard: catalog/fixture/index.json\nHistory: history/fixture/v1.0.0.json\nOwnership: fixture: claimed in ownership.yml for ${SOURCE} (repository 1000001)\nWritten-by: octomation/vanity-action@v0.1.0`,
   )
+  // the first publication claims the name in the same commit
+  assert.equal(gh.head().files['ownership.yml'], `fixture: {"1000001": "${SOURCE}"}\n${ROOT_LINE}`)
   assert.equal(gh.calls.graphql, 1)
 })
 
@@ -308,7 +310,7 @@ test('a module claimed by another repository or name is refused', async () => {
 test('the catalog invariants hold for the result', async () => {
   const taken = entry({ module: 'go.octolab.org/ecosystem/fixture', packages: [''] })
   await assert.rejects(setup({ entries: [ROOT_ENTRY, taken] }).run(), /name fixture is taken/)
-  assert.equal((await setup({ entries: [ROOT_ENTRY, taken], name: 'fixture-tool', registry: { 'fixture-tool': SOURCE_ID } }).run()).name, 'fixture-tool')
+  assert.equal((await setup({ entries: [ROOT_ENTRY, taken], name: 'fixture-tool' }).run()).name, 'fixture-tool')
   const overlap = entry({ module: 'go.octolab.org/toolset', name: 'toolset', packages: ['', '/fixture/cmd/tool'] })
   await assert.rejects(setup({ entries: [ROOT_ENTRY, overlap] }).run(), /go\.octolab\.org\/toolset\/fixture\/cmd\/tool is listed by both/)
   await assert.rejects(setup({ entries: [] }).run(), /root module is missing/)
@@ -425,7 +427,7 @@ test('repository metadata the entry rules refuse fails only a write', async () =
 })
 
 test('a name with segments publishes under a tag with segments', async () => {
-  const { gh, run } = setup({ name: 'ecosystem/fixture', registry: { 'ecosystem/fixture': SOURCE_ID } })
+  const { gh, run } = setup({ name: 'ecosystem/fixture' })
   const out = await run()
   assert.equal(out['catalog-tag'], 'ecosystem/fixture--v1.0.0')
   assert.equal(out['card-path'], 'catalog/ecosystem/fixture/index.json')

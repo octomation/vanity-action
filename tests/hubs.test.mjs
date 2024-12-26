@@ -15,7 +15,7 @@ import { historyOf } from '../scripts/history.mjs'
 import { link, linkHub, neighborsOf } from '../scripts/link.mjs'
 import { publish } from '../scripts/publish.mjs'
 import { vetFiles } from '../scripts/vet.mjs'
-import { CATALOG, FakeGitHub, MODULE, ROOT_ENTRY, SOURCE, makeRepo } from './fake.mjs'
+import { CATALOG, FakeGitHub, MODULE, ROOT_ENTRY, ROOT_LINE, SOURCE, makeRepo } from './fake.mjs'
 
 const bytes = (v) => Buffer.from(canonical(v))
 const CUE = await ensureCue()
@@ -184,7 +184,7 @@ test('publish lays the links into the card and the release note into its file of
   const card = JSON.parse(gh.head().files['catalog/fixture/index.json'])
   // the link to this showcase is dropped, the others are kept in their order
   assert.deepEqual(card.neighbors, [links[0], links[2]])
-  assert.deepEqual(notices, ['links[1]: the link to octolab/vanity itself; dropped'])
+  assert.deepEqual(notices, ['links[1]: the link to octolab/vanity itself; dropped', 'fixture: claimed in ownership.yml for octopot/fixture (repository 1000001)'])
   const h = JSON.parse(gh.head().files['history/fixture/v1.0.0.json'])
   assert.deepEqual(Object.keys(h), ['schema', 'type', 'profile', 'repository_id', 'tag', 'sha', 'published_at', 'listed_at', 'slogan', 'links', 'notes', 'written_by', 'module', 'main_packages'])
   assert.equal(h.type, 'vanity')
@@ -244,7 +244,7 @@ test('a version file never changes its repository_id', async () => {
   await publish(opts, { ...gh.clients(), warn: () => {} })
   const h = 'history/fixture/v1.0.0.json'
   gh.push({ ...gh.head().files, [h]: gh.head().files[h].replace('"repository_id": 1000001', '"repository_id": 7') }, 'another id')
-  await assert.rejects(publish(opts, { ...gh.clients(), warn: () => {} }), /belongs to repository 7, this release to 1000001/)
+  await assert.rejects(publish(opts, { ...gh.clients(), warn: () => {} }), /^Error: octolab\/vanity: history\/fixture\/v1\.0\.0\.json: repository 7 does not hold fixture; ownership\.yml gives it to octopot\/fixture \(1000001\)$/)
 })
 
 test('a card behind its entry: a repeat of its tag refreshes its file of history and leaves the card; without a card it refuses', async () => {
@@ -277,20 +277,20 @@ test('a card behind its entry: a repeat of its tag refreshes its file of history
   assert.equal(gh.head().oid, head)
 })
 
-test('a new version of a repository with another id is refused while the name holds versions of the old one', async () => {
+test('a new version of a repository with another id is refused: the line of the name is the old one\'s', async () => {
   const gh = new FakeGitHub()
   const repo = makeRepo({ edit: (dir) => writeFileSync(join(dir, 'marker_newid.go'), 'package fixture\n') })
   gh.tagRelease('v1.0.0', repo.sha)
   const opts = { workspace: repo.dir, sourceTag: 'v1.0.0', callerRepository: SOURCE, catalog: CATALOG, packages: 'auto', writtenBy: 'octomation/vanity-action@v0.2.0' }
   const deps = { ...gh.clients(), warn: () => {} }
   await publish(opts, deps)
-  // the repository is recreated under the same name, the gate moved to it
+  // the repository is recreated under the same name and admitted by its new id
   gh.metadata = { ...gh.metadata, id: 2000002 }
-  gh.admit('fixture', 2000002)
+  gh.admit(2000002)
   const next = makeRepo({ edit: (dir) => writeFileSync(join(dir, 'marker_newid2.go'), 'package fixture\n') })
   gh.tagRelease('v1.1.0', next.sha)
   const head = gh.head().oid
-  await assert.rejects(publish({ ...opts, workspace: next.dir, sourceTag: 'v1.1.0' }, deps), /history\/fixture\/v1\.0\.0\.json belongs to repository 1000001, this release to 2000002/)
+  await assert.rejects(publish({ ...opts, workspace: next.dir, sourceTag: 'v1.1.0' }, deps), /^Error: fixture is held by octopot\/fixture \(repository 1000001\) in ownership\.yml; choose another name, or a maintainer moves the line$/)
   assert.equal(gh.head().oid, head)
 })
 
@@ -318,6 +318,7 @@ function catalog() {
     ['catalog/x/index.json', bytes(card)],
     ['history/x/v1.1.0.json', bytes(historyOf(card, { listedAt: '2026-12-01T00:01:00Z' }))],
     ['history/x/v1.0.0.json', bytes(historyOf(older, {}))],
+    ['ownership.yml', Buffer.from(`${ROOT_LINE}x: {"7": "o/x"}\n`)],
   ])
 }
 const change = (files, path, fn) => {
@@ -370,29 +371,34 @@ test('the check of the showcase takes the files of history and refuses what brea
   assert.deepEqual(vet(change(base, 'catalog/x/index.json', (c) => ({ ...c, project: { ...c.project, kind: 'game' } }))), [])
 })
 
-test('the check of the showcase holds the cards and the files of the versions to PUB_VANITY', () => {
+test('the check of the showcase reads no gate: one module name, one line of ownership.yml, over the entries, the cards and the files of the versions', () => {
   const base = catalog()
-  assert.deepEqual(vet(base, { registry: { x: 7 } }), [])
-  assert.deepEqual(vet(base, { registry: { x: 8 } }), [
-    'catalog/x/index.json: repository_id is not the one PUB_VANITY admits for x',
-    'history/x/v1.0.0.json: repository_id is not the one PUB_VANITY admits for x',
-    'history/x/v1.1.0.json: repository_id is not the one PUB_VANITY admits for x',
-  ])
-  assert.deepEqual(vet(base, { registry: {} }), [
-    'catalog/x/index.json: a published record of x, which PUB_VANITY does not admit',
-    'history/x/v1.0.0.json: a published record of x, which PUB_VANITY does not admit',
-    'history/x/v1.1.0.json: a published record of x, which PUB_VANITY does not admit',
-  ])
-  // a derived record is describe's, from the repository's own id: neither a
-  // name out of the registry nor a name it admits for another id refuses it
-  const derived = change(change(change(base, 'catalog/x/index.json', (c) => ({ ...c, profile: 'derived' })), 'history/x/v1.1.0.json', (h) => ({ ...h, profile: 'derived' })), 'history/x/v1.0.0.json', (h) => ({ ...h, profile: 'derived' }))
-  assert.deepEqual(vet(derived, { registry: {} }), [])
-  assert.deepEqual(vet(derived, { registry: { x: 8 } }), [])
-  // a card of a newer contract escapes neither the admission nor, in the
-  // check of a showcase, a problem of its own
+  // published records pass with no admission to hold them to
+  assert.deepEqual(vet(base), [])
+  // every record of x carries the repository_id of the line of x
+  assert.deepEqual(vet(change(base, 'history/x/v1.0.0.json', (h) => ({ ...h, repository_id: 8 }))), ['history/x/v1.0.0.json: repository 8 does not hold x; ownership.yml gives it to o/x (7)'])
+  const card = change(change(change(base, 'catalog/x/index.json', (c) => ({ ...c, repository_id: 8 })), 'history/x/v1.0.0.json', (h) => ({ ...h, repository_id: 8 })), 'history/x/v1.1.0.json', (h) => ({ ...h, repository_id: 8 }))
+  assert.deepEqual(vet(card), ['catalog/x/index.json', 'history/x/v1.1.0.json', 'history/x/v1.0.0.json'].map((p) => `${p}: repository 8 does not hold x; ownership.yml gives it to o/x (7)`))
+  // a name with records and no line, an entry alone included
+  assert.deepEqual(vet(new Map([...base, ['ownership.yml', Buffer.from(ROOT_LINE)]])), ['x has records but no line in ownership.yml'])
+  assert.deepEqual(vet(new Map([...base, ['ownership.yml', Buffer.from('x: {"7": "o/x"}\n')]])), ['pkg has records but no line in ownership.yml'])
+  // a line without records is a reservation
+  assert.deepEqual(vet(new Map([...base, ['ownership.yml', Buffer.from(`${ROOT_LINE}reserved: {"9": "o/reserved"}\nx: {"7": "o/x"}\n`)]])), [])
+  // no file, or one that breaks its form
+  assert.deepEqual(vet(new Map([...base].filter(([p]) => p !== 'ownership.yml'))), ['ownership.yml is missing; every showcase holds its names in it'])
+  assert.deepEqual(vet(new Map([...base, ['ownership.yml', Buffer.from(`x: {"7": "o/x"}\n${ROOT_LINE}`)]])), ['ownership.yml:2: pkg is out of order; lines are sorted by name'])
+  assert.deepEqual(vet(new Map([...base, ['ownership.yml', Buffer.from(`${ROOT_LINE}x: 7\n`)]])), ['ownership.yml:2: expected <name>: {"<repository id>": "owner/repo"}'])
+  // the name x is one module's: a second module named x is refused
+  const twice = new Map(base)
+  twice.set('modules/go.octolab.org/x2.json', Buffer.from(format({ ...JSON.parse(base.get('modules/go.octolab.org/x.json')), module: 'go.octolab.org/x2', packages: [''] })))
+  assert.ok(vet(twice).includes('name x is taken by both go.octolab.org/x and go.octolab.org/x2'), vet(twice).join('\n'))
+  // a card of x in the folder of another name is refused
+  const moved = new Map(base)
+  moved.set('catalog/y/index.json', base.get('catalog/x/index.json'))
+  assert.ok(vet(moved).some((l) => l.startsWith('catalog/y/index.json: the card of "x" in the folder of y')), vet(moved).join('\n'))
+  // a card of a newer contract is kept as it is, and named in the check of a showcase
   const newer = change(base, 'catalog/x/index.json', (c) => ({ ...c, schema: 2, repository_id: 9 }))
   assert.deepEqual(vet(newer), [])
-  assert.deepEqual(vet(newer, { registry: { x: 7 } }), ['catalog/x/index.json: repository_id is not the one PUB_VANITY admits for x'])
   assert.deepEqual(vet(newer, { newer: 'problem' }), ["catalog/x/index.json: schema 2, not the contract 1 this vet reads; move the showcase's check to a version of the action that writes it"])
 })
 
@@ -404,9 +410,13 @@ test('the check of the showcase names a file under catalog/ or history/ that is 
 
 test('a revoked module keeps its entry and has neither card nor history', () => {
   const mark = { schema: 1, name: 'x', module: 'go.octolab.org/x', repository_id: 7, reason: 'Abandoned', revoked_at: '2026-12-06T00:00:00Z' }
-  const revoked = new Map([...catalog()].filter(([p]) => p.startsWith('modules/')))
+  const revoked = new Map([...catalog()].filter(([p]) => p.startsWith('modules/') || p === 'ownership.yml'))
   revoked.set('revoked/x.json', bytes(mark))
   assert.deepEqual(vet(revoked), [])
+  // a revocation does not free the name: its line stays, and the mark
+  // carries its id
+  assert.deepEqual(vet(new Map([...revoked, ['ownership.yml', Buffer.from(ROOT_LINE)]])), ['x has records but no line in ownership.yml'])
+  assert.deepEqual(vet(new Map([...revoked, ['revoked/x.json', bytes({ ...mark, repository_id: 8 })]])), ['revoked/x.json: repository 8 does not hold x; ownership.yml gives it to o/x (7)'])
   assert.deepEqual(vet(new Map([...catalog(), ['revoked/x.json', bytes(mark)]])), ['revoked/x.json: x is revoked and still has its card catalog/x/index.json'])
   assert.deepEqual(vet(new Map([...revoked, ['revoked/x.json', bytes({ ...mark, module: 'go.octolab.org/y' })]])), ['revoked/x.json: no entry modules/go.octolab.org/y.json; a revoked module keeps its entry'])
   assert.notDeepEqual(vet(new Map([...revoked, ['revoked/x.json', bytes({ ...mark, reason: '' })]])), [], 'a mark without a reason')

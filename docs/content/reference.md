@@ -6,7 +6,7 @@ description: Every input and output of the action, the three commands check, lin
 # Inputs and outputs
 
 ```yaml
-- uses: octomation/vanity-action@v0.2.3
+- uses: octomation/vanity-action@v0.3.0
   with:
     command: publish
     tag: ${{ needs.tag.outputs.tag }}
@@ -95,12 +95,24 @@ The decisions of `publish`:
   `links`) are not in it;
 - one line per problem, `<name>: <field>: warning <code>` or
   `<name>: <field>: form error <code>`;
-- the admission, or `admission: not checked: no token of the catalog`.
+- the admission, or `admission: not checked: no token of the catalog`;
+- whose the name is in [`ownership.yml`](/card/#ownershipyml) of the
+  showcase: `ownership: <name>: yours`, or `ownership: <name>: free,
+  claimed by the first publication; a maintainer can reserve it now`, or,
+  without a showcase named, `ownership.yml is not checked: no
+  catalog-repository`. The
+  file is read without a token from a public showcase, else through the
+  API with the token there is; a file that can’t be read is the warning
+  `not checked: ownership.yml of <showcase> is not readable`, and a
+  readable showcase without it the warning `<showcase>: ownership.yml is
+  missing; every showcase holds its names in it`.
 
 It refuses on a form error, after counting the topics; on a tag that is
 not `vX.Y.Z`, is a prerelease or breaks the major version rule; on a module
 path that is not a Go module path with a host; and, with the catalog token,
-on a name `PUB_VANITY` doesn’t admit. `check` takes the host of `go.mod` as
+on a repository `PUB_VANITY` doesn’t admit; and on a name another
+repository’s line holds, `<name>: held by <owner/repo> (repository <id>)`,
+or an `ownership.yml` that breaks its form. `check` takes the host of `go.mod` as
 it is: `publish` holds it to the site of the showcase. Warnings refuse
 nothing.
 
@@ -148,8 +160,8 @@ On the command line only, for the owner of a showcase: `vanity-action vet
 default. It reads `hugs.json`, refuses a showcase that still has `cards/`,
 checks every record against the definition of its place in the contract,
 the bytes and the pictures, the invariants of the entries and the agreement
-of the entries, cards and version files, and, with `PUB_VANITY` in the
-environment, the admission of the published records. It names a card of a
+of the entries, cards and version files, and `ownership.yml`, which holds
+one module name to one `repository_id`; it reads no gate. It names a card of a
 newer contract than the one it reads and a file under `catalog/` or
 `history/` that is no record. It prints one line per
 problem and exits 1, or `OK <N> records`; a card whose version has no file
@@ -170,7 +182,7 @@ Use the outputs in a later step:
 ```yaml
 - name: Publish the module to the showcase
   id: vanity
-  uses: octomation/vanity-action@v0.2.3
+  uses: octomation/vanity-action@v0.3.0
   with:
     command: publish
     tag: ${{ needs.tag.outputs.tag }}
@@ -185,7 +197,17 @@ Use the outputs in a later step:
 
 ## The step summary
 
-Every run that succeeds writes one table to the step summary:
+Every warning of the run comes first, under `### Needs attention`, one
+bullet each, a command the owner runs in a code span; the block is there
+whenever the run warned, also when the step fails or has no table:
+
+```markdown
+### Needs attention
+
+- **PUB_VANITY**: octolab/vanity admits octopot/indexit by its id, but the value of its key in PUB_VANITY does not name octopot/indexit; the owner may bring it up to date: `id="$(gh api repos/octopot/indexit -q .id)" && …`
+```
+
+Then every run that succeeds writes one table:
 
 | Module | Decision | Scope | Packages | Catalog tag |
 |:--|:--|:--|--:|:--|
@@ -194,6 +216,17 @@ Every run that succeeds writes one table to the step summary:
 A dry run says `publish (dry run)`. A publication adds a line below it: how
 many modules of the showcase publish themselves, and which are still seeds;
 and one more with the card it writes, `Card: catalog/indexit/index.json`.
+
+## Where warnings show
+
+A warning asks the owner or a maintainer to do something; a notice only
+informs. Each warning is an annotation titled by its topic: `PUB_VANITY`
+for the gate, `Vanity` for the rest. Annotations stand on the page of the
+run, above the logs, and the warnings again in the `Needs attention` block
+of the step summary. An agent reads them without the logs:
+`gh run view <run-id>` lists the annotations of a run, and
+`gh api repos/<owner>/<repo>/check-runs/<check-run-id>/annotations`
+returns them as JSON.
 
 ## Exit codes
 

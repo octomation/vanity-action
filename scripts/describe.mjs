@@ -7,7 +7,11 @@
 // old derived one, with the neighbours the links files of the other channels
 // give, and the files of history of the versions the catalog already held.
 // A published card is never touched: the catalog does not follow the
-// repositories, a publisher publishes again. One failing module does
+// repositories, a publisher publishes again. A module whose name has no
+// line in ownership.yml gets one, for the repository of its card; a line
+// of another repository fails the module. A showcase without the file gets
+// one, seeded from its records first; a name left without a line is named
+// as a warning, which vet refuses. One failing module does
 // not stop the others; the catalog with every change passes vet before
 // anything is written.
 
@@ -17,10 +21,54 @@ import { historyOf, historyPath, HISTORY } from './history.mjs'
 import { neighborsOf } from './link.mjs'
 import { ensureCue } from './cue.mjs'
 import { vetFiles } from './vet.mjs'
-import { MODULES, parseEntry } from './entry.mjs'
-import { registryOf } from './gate.mjs'
+import { isName, MODULES, parseEntry } from './entry.mjs'
+import { claim, FILE as OWNERSHIP, formatOwnership, heldBy, noLine, OwnershipError, readOwnership } from './ownership.mjs'
 import { RefusedError, UsageError } from './go.mjs'
-import { apiSnapshot, cloneArtifact, releaseOf, repositoryById } from './snapshot.mjs'
+import { annotation, printWarning, TOPIC } from './log.mjs'
+import { apiSnapshot, cloneArtifact, releaseOf, repositoryById, repositoryByName } from './snapshot.mjs'
+
+// seedOwnership gives the lines the records of a showcase without
+// ownership.yml hold: the repository_id of each card, file of a version and
+// mark, labelled by the card's repository, else by the repository the
+// entry names. A name whose records name two repositories refuses: a
+// maintainer decides whose it is. A name whose records carry no id (an
+// entry alone) gets no line here; describing it claims one.
+export function seedOwnership(files) {
+  const ids = new Map()
+  const labels = new Map()
+  const add = (name, id) => {
+    if (!Number.isSafeInteger(id) || id <= 0) return
+    if (!ids.has(name)) ids.set(name, new Set())
+    ids.get(name).add(id)
+  }
+  const read = (bytes) => {
+    try {
+      const v = JSON.parse(Buffer.from(bytes).toString('utf8'))
+      return v && typeof v === 'object' && !Array.isArray(v) ? v : null
+    } catch {
+      return null
+    }
+  }
+  for (const [path, bytes] of files) {
+    const v = read(bytes)
+    if (!v) continue
+    if (path.startsWith(`${MODULES}/`)) {
+      const label = /^https:\/\/github\.com\/([^/]+\/[^/]+)$/.exec(v.repository ?? '')?.[1]
+      if (typeof v.name === 'string' && label && !labels.has(v.name)) labels.set(v.name, label)
+      continue
+    }
+    const m = /^catalog\/(.+)\/index\.json$/.exec(path) || /^history\/(.+)\/v[0-9]+\.[0-9]+\.[0-9]+\.json$/.exec(path) || /^revoked\/(.+)\.json$/.exec(path)
+    if (!m) continue
+    add(m[1], v.repository_id)
+    if (path.startsWith('catalog/') && typeof v.repository === 'string') labels.set(m[1], v.repository)
+  }
+  const out = new Map()
+  for (const [name, set] of ids) {
+    if (set.size > 1) throw new OwnershipError(`${OWNERSHIP} is missing, and the records of ${name} name the repositories ${[...set].join(', ')}: a maintainer writes the line of ${name}`)
+    if (labels.has(name) && isName(name)) out.set(name, { id: String([...set][0]), label: labels.get(name) })
+  }
+  return out
+}
 
 // cardsByModule indexes the cards of the catalog by their module.
 function cardsByModule(files) {
@@ -54,8 +102,8 @@ export function linksFor(files, id, repository) {
 }
 
 // describe runs over the catalog. opts: catalog (the showcase repository,
-// owner/name), host (of its site), gate (the value of PUB_VANITY), links
-// (the links files of the neighbours), name (one module, optional),
+// owner/name), host (of its site), links (the links files of the
+// neighbours), name (one module, optional),
 // writtenBy, dryRun. deps: state() for the files of
 // the catalog ({ oid, files }), commit(changes, message) that writes the
 // changes, the source client that reads GitHub, artifact(repository, ref,
@@ -63,20 +111,25 @@ export function linksFor(files, id, repository) {
 // held ([{ tag, commit, listed_at? }]), cue, vet, log, warn.
 export async function describe(opts, deps = {}) {
   const log = deps.log || console.log
-  const esc = (m) => String(m).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
-  const warn = deps.warn || ((m) => log(`::warning title=Vanity::${esc(m)}`))
-  const error = deps.error || ((m) => log(`::error title=Vanity::${esc(m)}`))
+  const warn = deps.warn || printWarning(log)
+  const error = deps.error || ((m) => log(annotation('error', m, TOPIC)))
   const src = deps.sourceClient || deps.catalogClient
   const artifact = deps.artifact || cloneArtifact
   const catalog = opts.catalog
   if (!catalog || !/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(catalog)) throw new UsageError(`catalog-repository ${catalog} is not owner/name`)
-  if (opts.gate === undefined || opts.gate === null || opts.gate === '') throw new UsageError('describe needs the gate: the value of PUB_VANITY')
-  const parsed = typeof opts.gate === 'string' ? registryOf(opts.gate) : { registry: opts.gate }
-  if (parsed.error) throw new UsageError(`gate: ${parsed.error}`)
-  const gate = parsed.registry
   if (typeof deps.state !== 'function' || typeof deps.commit !== 'function') throw new UsageError('describe needs the catalog: state() and commit(), as the local run gives them')
 
   const state = await deps.state()
+  // the names the showcase holds: a broken file stops describe before
+  // anything is decided; a missing one is seeded from the records
+  const ownedBefore = state.files.get(OWNERSHIP) ?? null
+  let owners
+  try {
+    owners = ownedBefore === null ? seedOwnership(state.files) : readOwnership(ownedBefore, { isName })
+  } catch (err) {
+    if (err instanceof OwnershipError) throw new RefusedError(`${err.message}; nothing is written`)
+    throw err
+  }
   const cards = cardsByModule(state.files)
   const entries = []
   const unreadable = []
@@ -143,14 +196,19 @@ export async function describe(opts, deps = {}) {
         }
         return wrote
       }
-      const result = await one(entry, held, { gate, src, artifact, warn, writtenBy: opts.writtenBy, links: opts.links, catalog, cue: deps.cue })
+      const result = await one(entry, held, { src, artifact, warn, writtenBy: opts.writtenBy, links: opts.links, catalog, cue: deps.cue })
       if (result.kept) {
         // a published card stays as it is; its missing files of
-        // history are written all the same
+        // history are written all the same, and so is the line of its
+        // name when there is none, for the repository of the card
+        const label = /^https:\/\/github\.com\/([^/]+\/[^/]+)$/.exec(entry.repository)?.[1]
+        const c = owners.has(entry.name) || !label ? null : claim(owners, entry.name, result.kept.repository_id, label)
+        if (c) owners = c.entries
         const wrote = result.kept.tag ? await fillHistory(entry, result.kept, true) : false
-        if (wrote) described.push(entry.name)
+        if (wrote || c) described.push(entry.name)
         else skipped.push(`${entry.name}: ${result.skip}`)
         log(`${entry.name}: kept, ${result.skip}${wrote ? '; its missing files of history written' : ''}`)
+        if (c) log(c.notice)
         continue
       }
       if (result.remove) {
@@ -172,10 +230,16 @@ export async function describe(opts, deps = {}) {
         log(`${entry.name}: skipped, ${result.skip}`)
         continue
       }
+      // the name is the repository's by ownership.yml: a line of another
+      // repository fails the module, no line is claimed, a stale label is
+      // rewritten
+      const owned = claim(owners, entry.name, result.card.repository_id, result.repository)
+      if (owned.status === 'held') throw new RefusedError(heldBy(entry.name, owned.entry))
       const path = cardPath(entry.name)
       const bytes = Buffer.from(canonical(result.card))
       const before = files.get(path)
-      let changed = false
+      let changed = owned.status !== 'yours'
+      owners = owned.entries
       if (held && held.path !== path) {
         // a renamed entry: the card and its picture leave the old directory
         for (const p of [held.path, held.path.replace(/index\.json$/, 'thumb.png')]) {
@@ -206,6 +270,7 @@ export async function describe(opts, deps = {}) {
       if (result.card.tag && (await fillHistory(entry, result.card, false))) changed = true
       if (changed) described.push(entry.name)
       log(`${entry.name}: case ${result.case}, ${result.card.profile}${result.card.tag ? ` ${result.card.tag}` : ', no version'}${changed ? '' : ', unchanged'}`)
+      if (owned.notice) log(owned.notice)
     } catch (err) {
       if (err instanceof UsageError) throw err
       failed.push(`${entry.name}: ${err.message}`)
@@ -215,6 +280,11 @@ export async function describe(opts, deps = {}) {
 
   const out = { decision: 'describe', changed: false, 'catalog-commit': '', described: described.join(','), skipped: skipped.join('\n'), failed: failed.join('\n') }
   log(`described ${described.length}, unchanged ${entries.length - described.length - skipped.length - failed.length}, skipped ${skipped.length}, failed ${failed.length}`)
+  const ownership = Buffer.from(formatOwnership(owners))
+  if (!ownedBefore || !Buffer.from(ownedBefore).equals(ownership)) {
+    files.set(OWNERSHIP, ownership)
+    changes.push({ path: OWNERSHIP, bytes: ownership })
+  }
   if (!changes.length) return out
 
   // the check of the working copy, before anything is written: a refusal
@@ -222,7 +292,13 @@ export async function describe(opts, deps = {}) {
   const cue = deps.cue || (await ensureCue())
   // a card of a newer contract is kept as it is and not checked against the
   // contract this action knows (case 2), nor are its version files
-  const problems = vetFiles(cue, files, { host: opts.host, ...(deps.vetCatalog ? { vetCatalog: deps.vetCatalog } : {}) })
+  const all = vetFiles(cue, files, { host: opts.host, ...(deps.vetCatalog ? { vetCatalog: deps.vetCatalog } : {}) })
+  // a name describe left without a line (a private module, a revoked one,
+  // a module that failed) blocks the check of the showcase, not describe:
+  // it is named, and a maintainer adds its line
+  const unlined = all.filter((p) => p.endsWith(noLine('')))
+  for (const p of unlined) warn(`${p}; the check of the showcase refuses it until a maintainer adds the line`)
+  const problems = all.filter((p) => !unlined.includes(p))
   if (problems.length) throw new RefusedError(`the catalog with these cards does not pass vet; nothing is written:\n${problems.join('\n')}`)
   if (opts.dryRun) {
     for (const c of changes) log(`would ${c.delete ? 'delete' : 'write'} ${c.path}`)
@@ -261,8 +337,12 @@ export function transition({ previous, version, snapshot, name, module, mains = 
 // gone explains a repository the token of the catalog does not see: deleted,
 // or closed (a private repository answers 404 to GITHUB_TOKEN of the catalog).
 // It names the module, never the id: the id may be one of a private
-// repository, from PUB_VANITY, and the log of a public hub is public.
-const gone = (name) => `the repository of ${name} (by its repository_id) is not found: deleted, or private and invisible to the catalog's token; the card stays until the next publish removes it (a private module) or rewrites it (a repository recreated under the same name, once PUB_VANITY admits the new id), or a maintainer removes the card`
+// repository, and the log of a public hub is public.
+const gone = (name) => `the repository of ${name} (by its repository_id) is not found: deleted, or private and invisible to the catalog's token; the card stays until the next publish removes it (a private module) or rewrites it, or a maintainer removes the card`
+
+// unnamed explains an entry whose repository the token does not see: the
+// entry is public in the catalog, so its repository may be named.
+const unnamed = (entry) => `${entry.repository}, the repository of the entry of ${entry.name}, is not found: deleted, or private and invisible to the token; no card is written`
 
 // byId reads a repository by its id; an error names the module and the
 // status, never the path: the id may be one of a private repository.
@@ -274,7 +354,18 @@ async function byId(rest, id, name) {
   }
 }
 
-async function one(entry, held, { gate, src, artifact, warn, writtenBy, links, catalog, cue }) {
+// byEntry reads the repository an entry names, https://github.com/owner/name.
+async function byEntry(rest, entry) {
+  const name = /^https:\/\/github\.com\/([^/]+\/[^/]+)$/.exec(entry.repository)?.[1]
+  if (!name) throw new RefusedError(`${entry.name}: the entry names ${entry.repository}, not a repository on github.com`)
+  try {
+    return await repositoryByName(rest, name)
+  } catch (err) {
+    throw new RefusedError(`${entry.repository}, the repository of the entry of ${entry.name}, could not be read: ${err.status ? `HTTP ${err.status}` : 'no answer'}`)
+  }
+}
+
+async function one(entry, held, { src, artifact, warn, writtenBy, links, catalog, cue }) {
   if (entry.visibility !== 'public') {
     // a published card is the publisher's even here: publish of the
     // private module or revoke takes it away, describe keeps it
@@ -294,15 +385,19 @@ async function one(entry, held, { gate, src, artifact, warn, writtenBy, links, c
     return { kept: previous, skip: 'a published card: describe leaves it to its publisher' }
   }
 
-  // a card whose name the gate admits for another repository_id stays: the
-  // gate of the hub refuses a card whose id is not PUB_VANITY[name], and the
-  // next publish rewrites it. A derived card whose name is
-  // not in the gate is described by its own id
-  if (previous && Object.hasOwn(gate, entry.name) && gate[entry.name] !== previous.repository_id) return { skip: `${entry.name} is no longer admitted for repository ${previous.repository_id}; the card stays as it is` }
-  const id = previous?.repository_id ?? gate[entry.name]
-  if (!Number.isSafeInteger(id)) return { skip: 'no repository_id in gate: describe finds a repository by its id, never by name' }
-  const repo = await byId(src.rest, id, entry.name)
-  if (!repo) throw new RefusedError(gone(entry.name))
+  // the repository of the module: a derived card's by its repository_id,
+  // which a rename or a transfer keeps; a module with no card yet by the
+  // repository its entry names, which GitHub answers with its id even after
+  // a rename. The gate is not read: it admits publishers, and describe
+  // publishes nothing of theirs
+  let repo
+  if (Number.isSafeInteger(previous?.repository_id)) {
+    repo = await byId(src.rest, previous.repository_id, entry.name)
+    if (!repo) throw new RefusedError(gone(entry.name))
+  } else {
+    repo = await byEntry(src.rest, entry)
+    if (!repo) throw new RefusedError(unnamed(entry))
+  }
   if (repo.private) return previous ? { remove: `${repo.full_name} is private now: a card is public; the card is removed` } : { skip: `${repo.full_name} is private: a card is public, this module gets none` }
   const tag = entry.version
   let release = null
@@ -327,7 +422,7 @@ async function one(entry, held, { gate, src, artifact, warn, writtenBy, links, c
   }
   report(entry.name, t.diagnostics, warn)
   renamed(entry, repo, warn)
-  return { case: 3, card: t.record, thumb: t.record.thumb ? snapshot.thumb : null }
+  return { case: 3, card: t.record, thumb: t.record.thumb ? snapshot.thumb : null, repository: repo.full_name }
 }
 
 // olderVersion builds the derived file of history of a version older than

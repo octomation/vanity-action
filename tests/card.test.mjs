@@ -1,8 +1,9 @@
-// The gate and the card of a publication: PUB_VANITY admits the module
-// before anything is written, and the release writes the module's card
+// The gate and the card of a publication: PUB_VANITY admits the repository
+// by its id before anything is written, and the release writes the module's card
 // catalog/<name>/index.json, with its picture, in the commit of its entry.
 
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -10,9 +11,10 @@ import { test } from 'node:test'
 import { canonical, card as cardOf } from '../scripts/card.mjs'
 import { ensureCue } from '../scripts/cue.mjs'
 import { vet } from '../scripts/schema.mjs'
-import { decide, registration, registryOf } from '../scripts/gate.mjs'
+import { decide, gateOf, MERGE, registration, removal, UNMERGE } from '../scripts/gate.mjs'
+import { UNMERGE as SKILL_UNMERGE } from '../skills/vanity-action/scripts/revoke.mjs'
 import { publish } from '../scripts/publish.mjs'
-import { CATALOG, DESCRIPTION, FakeGitHub, HOMEPAGE, MODULE, SOURCE, SOURCE_ID, entry, makeRepo, png } from './fake.mjs'
+import { CATALOG, DESCRIPTION, FakeGitHub, HOMEPAGE, MODULE, ROOT_LINE, SOURCE, SOURCE_ID, entry, makeRepo, png } from './fake.mjs'
 
 const CARD = 'catalog/fixture/index.json'
 const PICTURE = 'catalog/fixture/thumb.png'
@@ -110,8 +112,10 @@ test('the card comes with the entry, in the same commit, in canonical bytes', as
   assert.match(head.files[CARD], /"emoji": "\\ud83e\\uddea"/)
   assert.ok(png().equals(head.files[PICTURE]))
   assert.match(head.message, /^Card: catalog\/fixture\/index\.json with catalog\/fixture\/thumb\.png$/m)
-  // the only warning: no links of the neighbours were given
-  assert.deepEqual(warnings, ['links: none given; the card has no neighbors'])
+  // the only warning: no links of the neighbours were given; the notice
+  // says the name is claimed, in the same commit
+  assert.deepEqual(warnings, ['links: none given; the card has no neighbors', `notice: fixture: claimed in ownership.yml for ${SOURCE} (repository 1000001)`])
+  assert.equal(head.files['ownership.yml'], `fixture: {"1000001": "${SOURCE}"}\n${ROOT_LINE}`)
 })
 
 test('a tag without a GitHub release publishes the card with the release fields null and a warning', async () => {
@@ -241,13 +245,14 @@ test('a dry run is gated and checks the card without writing', async () => {
   assert.equal(out['card-path'], CARD)
   assert.equal(gh.calls.graphql, 0)
   gh.variables = [{ name: 'PUB_VANITY', value: '{}' }]
-  await assert.rejects(run(release(png(), 'b'), 'v1.0.1'), /does not admit fixture/)
+  await assert.rejects(run(release(png(), 'b'), 'v1.0.1'), /does not admit octopot\/fixture \(repository 1000001\)/)
 })
 
 test('the gate refuses before anything is written, with the command that admits', async () => {
   const cases = [
-    [{}, /octolab\/vanity does not admit fixture from octopot\/fixture\. The owner admits it: id="\$\(gh api repos\/octopot\/fixture -q \.id\)" && v="\$\(gh variable get PUB_VANITY --org octolab\)" && .*--repos vanity .*\. Then run the job again\.$/],
-    [{ fixture: 7 }, /admits fixture for another repository, not octopot\/fixture; set the name input/],
+    [{}, /octolab\/vanity does not admit octopot\/fixture \(repository 1000001\)\. The owner admits it: id="\$\(gh api repos\/octopot\/fixture -q \.id\)" && v="\$\(gh variable get PUB_VANITY --org octolab\)" && .*gh api -X PATCH orgs\/octolab\/actions\/variables\/PUB_VANITY .*'\.\[\$id\] != null'\. Then run the job again\.$/],
+    // another repository's key admits that repository, not this one
+    [{ 7: 'octopot/other' }, /octolab\/vanity does not admit octopot\/fixture \(repository 1000001\)\. The owner admits it: /],
   ]
   for (const [registry, message] of cases) {
     const { gh, run } = setup({ registry })
@@ -258,9 +263,12 @@ test('the gate refuses before anything is written, with the command that admits'
     assert.deepEqual(gh.tags, {})
   }
   const variables = [
-    [[], /has no PUB_VANITY shared with it, so it admits no module\. The owner of octolab creates it with the first module: .*v='\{\}'/],
-    [[{ name: 'PUB_VANITY', value: '[1]' }], /PUB_VANITY is not a JSON object of module name to repository id; the owner fixes the variable/],
-    [[{ name: 'PUB_VANITY', value: '{"fixture":' }], /PUB_VANITY is not valid JSON; the owner fixes the variable/],
+    [[], /has no PUB_VANITY shared with it, so it admits no repository\. The owner of octolab creates it with the first repository: .*jq -cn --arg id "\$id" --arg r octopot\/fixture '\{\(\$id\): \$r\}'.*gh api -X POST orgs\/octolab\/actions\/variables /],
+    [[{ name: 'PUB_VANITY', value: '[1]' }], /PUB_VANITY is not a JSON object; the gate is \{"<repository id>": "owner\/repo"\}; the owner fixes the variable/],
+    [[{ name: 'PUB_VANITY', value: '{"fixture":' }], /PUB_VANITY is not valid JSON; the gate is \{"<repository id>": "owner\/repo"\}; the owner fixes the variable/],
+    // the earlier form, module name to id, even with this repository's id: a fixed refusal
+    [[{ name: 'PUB_VANITY', value: '{"fixture":1000001}' }], /^octolab\/vanity: PUB_VANITY: a key is not a repository id; the gate is \{"<repository id>": "owner\/repo"\}; the owner fixes the variable$/m],
+    [[{ name: 'PUB_VANITY', value: '{"1000001":1000001}' }], /PUB_VANITY: a value is not an owner\/repo string; the gate is /],
     [null, /the organization variables are not readable \(404\); install the App on it/],
     [Object.assign(new Error('Resource not accessible by integration'), { status: 403 }), /cannot read the organization variables shared with it \(403\); grant the App the repository permission Variables: read and mint the token without permission-\* inputs/],
     [Object.assign(new Error('boom'), { status: 502 }), /the organization variables could not be read \(502\); run the job again/],
@@ -268,9 +276,58 @@ test('the gate refuses before anything is written, with the command that admits'
   for (const [value, message] of variables) {
     const { gh, run } = setup()
     gh.variables = value
-    await assert.rejects(run(release(null), 'v1.0.0'), message)
+    await assert.rejects(run(release(null), 'v1.0.0'), (err) => {
+      assert.match(err.message, message)
+      // fixed messages: no key or value of the gate in the log
+      assert.ok(!/"fixture"|1000001\}/.test(err.message), err.message)
+      return true
+    })
     assert.equal(gh.calls.graphql, 0)
   }
+})
+
+test('the gate admits by the id alone: a value that does not name the caller is a warning to the owner, never a refusal', async () => {
+  const { gh, run, warnings } = setup({ registry: { 1000001: 'octopot/old-name' } })
+  assert.equal((await run(release(null), 'v1.0.0')).decision, 'publish')
+  assert.ok(gh.tags['fixture--v1.0.0'])
+  assert.ok(!warnings.some((w) => w.startsWith('notice: ') && w.includes('PUB_VANITY')), 'a warning, not a notice')
+  const notice = warnings.find((w) => w.includes('PUB_VANITY'))
+  assert.match(notice, /^octolab\/vanity admits octopot\/fixture by its id, but the value of its key in PUB_VANITY does not name octopot\/fixture; the owner may bring it up to date: id=/)
+  assert.ok(!notice.includes('old-name'), notice)
+  // the case of the value is not a mismatch
+  const same = setup({ registry: { 1000001: 'OctoPot/Fixture' } })
+  await same.run(release(null), 'v1.0.0')
+  assert.ok(!same.warnings.some((w) => w.includes('PUB_VANITY')), same.warnings.join('\n'))
+})
+
+test('one key admits every module of its repository', async () => {
+  const { gh, run } = setup()
+  await run(release(null), 'v1.0.0')
+  // a second module of the same repository, under its own name: the same key admits it
+  const two = makeRepo({ edit: (dir) => writeFileSync(join(dir, 'go.mod'), 'module go.octolab.org/toolset/fixture-two\n\ngo 1.22\n') })
+  const out = await run(two, 'v1.1.0', { name: 'fixture-two' })
+  assert.equal(out.decision, 'publish')
+  assert.ok(gh.head().files['modules/go.octolab.org/toolset/fixture-two.json'])
+  assert.ok(gh.head().files['catalog/fixture-two/index.json'])
+  assert.ok(gh.head().files[CARD])
+  assert.deepEqual(JSON.parse(gh.variables[0].value), { 1000001: SOURCE })
+})
+
+test('an admitted repository cannot take a module or a name the catalog holds for another repository', async () => {
+  // octopot/owner (repository 7) holds the module and the name fixture;
+  // octopot/fixture is admitted with its own key
+  const held = { ...entry(), repository: 'https://github.com/octopot/owner', version: 'v1.0.0' }
+  const { gh, run } = setup()
+  gh.pushEntry(held)
+  await assert.rejects(run(release(null), 'v1.1.0'), /go\.octolab\.org\/toolset\/fixture is claimed by https:\/\/github\.com\/octopot\/owner; a maintainer moves it/)
+  // another module of octopot/owner under the name fixture: the catalog
+  // holds the name for that module
+  const other = setup()
+  other.gh.pushEntry({ ...held, module: 'go.octolab.org/toolset/owned' })
+  const head = other.gh.head().oid
+  await assert.rejects(other.run(release(null), 'v1.0.0'), /name fixture is taken by both go\.octolab\.org\/toolset\/(fixture and go\.octolab\.org\/toolset\/owned|owned and go\.octolab\.org\/toolset\/fixture)/)
+  assert.equal(other.gh.head().oid, head)
+  assert.deepEqual(other.gh.tags, {})
 })
 
 test('the gate reads past the first page of variables', async () => {
@@ -296,25 +353,145 @@ test('the card of a name is its own directory, not a nested name\'s', async () =
 
 // --- units ---------------------------------------------------------------------------
 
-test('registryOf and decide', () => {
-  assert.deepEqual(registryOf('{"a":1,"b/c":2}'), { registry: { a: 1, 'b/c': 2 } })
-  assert.match(registryOf('{"a":0}').error, /not a repository id/)
-  assert.match(registryOf('{"a":"1"}').error, /not a repository id/)
-  assert.match(registryOf('null').error, /not a JSON object/)
-  assert.deepEqual(decide({ a: 1 }, { name: 'a', repositoryId: 1 }), { admitted: true })
-  assert.deepEqual(decide({ a: 1 }, { name: 'a', repositoryId: 2 }), { admitted: false, why: 'taken' })
-  assert.deepEqual(decide({ a: 1 }, { name: 'constructor', repositoryId: 1 }), { admitted: false, why: 'unknown' })
+test('gateOf and decide', () => {
+  assert.deepEqual(gateOf('{"1":"a/b","22":"c/d.e"}'), { gate: { 1: 'a/b', 22: 'c/d.e' } })
+  for (const v of ['{"a":1}', '{"b/c":2}', '{"01":"a/b"}', '{"0":"a/b"}', '{"99999999999999999999":"a/b"}']) assert.match(gateOf(v).error, /^PUB_VANITY: a key is not a repository id; the gate is /, v)
+  for (const v of ['{"1":1}', '{"1":"a"}', '{"1":"a/b/c"}', '{"1":null}']) assert.match(gateOf(v).error, /^PUB_VANITY: a value is not an owner\/repo string; the gate is /, v)
+  assert.match(gateOf('null').error, /not a JSON object/)
+  assert.match(gateOf('[]').error, /not a JSON object/)
+  assert.deepEqual(decide({ 1: 'a/b' }, { repositoryId: 1, repository: 'a/b' }), { admitted: true, stale: false })
+  assert.deepEqual(decide({ 1: 'a/b' }, { repositoryId: 1, repository: 'A/B' }), { admitted: true, stale: false })
+  assert.deepEqual(decide({ 1: 'a/b' }, { repositoryId: 1, repository: 'a/c' }), { admitted: true, stale: true })
+  assert.deepEqual(decide({ 1: 'a/b' }, { repositoryId: 2, repository: 'a/b' }), { admitted: false, stale: false })
+  assert.deepEqual(decide({ 1: 'a/b' }, { repositoryId: 'constructor', repository: 'a/b' }), { admitted: false, stale: false })
 })
 
-test('registration admits a name with segments, quoted for the shell', () => {
-  const cmd = registration({ catalog: 'octolab/vanity', name: 'ecosystem/tablo', repository: 'octolab/tablo' })
+test('registration adds the pair id to owner/repo, refuses a gate of the earlier form, and reads the key back', () => {
+  const cmd = registration({ catalog: 'octolab/vanity', repository: 'octolab/tablo' })
   assert.equal(
     cmd,
     `id="$(gh api repos/octolab/tablo -q .id)" && v="$(gh variable get PUB_VANITY --org octolab)" ` +
-      `&& v="$(printf '%s' "$v" | jq -ce --arg p 'ecosystem/tablo' --argjson id "$id" '. + {($p): $id}')" ` +
-      `&& gh variable set PUB_VANITY --org octolab --visibility selected --repos vanity --body "$v" ` +
-      `&& gh variable get PUB_VANITY --org octolab | jq -e --arg p 'ecosystem/tablo' --argjson id "$id" '.[$p] == $id'`,
+      `&& v="$(printf '%s' "$v" | jq -ce --arg id "$id" --arg r octolab/tablo '${MERGE}')" ` +
+      `&& gh api -X PATCH orgs/octolab/actions/variables/PUB_VANITY -f value="$v" ` +
+      `&& gh variable get PUB_VANITY --org octolab | jq -e --arg id "$id" '.[$id] != null'`,
   )
+  assert.match(MERGE, /^if type == "object" and \(keys \| all\(test\("\^\[1-9\]\[0-9\]\*\$"\)\)\) and all\(\.\[\]; type == "string"\) then \. \+ \{\(\$id\): \$r\} else error\(/)
+  assert.match(registration({ catalog: 'octolab/vanity', repository: 'octolab/tablo', first: true }), /cid="\$\(gh api repos\/octolab\/vanity -q \.id\)" .*-f visibility=selected -F "selected_repository_ids\[\]=\$cid"/)
+  assert.equal(
+    removal({ catalog: 'octolab/vanity', repositoryId: 7 }),
+    `v="$(gh variable get PUB_VANITY --org octolab)" && v="$(printf '%s' "$v" | jq -ce --arg id 7 '${UNMERGE}')" && gh api -X PATCH orgs/octolab/actions/variables/PUB_VANITY -f value="$v" && gh variable get PUB_VANITY --org octolab | jq -e --arg id 7 '.[$id] == null'`,
+  )
+  assert.throws(() => removal({ catalog: 'octolab/vanity', repositoryId: '7"])' }), /not a positive integer/)
+})
+
+// jq runs the filters of the commands as the owner's shell would; the cases
+// need jq on PATH
+const JQ = spawnSync('jq', ['--version']).status === 0
+const jq = (filter, value, args) => spawnSync('jq', ['-ce', ...args, filter], { input: value, encoding: 'utf8' })
+
+test('the filters of the commands that admit and remove change only a gate of the form', { skip: !JQ && 'no jq' }, () => {
+  const admit = (value) => jq(MERGE, value, ['--arg', 'id', '7', '--arg', 'r', 'octopot/fixture'])
+  const remove = (value) => jq(UNMERGE, value, ['--arg', 'id', '7'])
+  for (const [filter, run] of [['revoke.mjs', (v) => jq(SKILL_UNMERGE, v, ['--arg', 'id', '7'])], ['removal', remove], ['registration', admit]]) {
+    // the earlier form, a mix of both, null, an array: an error, nothing written
+    for (const bad of ['{"fixture":1000001}', '{"7":"octopot/fixture","fixture":7}', '{"7":7}', 'null', '[]']) {
+      const r = run(bad)
+      assert.notEqual(r.status, 0, `${filter} ${bad}`)
+      assert.equal(r.stdout, '', `${filter} ${bad}`)
+      assert.match(r.stderr, /PUB_VANITY is not of the form \{"<repository id>": "owner\/repo"\}, the earlier form perhaps; rewrite it first/, `${filter} ${bad}`)
+    }
+  }
+  assert.equal(admit('{}').stdout, '{"7":"octopot/fixture"}\n')
+  assert.equal(admit('{"8":"a/b"}').stdout, '{"8":"a/b","7":"octopot/fixture"}\n')
+  assert.equal(admit('{"7":"octopot/old"}').stdout, '{"7":"octopot/fixture"}\n')
+  assert.equal(remove('{"7":"octopot/fixture","8":"a/b"}').stdout, '{"8":"a/b"}\n')
+  assert.equal(remove('{}').stdout, '{}\n')
+  assert.equal(jq(SKILL_UNMERGE, '{"7":"a/b"}', ['--arg', 'id', '7']).stdout, '{}\n')
+  assert.equal(SKILL_UNMERGE, UNMERGE)
+  // the read-back of each command
+  assert.equal(spawnSync('jq', ['-e', '--arg', 'id', '7', '.[$id] != null'], { input: '{"7":"a/b"}' }).status, 0)
+  assert.notEqual(spawnSync('jq', ['-e', '--arg', 'id', '7', '.[$id] == null'], { input: '{"7":"a/b"}' }).status, 0)
+})
+
+// a card or a file of version on main is replaced only when it is this
+// repository's: whose a broken one is can't be told
+const heldCase = async (files, modes = {}, { held = entry(), metadata = {} } = {}) => {
+  const gh = new FakeGitHub({ metadata })
+  gh.pushEntry(held)
+  Object.assign(gh.modes, modes)
+  gh.push({ ...gh.head().files, ...files }, 'held')
+  const head = gh.head().oid
+  const repo = makeRepo({ edit: (dir) => writeFileSync(join(dir, 'marker_held.go'), 'package fixture\n') })
+  gh.tagRelease('v1.0.0', repo.sha)
+  const run = publish({ workspace: repo.dir, sourceTag: 'v1.0.0', callerRepository: SOURCE, catalog: CATALOG, packages: 'auto', writtenBy: 'octomation/vanity-action@v0.2.0' }, { ...gh.clients(), warn() {}, notice() {} })
+  return { gh, head, run }
+}
+
+test('a held card of another repository, or one whose repository can\'t be read, is never replaced', async () => {
+  const cases = [
+    ['another id', JSON.stringify({ schema: 1, type: 'vanity', profile: 'derived', repository_id: 7, project: { name: 'fixture' } }), /^Error: octolab\/vanity: catalog\/fixture\/index\.json is of repository 7, and ownership\.yml has no line of fixture; the showcase is inconsistent, a maintainer fixes it$/],
+    ['not JSON', 'garbage', /: catalog\/fixture\/index\.json is not a card whose repository can be read; a maintainer repairs it$/],
+    ['no id', '{}', /: catalog\/fixture\/index\.json is not a card whose repository can be read; a maintainer repairs it$/],
+    ['an id that is a text', JSON.stringify({ repository_id: '1000001' }), /is not a card whose repository can be read/],
+  ]
+  for (const [label, card, message] of cases) {
+    const { gh, head, run } = await heldCase({ [CARD]: card })
+    await assert.rejects(run, message, label)
+    assert.equal(gh.head().oid, head, label)
+    assert.deepEqual(gh.tags, {}, label)
+  }
+  // the line of the name decides: another repository's refuses whatever
+  // the card says, and a card of another id than this repository's line
+  // is an inconsistent showcase
+  const foreign = JSON.stringify({ schema: 1, repository_id: 7, project: { name: 'fixture' } })
+  const held = await heldCase({ [CARD]: foreign, 'ownership.yml': `fixture: {"7": "other/fixture"}\n${ROOT_LINE}` })
+  await assert.rejects(held.run, /^Error: fixture is held by other\/fixture \(repository 7\) in ownership\.yml; choose another name, or a maintainer moves the line$/)
+  assert.equal(held.gh.head().oid, held.head)
+  const mixed = await heldCase({ [CARD]: foreign, 'ownership.yml': `fixture: {"1000001": "${SOURCE}"}\n${ROOT_LINE}` })
+  await assert.rejects(mixed.run, /^Error: octolab\/vanity: catalog\/fixture\/index\.json: repository 7 does not hold fixture; ownership\.yml gives it to octopot\/fixture \(1000001\)$/)
+  assert.equal(mixed.gh.head().oid, mixed.head)
+  const link = await heldCase({ [CARD]: 'catalog/other/index.json' }, { [CARD]: '120000' })
+  await assert.rejects(link.run, /is not a card whose repository can be read; a maintainer repairs it/)
+  // this repository's own card is replaced as before
+  const own = await heldCase({ [CARD]: JSON.stringify({ repository_id: 1000001 }) })
+  assert.equal((await own.run).decision, 'publish')
+})
+
+test('an older version and a module gone private never touch records of another repository', async () => {
+  const foreign = JSON.stringify({ schema: 1, repository_id: 7, project: { name: 'fixture' } })
+  const version = JSON.stringify({ schema: 1, repository_id: 7, tag: 'v1.1.0' })
+  // an older version: no file of it is written next to another repository's card
+  const newer = entry({ version: 'v1.1.0', commit: 'e'.repeat(40) })
+  const older = await heldCase({ [CARD]: foreign }, {}, { held: newer })
+  await assert.rejects(older.run, /: catalog\/fixture\/index\.json is of repository 7, and ownership\.yml has no line of fixture/)
+  assert.equal(older.gh.head().oid, older.head)
+  // a module gone private: another repository's card and files of versions are not deleted
+  const closed = { visibility: 'private' }
+  const card = await heldCase({ [CARD]: foreign }, {}, { metadata: closed })
+  await assert.rejects(card.run, /: catalog\/fixture\/index\.json is of repository 7, and ownership\.yml has no line of fixture/)
+  assert.equal(card.gh.head().oid, card.head)
+  const history = await heldCase({ [CARD]: foreign, 'history/fixture/v1.1.0.json': version }, {}, { metadata: closed })
+  await assert.rejects(history.run, /: history\/fixture\/v1\.1\.0\.json is of repository 7, and ownership\.yml has no line of fixture/)
+  assert.equal(history.gh.head().oid, history.head)
+  // this repository's own records go as before
+  const own = await heldCase({ [CARD]: JSON.stringify({ repository_id: 1000001 }), 'history/fixture/v1.1.0.json': JSON.stringify({ repository_id: 1000001 }) }, {}, { metadata: closed })
+  await own.run
+  assert.equal(own.gh.head().files[CARD], undefined)
+  assert.equal(own.gh.head().files['history/fixture/v1.1.0.json'], undefined)
+})
+
+test('a file of version of the name that is not a regular file, or not a JSON object, refuses', async () => {
+  const H = 'history/fixture/v0.9.0.json'
+  for (const [files, modes, message] of [
+    [{ [H]: 'garbage' }, {}, /: history\/fixture\/v0\.9\.0\.json is not a JSON object; a maintainer repairs it$/],
+    [{ [H]: '[]' }, {}, /: history\/fixture\/v0\.9\.0\.json is not a JSON object; a maintainer repairs it$/],
+    [{ [H]: 'history/fixture/v0.8.0.json' }, { [H]: '120000' }, /: history\/fixture\/v0\.9\.0\.json is not a regular file; a maintainer repairs it$/],
+    [{ 'history/fixture/v1.0.0.json': 'garbage' }, {}, /: history\/fixture\/v1\.0\.0\.json is not a JSON object; a maintainer repairs it$/],
+  ]) {
+    const { gh, head, run } = await heldCase(files, modes)
+    await assert.rejects(run, message)
+    assert.equal(gh.head().oid, head)
+  }
 })
 
 test('the contract takes the cards the action writes and refuses broken ones', async () => {
@@ -371,7 +548,7 @@ test('the fake metadata reads as a card', () => {
 })
 
 test('a module published under another name is refused with its fix before the gate', async () => {
-  // the name other is not admitted: the name check speaks first
+  // the repository is not admitted: the name check speaks first
   const { gh, run } = setup({ name: 'other', registry: {} })
   gh.pushEntry(entry())
   await assert.rejects(run(release(null), 'v1.0.0'), /is published under the name fixture, not other; set the name input to fixture/)
@@ -394,14 +571,17 @@ test('a picture over 2 MiB is left out with a warning', async () => {
   assert.ok(warnings.some((w) => /thumb: form error too-large/.test(w)), warnings.join('\n'))
 })
 
-test('card files that are not regular files are replaced, or removed', async () => {
+test('a picture that is not a regular file is removed; a card that is not one refuses, whose it is can\'t be told', async () => {
   const { gh, run } = setup()
-  gh.push({ ...gh.head().files, [CARD]: 'link', [PICTURE]: 'link' }, 'links')
-  gh.modes[CARD] = '120000'
+  gh.push({ ...gh.head().files, [PICTURE]: 'link' }, 'link')
   gh.modes[PICTURE] = '120000'
   await run(release(null), 'v1.0.0')
   assert.equal(JSON.parse(gh.head().files[CARD]).project.name, 'fixture')
   assert.equal(gh.head().files[PICTURE], undefined)
+  const card = setup()
+  card.gh.push({ ...card.gh.head().files, [CARD]: 'link' }, 'link')
+  card.gh.modes[CARD] = '120000'
+  await assert.rejects(card.run(release(null, 'b'), 'v1.0.0'), /catalog\/fixture\/index\.json is not a card whose repository can be read; a maintainer repairs it/)
 })
 
 test('main moving under a run that writes a card and removes a picture is retried with the same files', async () => {

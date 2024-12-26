@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The action's entry point: maps the inputs from action.yml to check, link
-// or publish, writes the outputs and the step summary. Exit codes: 0 success or
+// or publish, writes the outputs and the step summary, which opens with
+// every warning of the run. Exit codes: 0 success or
 // nothing to do, 1 refused or an API failure, 2 usage.
 
 import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
@@ -8,10 +9,12 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { check } from './check.mjs'
+import { rawOwnership } from './ownership.mjs'
 import { client } from './github.mjs'
 import { compareStable, isStable } from './entry.mjs'
 import { requireTools, UsageError } from './go.mjs'
 import { link, linkBytes } from './link.mjs'
+import { annotation, attention, escape, printWarning } from './log.mjs'
 import { publish } from './publish.mjs'
 
 // VERSION is the action's own version, from package.json: written_by of
@@ -22,8 +25,7 @@ export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import
 // input reads an action input the way @actions/core does.
 const input = (name, env = process.env) => (env[`INPUT_${name.replace(/ /g, '_').toUpperCase()}`] || '').trim()
 
-// escape keeps a message on one workflow command line.
-export const escape = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')
+export { escape }
 
 const OUTPUTS = ['decision', 'changed', 'catalog-commit', 'catalog-tag', 'card-path', 'history-path', 'module', 'name', 'entry-path', 'link']
 
@@ -39,8 +41,9 @@ function writeOutputs(out, env) {
   appendFileSync(env.GITHUB_OUTPUT, lines.join(''))
 }
 
-function writeSummary(out, env, dryRun) {
-  if (!env.GITHUB_STEP_SUMMARY) return
+// summaryOf is the usual summary of a command; main writes it after the
+// warnings of the run (attention).
+function summaryOf(out, dryRun) {
   const cell = (s) => String(s ?? '').replace(/[|\r\n<>`]/g, ' ')
   const rows = [
     '| Module | Decision | Scope | Packages | Catalog tag |',
@@ -49,7 +52,7 @@ function writeSummary(out, env, dryRun) {
   ]
   const progress = out.progress ? `\n${cell(out.progress)}${dryRun ? ' (with this release)' : ''}\n` : ''
   const card = out['card-path'] ? `\nCard: \`${cell(out['card-path'])}\`${dryRun ? ' (with this release)' : ''}\n` : ''
-  appendFileSync(env.GITHUB_STEP_SUMMARY, `### Vanity\n\n${rows.join('\n')}\n${progress}${card}`)
+  return `### Vanity\n\n${rows.join('\n')}\n${progress}${card}`
 }
 
 // latestStable is the newest stable vX.Y.Z tag of a repository, or null.
@@ -102,8 +105,17 @@ export function nextPatch(latest, module = '') {
   return `v${maj}.${min}.${pat + 1}`
 }
 
-export async function main(env = process.env, deps = {}) {
+export async function main(env = process.env, given = {}) {
   const command = input('command', env) || 'publish'
+  // every warning of the run, for the summary: printed as it comes
+  const warnings = []
+  const print = given.warn || printWarning(given.log || console.log)
+  const warn = (message, how = {}) => {
+    warnings.push({ ...how, message })
+    print(message, how)
+  }
+  const deps = { ...given, warn }
+  let summary = ''
   try {
     requireTools()
     switch (command) {
@@ -134,7 +146,7 @@ export async function main(env = process.env, deps = {}) {
           deps,
         )
         writeOutputs(out, env)
-        writeSummary(out, env, dry === 'true')
+        summary = summaryOf(out, dry === 'true')
         break
       }
       case 'check': {
@@ -160,14 +172,17 @@ export async function main(env = process.env, deps = {}) {
         try {
           out = await check(
             { path: env.GITHUB_WORKSPACE || process.cwd(), repository: env.GITHUB_REPOSITORY, name: input('name', env), packages: input('packages', env) || 'auto', tag, catalog },
-            { sourceClient: deps.sourceClient || client(input('github-token', env)), catalogClient: token ? deps.catalogClient || client(token) : null, ...deps },
+            // raw reads ownership.yml of a public showcase on github.com
+            // without a token; against another API (a fake), or with clients
+            // of its own, the API's contents alone
+            { sourceClient: deps.sourceClient || client(input('github-token', env)), catalogClient: token ? deps.catalogClient || client(token) : null, raw: deps.sourceClient || (env.GITHUB_API_URL && env.GITHUB_API_URL !== 'https://api.github.com') ? null : rawOwnership, ...deps },
           )
         } catch (err) {
           if (err.out) writeOutputs({ ...err.out, changed: false }, env)
           throw err
         }
         writeOutputs({ ...out, changed: false }, env)
-        writeSummary({ ...out, scope: out.entry.scope, packageCount: out.entry.packages.length, version: tag }, env, false)
+        summary = summaryOf({ ...out, scope: out.entry.scope, packageCount: out.entry.packages.length, version: tag }, false)
         break
       }
       case 'link': {
@@ -185,7 +200,7 @@ export async function main(env = process.env, deps = {}) {
           { sourceClient: deps.sourceClient || client(input('github-token', env)), ...deps },
         )
         if (!out.link) {
-          console.log(`::notice::no link for ${tag}: ${escape(out.reason)}`)
+          console.log(annotation('notice', `no link for ${tag}: ${out.reason}`))
           writeOutputs({ decision: 'none', changed: false, link: '' }, env)
           break
         }
@@ -203,8 +218,12 @@ export async function main(env = process.env, deps = {}) {
     }
     return 0
   } catch (err) {
-    console.log(`::error::${escape(err.message)}`)
+    console.log(annotation('error', err.message))
     return err instanceof UsageError ? 2 : 1
+  } finally {
+    // the warnings first, whatever the outcome; then the usual summary
+    const text = attention(warnings) + summary
+    if (env.GITHUB_STEP_SUMMARY && text) appendFileSync(env.GITHUB_STEP_SUMMARY, text)
   }
 }
 

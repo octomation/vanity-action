@@ -7,29 +7,33 @@
 //   3. every record passes the definition of its place in schema/hugs/;
 //   4. the bytes of every record and the pictures next to the cards;
 //   5. the entries: the invariants of the catalog (entry.mjs);
-//   6. the records agree with each other (bytes.mjs);
-//   7. with PUB_VANITY given, the cards and the files of the versions are of
-//      the repositories it admits.
+//   6. the records agree with each other (bytes.mjs): an entry name is one
+//      module's, a module has one card, at catalog/<the entry's name>/;
+//   7. ownership.yml, the names the showcase holds, one line each: every
+//      name with records has its line, and every card, file of a version
+//      and mark carries the repository_id of that line.
 //
-// It knows no page and no command: Hugs makes them. Exit 1 on any problem.
+// It reads no gate: PUB_VANITY admits publishers, and is read where a
+// publication is judged, never by a check of the whole showcase; the gate
+// never reads ownership.yml. It knows no
+// page and no command: Hugs makes them. Exit 1 on any problem.
 
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { admission, agreement, catalogWarnings, checkBytes, opaqueNames, readCatalogDir } from './bytes.mjs'
+import { agreement, catalogWarnings, checkBytes, opaqueNames, owned, readCatalogDir } from './bytes.mjs'
 import { checkCatalog } from './entry.mjs'
-import { registryOf, VARIABLE } from './gate.mjs'
 import { CONTRACT, vetCatalog } from './schema.mjs'
 import { readShowcaseDir } from './showcase.mjs'
 
 // vetFiles checks the records of a showcase (a Map of path to bytes) of
-// host: the contract, the bytes, the entries and the agreement. registry:
-// PUB_VANITY parsed, or null when not given. Returns the problems.
+// host: the contract, the bytes, the entries and the agreement. Returns the
+// problems.
 // newer: 'keep' leaves a card of a newer contract and its files of versions
 // as they are (describe and publish keep what they cannot judge); 'problem'
 // names each, as the check of a showcase does: a number above the contract
-// this action reads is an error there. The admission holds them either way.
-export function vetFiles(cue, files, { host, registry = null, newer = 'keep', vetCatalog: shape = vetCatalog } = {}) {
+// this action reads is an error there.
+export function vetFiles(cue, files, { host, newer = 'keep', vetCatalog: shape = vetCatalog } = {}) {
   const opaque = opaqueNames(files)
   // a card of a newer contract and its files of versions are kept as they
   // are: not this action's to judge
@@ -43,7 +47,7 @@ export function vetFiles(cue, files, { host, registry = null, newer = 'keep', ve
     ...checkBytes(files, opaque),
     ...checkCatalog(entries, host),
     ...agreement(files, opaque),
-    ...(registry ? admission(files, registry, new Set()) : []),
+    ...owned(files, opaque),
     ...(newer === 'problem' ? newerProblems(files) : []),
     ...strays(files),
   ]
@@ -74,21 +78,12 @@ function strays(files) {
     .map((p) => `${p}: no record of the contract (a card catalog/<name>/index.json, its thumb.png, a file history/<name>/vX.Y.Z.json)`)
 }
 
-// vetDir checks the showcase checkout at root: { problems, warnings, files,
-// admission }. env.PUB_VANITY, when set, is the registry of the admission.
-export function vetDir(cue, root, env = process.env) {
+// vetDir checks the showcase checkout at root: { problems, warnings, files }.
+export function vetDir(cue, root) {
   const showcase = readShowcaseDir(root)
   if (showcase.problem) return { problems: [showcase.problem], warnings: [], files: null }
   if (existsSync(join(root, 'cards'))) return { problems: ['cards/: the cards of the previous contract; the showcase holds them in catalog/<name>/index.json now, and a publication of this action writes them there'], warnings: [], files: null }
   const files = readCatalogDir(root)
   if (!files) return { problems: [`${root}: no modules/ here: not the root of a vanity showcase`], warnings: [], files: null }
-  let registry = null
-  let note = `admission: not checked: ${VARIABLE} is not set`
-  if (env[VARIABLE]) {
-    const parsed = registryOf(env[VARIABLE])
-    if (parsed.error) return { problems: [parsed.error], warnings: [], files }
-    registry = parsed.registry
-    note = `admission: checked against ${VARIABLE}`
-  }
-  return { problems: vetFiles(cue, files, { host: showcase.host, registry, newer: 'problem' }), warnings: catalogWarnings(files), files, admission: note }
+  return { problems: vetFiles(cue, files, { host: showcase.host, newer: 'problem' }), warnings: catalogWarnings(files), files }
 }

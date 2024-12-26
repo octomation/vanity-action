@@ -15,11 +15,13 @@
 //       repository_id, for the initial fill of the neighbouring channels; of
 //       several modules of one repository, the main one's, with a notice
 //   vanity-action describe --hub <catalog dir> --catalog-repository OWNER/NAME
-//                          --gate <PUB_VANITY file> [--links <file>]... [--out DIR] [--name NAME]
+//                          [--links <file>]... [--out DIR] [--name NAME]
 //       the initial fill of a showcase, run once and locally:
 //       derived cards with the neighbours of the links files, and the files
-//       of history of the versions the showcase held; writes to --out, or
-//       into the working copy; reads GitHub with GITHUB_TOKEN or GH_TOKEN
+//       of history of the versions the showcase held; a module with no card
+//       is found by the repository its entry names, a card by its
+//       repository_id; writes to --out, or into the working copy; reads
+//       GitHub with GITHUB_TOKEN or GH_TOKEN
 //   vanity-action core <snapshot dir>...
 //       the core block of a snapshot in the layout of the conformance
 //       package (repo.json, release.json, README.md, thumb.png), as the
@@ -27,9 +29,9 @@
 //   vanity-action vet [<catalog dir>]
 //       the check of a vanity showcase for its CI: hugs.json, every record
 //       against the contract, canonical bytes, the pictures, the invariants
-//       of the entries, the agreement of the records and, with PUB_VANITY
-//       in the environment, the admission; refuses a directory without
-//       hugs.json or modules/
+//       of the entries and the agreement of the records, one module name to
+//       one repository_id among them; reads no gate; refuses a directory
+//       without hugs.json or modules/
 //   vanity-action entry [--path DIR] [--name NAME] ...
 //       the canonical modules/<module path>.json of a local module
 //
@@ -46,15 +48,16 @@ import { ensureCue } from '../scripts/cue.mjs'
 import { fill, readLinks } from '../scripts/fill.mjs'
 import { link, linkBytes, linkHub } from '../scripts/link.mjs'
 import { vetDir } from '../scripts/vet.mjs'
+import { rawOwnership } from '../scripts/ownership.mjs'
 import { format } from '../scripts/entry.mjs'
 import { client } from '../scripts/github.mjs'
 import { requireTools, UsageError } from '../scripts/go.mjs'
 import { snapshotOf } from '../scripts/snapshot.mjs'
 
-const USAGE = `usage: vanity-action check [--tag vX.Y.Z] [--path DIR] [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME]
+const USAGE = `usage: vanity-action check [--tag vX.Y.Z] [--path DIR] [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] [--catalog-repository OWNER/NAME]
        vanity-action link --tag vX.Y.Z --catalog-repository OWNER/NAME [--path DIR] [--name NAME] [--repository OWNER/NAME] [--link-file FILE]
        vanity-action link --hub <catalog dir> --catalog-repository OWNER/NAME
-       vanity-action describe --hub <catalog dir> --catalog-repository OWNER/NAME --gate <file> [--links <file>]... [--out DIR] [--name NAME]
+       vanity-action describe --hub <catalog dir> --catalog-repository OWNER/NAME [--links <file>]... [--out DIR] [--name NAME]
        vanity-action core <snapshot dir>...
        vanity-action vet [<catalog dir>]
 ${ENTRY_USAGE}`
@@ -77,19 +80,20 @@ try {
       for (const p of out.problems) console.log(p)
       for (const w of out.warnings) console.log(`warning: ${w}`)
       if (out.problems.length) process.exit(1)
-      console.log(out.admission)
       console.log(`OK ${[...out.files.keys()].filter((p) => p.endsWith('.json')).length} records`)
       break
     }
     case 'check': {
       requireTools()
-      const flags = parseFlags(args, ['path', 'name', 'packages', 'repository', 'tag'])
+      const flags = parseFlags(args, ['path', 'name', 'packages', 'repository', 'tag', 'catalog-repository'])
       const repository = flags.repository || process.env.GITHUB_REPOSITORY || originRepository(resolve(flags.path || '.'))
       if (!repository) throw new UsageError('--repository OWNER/NAME is required outside GitHub Actions and without a GitHub origin')
       const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
       await check(
-        { path: resolve(flags.path || '.'), repository, name: flags.name, packages: flags.packages, tag: flags.tag },
-        { sourceClient: client(token), log: (m) => console.log(m), warn: (m) => console.log(`warning: ${m}`) },
+        { path: resolve(flags.path || '.'), repository, name: flags.name, packages: flags.packages, tag: flags.tag, catalog: flags['catalog-repository'] },
+        // ownership.yml of the showcase: its raw file without a token, else
+        // the contents API with the token there is
+        { sourceClient: client(token), raw: process.env.GITHUB_API_URL && process.env.GITHUB_API_URL !== 'https://api.github.com' ? null : rawOwnership, log: (m) => console.log(m), warn: (m) => console.log(`warning: ${m}`) },
       )
       break
     }
@@ -133,14 +137,13 @@ try {
         else if (args[i].startsWith('--links=')) links.push(args[i].slice(8))
         else rest.push(args[i])
       }
-      const flags = parseFlags(rest, ['hub', 'gate', 'out', 'name', 'catalog-repository'])
-      if (!flags.hub || !flags.gate || !flags['catalog-repository']) throw new UsageError(USAGE)
+      const flags = parseFlags(rest, ['hub', 'out', 'name', 'catalog-repository'])
+      if (!flags.hub || !flags['catalog-repository']) throw new UsageError(USAGE)
       const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
       const out = await fill({
         hub: resolve(flags.hub),
         catalog: flags['catalog-repository'],
         out: flags.out ? resolve(flags.out) : '',
-        gate: readFileSync(flags.gate, 'utf8'),
         links: readLinks(links),
         name: flags.name,
         writtenBy: `octomation/vanity-action@v${version}`,

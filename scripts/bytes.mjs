@@ -1,8 +1,8 @@
 // What the contract cannot see in one record: the bytes of the records,
 // the pictures next to the cards, how the entries, the cards, the files of
-// the versions and the marks of a showcase agree with each other, and the
-// admission of PUB_VANITY. cue vet checks each record against its
-// definition (schema.mjs); this checks that every record is in canonical
+// the versions and the marks of a showcase agree with each other, and with
+// ownership.yml, the names the showcase holds. cue vet
+// checks each record against its definition (schema.mjs); this checks that every record is in canonical
 // bytes (two-space JSON, keys in order, ASCII with \uXXXX escapes from U+007F
 // on, a final newline), that thumb.png lies next to a card exactly when its
 // thumb says so, and the rules across the files.
@@ -11,8 +11,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 
 import { CARD_SCHEMA, canonical, packagesOf } from './card.mjs'
-import { compareStable, format, isStable } from './entry.mjs'
+import { compareStable, format, isName, isStable } from './entry.mjs'
 import { notesOf } from './history.mjs'
+import { checkRecords, FILE as OWNERSHIP, MISSING, parseOwnership } from './ownership.mjs'
 
 const ENTRY = /^modules\/.+\.json$/
 const CARD = /^catalog\/(.+)\/index\.json$/
@@ -94,7 +95,7 @@ const older = (a, b) => isStable(a) && isStable(b) && compareStable(a, b) < 0
 // same repository, of the entry's version or older, and at the card's
 // version says what the card says; a mark keeps its entry and has no card;
 // one card per module. The records are taken as they parse: their form is
-// the contract's to judge.
+// the contract's to judge. Whose a name is, ownership.yml says (owned).
 export function agreement(files, opaque = opaqueNames(files)) {
   const out = []
   const entries = new Map()
@@ -150,7 +151,6 @@ export function agreement(files, opaque = opaqueNames(files)) {
     }
     const c = held.card
     if (h.tag !== tag) out.push(`${path}: the file of ${h.tag} at the path of ${tag}`)
-    if (h.repository_id !== c.repository_id) out.push(`${path}: repository ${h.repository_id}, its card ${c.repository_id}`)
     if (c.tag === null || c.tag === undefined) out.push(`${path}: its card is of no version`)
     const e = entries.get(c.module)
     if (!e) continue
@@ -175,27 +175,35 @@ export function agreement(files, opaque = opaqueNames(files)) {
   return out
 }
 
-// admission holds the published cards and files of the versions to
-// PUB_VANITY, the registry of name to repository id: a published record of
-// a name the registry holds carries its id, and one of a name it does not
-// hold is refused. A derived record passes: describe writes it by the id of
-// the repository, and keeps it when the registry admits the name for
-// another id.
-export function admission(files, registry, opaque = opaqueNames(files)) {
-  const out = []
-  for (const [path, raw] of files) {
-    const m = CARD.exec(path) || HISTORY.exec(path)
-    if (!m || opaque.has(m[1])) continue
-    const r = parse(raw)
-    if (!r) continue
-    const name = m[1]
-    // a derived record is describe's, from the repository's own id: the
-    // registry holds only what its publisher wrote
-    if (r.profile !== 'published') continue
-    if (!Object.hasOwn(registry, name)) out.push(`${path}: a published record of ${name}, which PUB_VANITY does not admit`)
-    else if (r.repository_id !== registry[name]) out.push(`${path}: repository_id is not the one PUB_VANITY admits for ${name}`)
+// owned holds the records of a showcase to ownership.yml: the file is there,
+// an empty one when the showcase holds no names, and keeps its grammar, every name with records (an entry, a card, a file
+// of a version, a mark) has its line, and every record that carries a
+// repository_id carries the line's. A line without records is a
+// reservation. An entry carries no id: its line is required all the same,
+// and so is the line of a card of a newer contract, whose id is not judged.
+// A record that does not parse, or names no id, is its own check's to name.
+export function owned(files, opaque = opaqueNames(files)) {
+  const names = new Map()
+  const add = (name, path, id) => {
+    if (typeof name !== 'string' || !name) return
+    if (!names.has(name)) names.set(name, [])
+    names.get(name).push({ path, id: Number.isSafeInteger(id) && id > 0 ? id : undefined })
   }
-  return out.sort()
+  for (const [path, raw] of files) {
+    if (ENTRY.test(path)) {
+      const e = parse(raw)
+      if (e) add(e.name, path, undefined)
+      continue
+    }
+    const m = CARD.exec(path) || HISTORY.exec(path) || REVOKED.exec(path)
+    if (m) add(m[1], path, REVOKED.test(path) || !opaque.has(m[1]) ? parse(raw)?.repository_id : undefined)
+  }
+  const raw = files.get(OWNERSHIP)
+  // the file is always there: an empty one holds no names
+  if (raw === undefined) return [MISSING]
+  const { entries, problems } = parseOwnership(Buffer.from(raw).toString('utf8'), { isName })
+  if (problems.length) return problems
+  return checkRecords(entries, names)
 }
 
 // catalogWarnings names what the check lets pass but a maintainer should
@@ -220,9 +228,10 @@ export function catalogWarnings(files, opaque = opaqueNames(files)) {
   return out.sort()
 }
 
-// readCatalogDir reads modules/, catalog/, history/ and revoked/ of a
-// showcase checkout; it refuses a directory without modules/, never
-// answering "OK" for nothing.
+// readCatalogDir reads modules/, catalog/, history/, revoked/ and
+// ownership.yml of a showcase checkout; it refuses a directory without
+// modules/, never answering "OK" for nothing. An ownership.yml that is not
+// a regular file is read as a broken one.
 export function readCatalogDir(root) {
   const files = new Map()
   const walk = (dir) => {
@@ -238,6 +247,12 @@ export function readCatalogDir(root) {
     return null
   }
   walk(join(root, 'modules'))
+  try {
+    const st = statSync(join(root, OWNERSHIP))
+    files.set(OWNERSHIP, st.isFile() ? readFileSync(join(root, OWNERSHIP)) : Buffer.from('not a regular file'))
+  } catch {
+    // none: the check of the showcase says so
+  }
   for (const d of ['catalog', 'history', 'revoked']) {
     try {
       walk(join(root, d))

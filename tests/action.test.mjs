@@ -10,6 +10,7 @@ import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { escape, VERSION } from '../scripts/action.mjs'
+import { annotation, attention } from '../scripts/log.mjs'
 import { compareStable, format } from '../scripts/entry.mjs'
 import { CATALOG, FIXTURE_PACKAGES, FakeGitHub, MODULE, SOURCE, SOURCE_ID, entry, makeRepo } from './fake.mjs'
 
@@ -79,7 +80,7 @@ test('end to end: dry run, publish, retry, frozen conflict', async () => {
   assert.match(dry.summary, /\| publish \(dry run\) \| all \| 12 \|/)
   assert.match(dry.summary, /^Self-published: 1 of 2 modules; on seeds: 1 \(pkg\) \(with this release\)$/m)
   assert.match(dry.summary, /^Card: `catalog\/fixture\/index\.json` \(with this release\)$/m)
-  assert.match(dry.stdout, /octolab\/vanity admits fixture from octopot\/fixture/)
+  assert.match(dry.stdout, /octolab\/vanity admits octopot\/fixture \(repository 1000001\)/)
   assert.match(dry.stdout, /::warning title=Vanity::fixture: thumb: warning no-file/)
   assert.match(dry.stdout, /::warning title=Vanity::fixture: published_at: warning no-release/)
 
@@ -144,6 +145,9 @@ test('end to end: prerelease skip, usage and refusals', async () => {
   assert.equal(pre.status, 0)
   assert.match(pre.stdout, /::notice::v2\.0\.0-rc\.1 is a prerelease/)
   assert.equal(pre.outputs.decision, 'skip')
+  // information stays out of the block of the summary
+  assert.match(pre.summary, /^### Vanity\n/)
+  assert.doesNotMatch(pre.summary, /Needs attention|prerelease/)
 
   assert.equal((await action({})).status, 2) // no token
   const hubless = await action({ token: 't', 'catalog-repository': '' })
@@ -194,6 +198,19 @@ test('end to end: prerelease skip, usage and refusals', async () => {
   assert.equal(escape('a\n::warning::b%\r'), 'a%0A::warning::b%25%0D')
 })
 
+test('annotations escape the title and the message; the summary sets the command in a code span', () => {
+  assert.equal(annotation('warning', 'a%b\r\nc: d, e', 'T:1,2%\n'), '::warning title=T%3A1%2C2%25%0A::a%25b%0D%0Ac: d, e')
+  assert.equal(annotation('notice', 'x: y'), '::notice::x: y')
+  assert.equal(attention([]), '', 'no warning, no block')
+  assert.equal(
+    attention([
+      { message: 'run it: gh x | jq `y`; then again', title: 'PUB_VANITY', command: 'gh x | jq `y`' },
+      { message: '<b>*bold*</b> [a]\nnext' },
+    ]),
+    '### Needs attention\n\n- **PUB_VANITY**: run it: `` gh x | jq `y` ``; then again\n- **Vanity**: \\<b\\>\\*bold\\*\\</b\\> \\[a\\] next\n\n',
+  )
+})
+
 test('end to end: check prints the entry and the preview of the working copy, and writes nothing', async () => {
   const commits = gh.commits.length
   const res = await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })
@@ -208,14 +225,63 @@ test('end to end: check prints the entry and the preview of the working copy, an
   assert.equal(view.project.name, 'fixture')
   assert.deepEqual(view.main_packages, [`${MODULE}/cmd/tool`])
   assert.equal(view.packages[0], MODULE)
-  assert.match(res.stdout, /::warning title=Vanity::fixture: project\.title: warning no-file/)
+  assert.match(res.stdout, /^::warning title=Vanity::fixture: project\.title: warning no-file$/m)
+  // each warning is one bullet of the summary's first block, before the table
+  assert.ok(res.summary.startsWith('### Needs attention\n\n'), res.summary)
+  const block = res.summary.slice(0, res.summary.indexOf('### Vanity'))
+  assert.equal(block.match(/^- \*\*Vanity\*\*: /gm).length, res.stdout.match(/^::warning title=Vanity::/gm).length)
+  assert.match(block, /^- \*\*Vanity\*\*: fixture: project\.title: warning no-file$/m)
   assert.match(res.stdout, /admission: not checked: no token of the catalog/)
+  // whose the name is: ownership.yml of the showcase, through the API here
+  // (an earlier test of this file may have published fixture)
+  assert.match(res.stdout, /^ownership: fixture: (yours|free, claimed by the first publication; a maintainer can reserve it now)$/m)
   assert.equal(gh.commits.length, commits)
+
+  // a name the showcase gives to another repository refuses; one of this
+  // repository is yours; a file that cannot be read is said, not passed
+  const ownership = gh.head().files['ownership.yml']
+  try {
+    const others = ownership.replace(/^fixture: .*\n/m, '')
+    gh.push({ ...gh.head().files, 'ownership.yml': others }, 'free')
+    assert.match((await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })).stdout, /^ownership: fixture: free, claimed by the first publication; a maintainer can reserve it now$/m)
+    gh.push({ ...gh.head().files, 'ownership.yml': `fixture: {"7": "other/fixture"}\n${others}` }, 'held')
+    const held = await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })
+    assert.equal(held.status, 1, held.stdout)
+    assert.match(held.stdout, /::error::check refuses v1\.2\.0:%0A(- [^%]*%0A)*- fixture: held by other\/fixture \(repository 7\)/)
+    gh.push({ ...gh.head().files, 'ownership.yml': `fixture: {"${SOURCE_ID}": "${SOURCE}"}\n${others}` }, 'yours')
+    assert.match((await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })).stdout, /^ownership: fixture: yours$/m)
+    const { 'ownership.yml': _, ...rest } = gh.head().files
+    gh.push(rest, 'none')
+    const unread = await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })
+    assert.equal(unread.status, 0, unread.stdout)
+    assert.match(unread.stdout, /^::warning title=Vanity::not checked: ownership\.yml of octolab\/vanity is not readable$/m)
+  } finally {
+    gh.push({ ...gh.head().files, 'ownership.yml': ownership }, 'restore')
+  }
 
   // with the catalog token the admission is checked
   const admitted = await action({ command: 'check', tag: 'v1.2.0', token: 'catalog-token' })
   assert.equal(admitted.status, 0, admitted.stdout)
-  assert.match(admitted.stdout, /admission: octolab\/vanity admits fixture/)
+  assert.match(admitted.stdout, /admission: octolab\/vanity admits octopot\/fixture \(repository 1000001\)/)
+  assert.doesNotMatch(admitted.stdout, /PUB_VANITY/)
+
+  // a value that no longer names the repository is the owner's to fix: a
+  // warning under the variable's name, in the log and in the summary, also
+  // when the step then fails
+  const variables = gh.variables
+  gh.variables = [{ name: 'PUB_VANITY', value: JSON.stringify({ [SOURCE_ID]: 'octopot/old-name' }) }]
+  gh.metadata.topics = ['go', 'kind--cli', 'kind--app']
+  try {
+    const stale = await action({ command: 'check', tag: 'v1.2.0', token: 'catalog-token' })
+    assert.equal(stale.status, 1, stale.stdout)
+    assert.match(stale.stdout, /^::warning title=PUB_VANITY::octolab\/vanity admits octopot\/fixture by its id, but the value of its key in PUB_VANITY does not name octopot\/fixture; the owner may bring it up to date: id=/m)
+    assert.match(stale.summary, /^### Needs attention\n\n(- \*\*Vanity\*\*: [^\n]*\n)*- \*\*PUB_VANITY\*\*: octolab\/vanity admits octopot\/fixture by its id, [^\n]*; the owner may bring it up to date: `id=[^`]+`\n/)
+    assert.ok(stale.summary.endsWith('\n\n'), 'a refusal leaves no table: the block is the whole summary')
+    assert.doesNotMatch(stale.summary, /### Vanity/)
+  } finally {
+    gh.variables = variables
+    gh.metadata.topics = ['go']
+  }
 
   // a form error refuses, after the topics are counted
   gh.metadata.topics = ['go', 'kind--cli', 'kind--app']

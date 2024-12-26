@@ -1,0 +1,5 @@
+go: {"700000000": "acme/go"}
+kit/gears: {"700000002": "acme/gears"}
+legacy: {"700000009": "acme/legacy"}
+rocket: {"700000001": "acme/rocket"}
+vault: {"700000003": "acme/vault"}

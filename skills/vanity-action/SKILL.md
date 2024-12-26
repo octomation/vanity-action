@@ -3,8 +3,8 @@ name: vanity-action
 description: Connect a Go module's repository to a vanity showcase of Hugs, such as octolab/vanity behind go.octolab.org, with octomation/vanity-action. Inserts the hubs' common block and the vanity channel block into AGENTS.md, puts the vanity regions into .github/workflows/cd.hub.yml, the job hub into the release workflow and the vanity check into CI, names what the showcase owner and the maintainer still have to do, and runs check to show what the card is missing. Use when a Go module should appear on the site of a vanity showcase, when AGENTS.md lacks the hub:vanity block, or to see what the module's card would show before a release.
 metadata:
   tool: "vanity-action"
-  version: "0.2.3"
-  tool-version-range: ">=0.2.3 <0.3.0"
+  version: "0.3.0"
+  tool-version-range: ">=0.3.0 <0.4.0"
   summary: "Connects a Go module to a vanity showcase of Hugs: AGENTS.md blocks, the hub workflows and a check of the card."
   platforms: "macos linux windows"
 ---
@@ -40,15 +40,15 @@ A vanity showcase is a repository with `hugs.json` of the type `vanity` at its r
 
 3. Tell the people what only they can do; the script prints this list:
    - the secrets `OCTOLAB_RELEASER_CLIENT_ID` and `OCTOLAB_RELEASER_KEY` of the GitHub App that writes to the showcase;
-   - the admission of the name in the organization variable `PUB_VANITY`, by an owner of the showcase's organization. The refusal of the first `publish`, or of `check` with the catalog token, prints the command to run.
+   - the admission of the repository in the organization variable `PUB_VANITY`, by an owner of the showcase's organization: one key per repository, its id, with `owner/repo` as the value for the reader, whatever modules it publishes. The refusal of the first `publish`, or of `check` with the catalog token, prints the command to run.
 
 4. Run `check` with the tag the next release will get, read its warnings, and fix what it refuses; run it again before every tag:
 
    ```sh
-   npx --yes github:octomation/vanity-action#v0.2.3 check --tag vX.Y.Z --packages all
+   npx --yes github:octomation/vanity-action#v0.3.0 check --tag vX.Y.Z --packages all
    ```
 
-   It prints the module's entry and a preview of its card: everything except the fields of the release. Warnings name a field and a problem, for example `project.kind: warning no-declaration` (no `kind--<kind>` topic) or `thumb: warning no-file` (no `docs/public/thumb.png`). A form error is a refusal; `check` counts the topics before it refuses. `check` writes nothing. Without a catalog token it says the admission was not checked. CI runs it too, with the patch after the latest stable tag, or with the first release (`v0.1.0`, `vN.0.0` for a `/vN` module) when there is none.
+   It prints the module's entry and a preview of its card: everything except the fields of the release. Warnings name a field and a problem, for example `project.kind: warning no-declaration` (no `kind--<kind>` topic) or `thumb: warning no-file` (no `docs/public/thumb.png`). A form error is a refusal; `check` counts the topics before it refuses. `check` writes nothing. Without a catalog token it says the admission was not checked. With the showcase (the action's `catalog-repository`, or `--catalog-repository` on the command line) it reads `ownership.yml` there: `<name>: yours` or `<name>: free, claimed by the first publication; a maintainer can reserve it now` pass, `<name>: held by <owner/repo> (repository <id>)` refuses (choose another `name`, or a maintainer of the showcase moves the line), and `not checked: ownership.yml of <showcase> is not readable` is a warning. CI runs it too, with the patch after the latest stable tag, or with the first release (`v0.1.0`, `vN.0.0` for a `/vN` module) when there is none.
 
 ## What publish does
 
@@ -61,7 +61,9 @@ Between releases the catalog does not follow the repository. To bring the card u
 It fails only on identity, admission, signature and the artifact:
 
 - the repository id is not the workflow's;
-- `PUB_VANITY` does not admit the name, or the module is revoked in the catalog;
+- `PUB_VANITY` does not admit the repository (its id is no key), or the module is revoked in the catalog;
+- the name's line of `ownership.yml` in the showcase is another repository's, or the showcase has no `ownership.yml` (the first publication of a free name claims its line in the same commit);
+- the module, or its name, belongs to another repository in the showcase: the gate admits repositories, and the showcase holds a name for one;
 - the tag is not annotated, signed and verified;
 - the module breaks the major version rule, or overlaps another module's packages.
 
@@ -87,21 +89,25 @@ Say them to the user when they matter:
 For an owner of the showcase, when it moves to v0.2.3: the showcase's check (`vet`) names the fix. From v0.2.3 the cards live in `catalog/<name>/index.json` instead of `cards/`, carry `type` and `written_by` instead of `publisher`, `neighbors` as an array of facts, and neither a link nor commands; a version file carries no commands either; the root holds `hugs.json` (`{"schema": 1, "type": "vanity", "site": "https://<host>"}`). `vet` refuses a showcase with `cards/`. There is no rewrite: each module publishes its current version again on v0.2.3 (its `Hubs` workflow by hand), which writes the new card and version file. The check:
 
 ```sh
-npx --yes github:octomation/vanity-action#v0.2.3 vet .
+npx --yes github:octomation/vanity-action#v0.3.0 vet .
 ```
 
-With `PUB_VANITY` in the environment (the showcase's CI passes the organization variable), `vet` also holds the published cards and version files to the repositories it admits.
+`vet` reads no gate: it holds one module name to one `repository_id` on the records of the showcase. From v0.3.0 `PUB_VANITY` is `{"<repository id>": "owner/repo"}`, read only by `publish` and by `check` with the catalog token; the earlier form, module name to id, is refused with a fixed message, so the owner rewrites the variable together with moving the publishers to v0.3.0.
 
 ## Revoke
 
-Only when the owner asks. Under the owner's `gh` login (writing organization variables needs `admin:org`):
+Only when the owner asks. Under the owner's `gh` login and git:
 
 ```sh
 node <skill>/scripts/revoke.mjs <name>... --catalog <owner/name> --reason <text> [--hub <dir>] [--dry-run] [--no-push]
 ```
 
-The names are positional, at least one; `--catalog` names the showcase and is required, the script knows none of its own; `--reason` is required, one line. `--hub` is a local clone of the showcase; without it the script clones it into a temporary directory. `--dry-run` prints the plan (the change of `PUB_VANITY`, the files removed, the commit message) and writes nothing; without it the script acts. `--no-push` commits locally and does not push; a later run without it pushes the commit.
+The names are positional, at least one; `--catalog` names the showcase and is required, the script knows none of its own; `--reason` is required, one line. `--hub` is a local clone of the showcase; without it the script clones it into a temporary directory. `--dry-run` prints the plan (the files removed, the commit message) and writes nothing; without it the script acts. `--no-push` commits locally and does not push; a later run without it pushes the commit.
 
 The catalog's own option: `--check <cmd>`, the check of the catalog that runs before the commit; by default the one the catalog's build runs, `vanity-action vet` of this version, pinned by the commit of its tag.
 
-In this order, each step skipped when it is done already, so a second run finishes an interrupted one: the names leave `PUB_VANITY`; in the clone one commit deletes `catalog/<name>/` (the card and its picture) and `history/<name>/` and writes the mark `revoked/<name>.json` with the reason, while the entry `modules/<module path>.json` stays for the import path; the check of the catalog runs, then the push. The message names what is revoked and why: the commit is the audit. `publish` refuses a revoked name. Neighbours' records keep their links to it until their next publication.
+In this order, each step skipped when it is done already, so a second run finishes an interrupted one: in the clone one commit deletes `catalog/<name>/` (the card and its picture) and `history/<name>/` and writes the mark `revoked/<name>.json` with the reason, while the entry `modules/<module path>.json` stays for the import path; the check of the catalog runs, then the push. The message names what is revoked and why: the commit is the audit. `publish` refuses a revoked name. Neighbours' records keep their links to it until their next publication. The mark carries the module's `repository_id`: its card's, or, for a private module, the id GitHub gives the repository of its entry.
+
+`PUB_VANITY` is not touched: it admits repositories, not modules. Whether the publisher stays admitted is the owner's separate decision. The script prints the command that removes the repository's key; do not run it unless the owner asks, and say that it stops every module of that repository, not only the revoked ones. While the repository stays admitted, the mark keeps the module out all the same: `publish` refuses a revoked name, and `vet` refuses a card next to a mark.
+
+`ownership.yml` is not touched either: a revocation does not free the name, its line stays. Removing the line frees the name; it is a maintainer's commit of its own, not part of revoke.

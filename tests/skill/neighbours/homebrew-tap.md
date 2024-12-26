@@ -8,5 +8,5 @@
 - The axes must agree with the package: `kind--service` for a Formula with a `service do` block, `kind--app` for a Cask with an `app`. `check` refuses a mismatch.
 - The `link` step tells the other hubs where the card is, the `brew` command and the service, read from `.goreleaser.yml` at the tag; `publish` keeps what the other hubs' `link` steps give about this project as its neighbours. Nothing to set by hand.
 - To publish again without a release (a new description, topics, neighbours), run the `Hubs` workflow by hand with the tag, or empty for the latest: the run has no artifact, and `publish` takes the package file of that version from the tap. An older tag writes only its entry in the tap's history.
-- When `publish` is refused because the tap does not admit the name, its message carries the command for an owner of the tap's organization (`PUB_BREW`). Once it has run, rerun the failed job.
+- When `publish` is refused because the tap does not admit this repository, its message carries the command for an owner of the tap's organization (`PUB_BREW`, keyed by the repository id). Once it has run, rerun the failed job. A name another repository holds in the tap is refused by the tap itself: choose another name.
 <!-- /hub:brew -->

@@ -14,7 +14,8 @@ pages and the commands from the facts. The local `describe` of the command
 line fills a showcase once, when it is prepared; nothing rewrites the cards
 on a schedule. It follows the model of
 [octomation/changelog-action](https://github.com/octomation/changelog-action):
-one organization variable as the gate, the showcase passed in the call.
+one organization variable as the gate, which admits publishers by their
+repository id and nothing else, the showcase passed in the call.
 Read this before changing anything.
 
 ## Layout
@@ -32,14 +33,15 @@ scripts/publish.mjs      the publication through the GitHub API: gate, entry, ca
 scripts/showcase.mjs     hugs.json of the showcase: the gate before any write, the host of its site
 scripts/link.mjs         link: the module's #VanityRef for the other channels; link --hub; the neighbors of a card
 scripts/history.mjs      the version file history/<name>/<tag>.json of a card
-scripts/gate.mjs         PUB_VANITY: parsing, decisions, the command that admits a module
+scripts/gate.mjs         PUB_VANITY, repository id to owner/repo: parsing, the decision, the commands that admit and remove a repository
+scripts/ownership.mjs    ownership.yml, the names a showcase holds: the grammar, the writer, the claim, the invariant, the early check; the same file in every hub action
 scripts/core.mjs         the core of a card: pure functions of a snapshot, the hubs' shared rules (tests/spec/)
 scripts/snapshot.mjs     the snapshot: the repository, the release and the files, by API, working copy or clone
 scripts/card.mjs         the card: its path, its profiles, the preview, its canonical bytes
 scripts/check.mjs        check: the entry and the card's preview of a working copy, before the tag
 scripts/describe.mjs     describe: the initial fill of a catalog, derived cards and version files
 scripts/fill.mjs         describe on a working copy of a catalog, run once and locally; writes files, never commits
-scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card, the agreement of the files, admission
+scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card, the agreement of the files, the records against ownership.yml
 scripts/vet.mjs          vet: the check of a showcase for its CI, by the package and by code
 scripts/note.mjs         what a project provides, a port of changelog-action's note.mjs
 scripts/cue.mjs          cue v0.18.0, downloaded and checked by sha256; the same file in every hub action
@@ -84,14 +86,16 @@ Hugs, never from an edit here. The action writes `#VanityRecord`
 entry against the package before it writes, and `vet` every record of a
 showcase.
 What the package cannot see is code here: canonical bytes, the agreement
-of the entries, cards and version files, the admission (`scripts/bytes.mjs`),
+of the entries, cards and version files, and their agreement with
+`ownership.yml`, so one module name to one `repository_id`
+(`scripts/bytes.mjs`, `scripts/ownership.mjs`),
 the root module and the host of the site (`scripts/entry.mjs`), the link to
 the own showcase and a second link of one type and showcase
 (`scripts/link.mjs`). Never write a page address, a host or a command: the
 site of the showcase makes them. Before anything is written, `publish`
 reads `hugs.json` of the showcase (`scripts/showcase.mjs`). A change a
-showcase must follow is a breaking release, a patch of the current minor
-before 1.0 (see Versions). README's "The card", "The gate" and "What a
+showcase must follow is a breaking release, a new minor before 1.0 (see
+Versions). README's "The card", "The gate" and "What a
 showcase repository provides" describe both sides; change them together
 with the code. The card's bytes are canonical: two runs of one release
 write the same bytes, which a test keeps.
@@ -101,12 +105,39 @@ module gives one description and one picture to both actions, and this
 repository's own note and picture pass the announcement's rules. Keep it in
 step with the version of changelog-action that `cd` pins.
 
+The gate, `PUB_VANITY`, is `{"<repository id>": "owner/repo"}`: a
+repository is admitted when its id is a key, and one key admits all its
+modules. The value is for people and decides nothing; a value that does
+not name the caller is a warning titled `PUB_VANITY`. It fails closed: a variable that is not
+of that form, the earlier form of module name to id included, refuses with
+a fixed message. It is read only where a publication is judged: `publish`,
+and `check` with the catalog token; `vet`, `describe` and `revoke` never
+read it. That a module name belongs to one repository is the rule of the
+showcase, written in its `ownership.yml` and held by `vet` on its records
+and by `publish` on the showcase it is about to write; never move that rule
+into the gate, and never let the gate read the file.
+
+`ownership.yml` at the root of a showcase is one line per name,
+`<name>: {"<repository id>": "owner/repo"}`, the module name as in
+`catalog/<name>/`, sorted bytewise, nothing else; `scripts/ownership.mjs`
+parses and writes it without a YAML dependency, and is the same file in
+every hub action. The first publication of a name claims its line in the
+commit of its records; a line of another id refuses; a stale label is
+rewritten. A maintainer reserves a name by adding a line, and only removing
+the line frees it: `revoke` never touches the file. `vet` refuses a name
+with records (an entry, a card, a version file, a mark) and no line, and a
+record whose `repository_id` is not the line's; a line without records is a
+reservation. `check` reads the showcase's file before the tag: the raw file
+of a public showcase without a token, else the contents API.
+
 The gate's messages are fixed strings: the log of the caller's job never
-carries the registry, only the decision and the command that admits.
+carries a key or a value of the gate, only the decision and the command
+that admits.
 
 ## A catalog refused the publication
 
-The message ends with the command that admits the module to `PUB_VANITY`.
+The message ends with the command that admits the repository to
+`PUB_VANITY`, by its id.
 It needs an owner of the catalog's organization, using their own `gh`.
 Print it, and run it only with the owner's OK in the conversation. Then
 rerun the failed job and nothing else: `gh run rerun <run-id> --failed`.
@@ -167,16 +198,16 @@ its inputs, outputs, the entry it writes and what it accepts. The series
 starts at `v0.1.0`: the contract is not stable until it has been proven in
 practice, and 1.0.0 is a separate decision.
 
-| Change | v0.2, now | After 1.0 | Examples |
+| Change | Before 1.0 | After 1.0 | Examples |
 |:-------|:----------|:----------|:---------|
 | a fix inside; callers change nothing | patch | patch | retry logic, an error message, a dependency bump of a step |
 | something new; existing calls work as before | patch | minor | a new optional input or output |
-| callers must change their workflow, or a release that passed before is now refused | patch, named as breaking | major | an input renamed, removed or made required, a new token permission, a stricter tag rule, another package list for the same tree, a schema a catalog must follow |
+| callers must change their workflow, or a release that passed before is now refused | minor, named as breaking | major | an input renamed, removed or made required, a new token permission, a stricter tag rule, another package list for the same tree, a schema a catalog must follow |
 
-The current minor, v0.2, is the series that breaks the contract until it
-settles: every release in it is a patch, a breaking one included, and its
-release note and tag message name each breaking part plainly, `breaking:`
-first. The next minor, or 1.0.0, is a separate decision, taken when the
+Before 1.0 a breaking change opens a new minor: v0.3.0, the gate of
+repositories, follows the v0.2 line, whose patches broke the contract while
+it settled. The release note and the tag message name each breaking part
+plainly, `breaking:` first. 1.0.0 is a separate decision, taken when the
 contract holds.
 
 ## Releasing
@@ -217,7 +248,7 @@ This project's agent skills are published to the skills hub with `octomation/ski
 - Give every skill `metadata.summary`: one line of at most 160 characters for people, next to the description for agents; and `metadata.platforms` (`macos linux windows`, separated by spaces): the tool's platforms for the main skill, the same or fewer for an extra skill.
 - The inputs of the channel (`extra-skills`, `platforms`, `embedded` with `binary`, `mcp`, `guide`) are the same in `Check skills`, `Link skills` and the `skills` job; change them in all three.
 - A release that was published keeps its skills: to change them, release a new version. Running `Hubs` by hand with the tag of the current release writes the card again from the repository; with an older tag it adds that version to the history of the hub.
-- When `publish` is refused because the hub does not admit the name, its message carries the command for an owner of the hub's organization (`PUB_SKILLS`). Once it has run, rerun the failed job.
+- When `publish` is refused because the hub does not admit this repository, its message carries the command for an owner of the hub's organization (`PUB_SKILLS`, one key per repository, whatever tools and skills it publishes). Once it has run, rerun the failed job. When it is refused because the plugin name, the tool, belongs to another repository in the hub, name the tool otherwise; an extra skill may share its name with a skill of another plugin.
 <!-- /hub:skills -->
 
 Immutable releases are on for the repository: while a published release

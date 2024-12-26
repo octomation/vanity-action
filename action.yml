@@ -6,8 +6,8 @@ description: >-
   history/<name>/<tag>.json. check runs in CI and before the tag on the
   working copy; link gives the other channels of the release the module's
   facts; publish runs on a released tag, once the showcase's hugs.json names
-  it a vanity showcase of the contract and its PUB_VANITY admits the module,
-  and adds the catalog tag <name>--vX.Y.Z to a new version. Published again
+  it a vanity showcase of the contract and its PUB_VANITY admits the
+  repository by its id, and adds the catalog tag <name>--vX.Y.Z to a new version. Published again
   on the same tag, it rewrites the card from what GitHub tells now; on an
   older tag, only that version's file. The site of the showcase makes the
   pages and the commands; the action writes none.
@@ -56,9 +56,9 @@ inputs:
   token:
     description: >-
       publish. Token with contents write access to the catalog repository.
-      publish also reads the organization variable PUB_VANITY with it, so
-      mint it without permission-* inputs; check reads PUB_VANITY with it
-      when it is given.
+      publish also reads the organization variable PUB_VANITY, repository id
+      to owner/repo, with it, so mint it without permission-* inputs; check
+      reads PUB_VANITY with it when it is given.
     required: false
   tag:
     description: >-

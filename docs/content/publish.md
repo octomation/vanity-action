@@ -117,7 +117,7 @@ module’s facts, its path and its packages main, for the showcase it names:
           cache: false
       - name: Link vanity
         continue-on-error: true
-        uses: octomation/vanity-action@v0.2.3
+        uses: octomation/vanity-action@v0.3.0
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
@@ -158,7 +158,7 @@ The job `vanity` publishes the tag:
       # this showcase itself is dropped. A problem of the card's texts is a
       # warning and never stops the release; the showcase, identity,
       # admission, signature and the artifact do; a prerelease tag is skipped
-      - uses: octomation/vanity-action@v0.2.3
+      - uses: octomation/vanity-action@v0.3.0
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}
@@ -170,7 +170,7 @@ The job `vanity` publishes the tag:
   # /hub:publish:vanity
 ```
 
-The skill writes the action pinned to the commit of the tag `v0.2.3`, with
+The skill writes the action pinned to the commit of the tag `v0.3.0`, with
 the version in a comment, and the showcase of `--catalog-repository` into
 `catalog-repository` of the three regions and into `owner` and
 `repositories` of the token. Set `name` and `packages` the same in the
@@ -192,7 +192,7 @@ The job `hub-check` of CI holds the step `Check vanity`:
           cache: false
       - name: Check vanity
         if: ${{ !cancelled() }}
-        uses: octomation/vanity-action@v0.2.3
+        uses: octomation/vanity-action@v0.3.0
         with:
           command: check
           catalog-repository: octolab/vanity
@@ -268,7 +268,12 @@ with:
 A name is kebab-case segments joined by `/`, at most 64 characters:
 `indexit`, `go-module`, `ecosystem/tablo`. Once published, a module keeps its
 name: a release under another name fails, and a maintainer of the showcase
-renames it.
+renames it. The name is the showcase’s: the first publication claims its
+line in [`ownership.yml`](/card/#ownershipyml) of the showcase, and a
+module of another repository is refused under it, whatever `PUB_VANITY`
+admits. `check` says before the tag whether the name is yours, free or
+held. A maintainer of the showcase can reserve a name for a module that
+has not published yet, and only removing its line frees it.
 
 ## Private and internal repositories
 
@@ -297,13 +302,18 @@ skill’s script with the owner’s `gh`:
 node <skill-dir>/scripts/revoke.mjs <name>... --catalog <owner/name> --reason <text> [--hub <dir>] [--dry-run] [--no-push] [--check <cmd>]
 ```
 
-`--catalog` names the showcase and is required. The names leave
-`PUB_VANITY`; one commit to the showcase deletes `catalog/<name>/`, the card
+`--catalog` names the showcase and is required. One commit to the showcase
+deletes `catalog/<name>/`, the card
 and its picture, and the version files, and writes the mark
 `revoked/<name>.json`; the entry stays, so the import path keeps resolving.
 `--dry-run` prints the plan, `--no-push` commits without pushing, `--hub`
 names a local clone of the showcase (without it the script clones one), and
 `--check` replaces the check of the showcase that runs before the commit.
+`PUB_VANITY` is not touched: it admits the repository, not the module. The
+script prints the command that removes the repository’s key, for the owner
+to run if that is the decision; it stops every module of that repository.
+`ownership.yml` is not touched either: a revocation does not free the name,
+whose line stays until a maintainer removes it in a commit of its own.
 [The card and the gate](/card/#a-revoked-module) has what the showcase keeps.
 
 ## Pin the action
@@ -323,6 +333,20 @@ updates:
     schedule:
       interval: weekly
 ```
+
+## Upgrade from v0.2.3
+
+v0.3.0 reads `PUB_VANITY` in a new form, `{"<repository id>": "owner/repo"}`:
+it admits repositories, one key each, and holds no module names. The switch
+is one step for the owner of the showcase: rewrite the variable, one key per
+publishing repository, together with moving the publishers to v0.3.0,
+with the one-liner of [the release note](/changelog/v0.3.0/#breaking-changes);
+`publish` of an older version refuses the new form, and v0.3.0 refuses the
+old one with a fixed message. The showcase’s check, `vet`, no longer reads
+`PUB_VANITY`: drop it from the environment of the step, and from
+`describe` drop `--gate`, which is no flag any more. The showcase holds
+[`ownership.yml`](/card/#ownershipyml), seeded from its records before the
+publishers move: v0.3.0 refuses a showcase without it.
 
 ## Upgrade from v0.2.2
 
