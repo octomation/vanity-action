@@ -155,10 +155,10 @@ configuration and the action against a fake GitHub, in process and over
 HTTP. `ci` runs actionlint, the tests and the action itself (`command:
 check` on the fixture, then the command line's `entry`) on every push and
 pull request, and monthly. `cd`
-publishes the release of a version tag and announces it with
-changelog-action; see Releasing. Its job `hub` then calls
+publishes the release of a version tag; see Releasing. Its job `hub` then calls
 `cd.hub.yml`, which publishes this repository's own skill to the skills hub
-(block `hub:skills` below); `ci` checks it in the job `hub-check`. `cd.docs` builds the
+(block `hub:skills` below) and announces the release with changelog-action,
+with the links of the other channels; `ci` checks it in the job `hub-check`. `cd.docs` builds the
 site on every change to `docs/`, and on `main` deploys it to GitHub Pages at
 `vanity-action.octolab.org`: before the build it checks that Pages serves the
 domain of `.github/settings.json` with Enforce HTTPS on, after the deploy that
@@ -323,12 +323,15 @@ hand.
    tags from v0.2.0 on: `cd` checks a tag with its own `package.json` and
    `scripts/release-note.mjs`.
 5. `cd` is green: the release job checks that the release is immutable and
-   `gh release verify vX.Y.Z` passes, and the `changelog` job announces it
+   `gh release verify vX.Y.Z` passes, and the job `changelog` of
+   `cd.hub.yml`, `hub / Changelog (<owner>/<repo>)` in the run, announces it
    with octomation/changelog-action: a record of the release, with
-   `docs/public/thumb.png`, in the changelog repository. If the announcement
+   `docs/public/thumb.png` and the links of the other channels of the
+   release, in each changelog repository of its list. If the announcement
    fails after the release is out, rerun that job alone
-   (`gh run rerun <run-id> --failed`), or dispatch `cd` from `main` with the
-   tag; `-f dry-run=true` builds and checks the record without writing it.
+   (`gh run rerun <run-id> --failed`), or run the workflow `Hubs` from
+   `main` for the tag (`gh workflow run cd.hub.yml --ref main -f tag=vX.Y.Z`):
+   a tag announced already keeps its announcement.
    Read changelog-action's "A changelog repository refused the
    announcement" for a refusal.
 6. Move the SHA pin in the modules' workflows (the skill run again, or

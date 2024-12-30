@@ -24,6 +24,16 @@ Overrides in `docs/package.json`:
 | zod | `4.1.12` under `nextra-theme-docs` | **kept vulnerable on purpose**: newer zod breaks Nextra 4.6.1 (shuding/nextra#5036). It validates the repository's own config at build time only; the alert (GHSA-mrhx-c7xc-m3w5) is dismissed as a tolerable risk |
 | @xmldom/xmldom | `^0.9.12` under `speech-rule-engine@4.1.4` | advisories of the version speech-rule-engine asks for |
 
+### The announcement in the hub workflow
+
+- [ ] **When octolab/hugs#100 and octomation/changelog-action#11 are
+  released**: run connect of the changelog skill here. Until then the job
+  `changelog` of `cd.hub.yml`, the region `hub:publish:changelog`, is kept
+  by hand, and the skill of v0.4.1 refuses to connect a project whose hub
+  workflow holds it. Proven when connect leaves the region as it is or
+  rewrites it, and the workflow `Hubs` run by hand from `main` for the
+  newest tag announces nothing new.
+
 ## Checks by occasion
 
 Not open work: what to check each time the occasion comes.
