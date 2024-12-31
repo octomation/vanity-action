@@ -107,6 +107,9 @@ The decisions of `publish`:
   readable showcase without it the warning `<showcase>: ownership.yml is
   missing; every showcase holds its names in it`.
 
+For public modules the preview includes any [series and guides](/card/#series-and-guides).
+A malformed declaration is a form error.
+
 It refuses on a form error, after counting the topics; on a tag that is
 not `vX.Y.Z`, is a prerelease or breaks the major version rule; on a module
 path that is not a Go module path with a host; and, with the catalog token,

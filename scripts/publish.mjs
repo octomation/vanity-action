@@ -436,8 +436,8 @@ export async function publish(opts, deps = {}) {
       const release = await releaseOf(src.rest, caller, tag, { sha: head })
       const files = (deps.files || commitFiles)(root, head)
       const { core, diagnostics } = coreOf({ repo, release, ...files })
-      // a problem of what the project provides never stops the release:
-      // the field is null and the warning says why
+      // Invalid series or guides stop publication in coreOf. Other card
+      // diagnostics leave the affected field null and explain why.
       report(name, diagnostics, warn)
       release_ = { core, files }
     }

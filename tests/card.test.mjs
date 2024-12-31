@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { canonical, card as cardOf } from '../scripts/card.mjs'
+import { check } from '../scripts/check.mjs'
 import { ensureCue } from '../scripts/cue.mjs'
 import { vet } from '../scripts/schema.mjs'
 import { decide, gateOf, MERGE, registration, removal, UNMERGE } from '../scripts/gate.mjs'
@@ -116,6 +117,39 @@ test('the card comes with the entry, in the same commit, in canonical bytes', as
   // says the name is claimed, in the same commit
   assert.deepEqual(warnings, ['links: none given; the card has no neighbors', `notice: fixture: claimed in ownership.yml for ${SOURCE} (repository 1000001)`])
   assert.equal(head.files['ownership.yml'], `fixture: {"1000001": "${SOURCE}"}\n${ROOT_LINE}`)
+})
+
+test('check reads local guides and publish reads the release commit even with a dirty checkout', async () => {
+  const { gh, run } = setup({ metadata: { topics: ['kind--library', 'theme--go-toolkit', 'family--lab', 'series--starters'] } })
+  const write = (dir, path) => writeFileSync(join(dir, '.github/hugs.json'), JSON.stringify({ guides: { agent: path } }))
+  const repo = makeRepo({ edit(dir) {
+    mkdirSync(join(dir, '.github'), { recursive: true })
+    write(dir, 'release/')
+  } })
+  const preview = () => check({ path: repo.dir, repository: SOURCE, tag: 'v1.0.0', packages: 'root' }, {
+    repo: gh.metadata, listMainPackages: () => [], log: () => {},
+  })
+  write(repo.dir, 'draft/')
+  const { project } = (await preview()).preview
+  assert.equal(project.series, 'starters')
+  assert.deepEqual(project.guides, { agent: 'draft/' })
+  write(repo.dir, '../outside/')
+  await assert.rejects(preview, /project.guides: invalid-declaration/)
+  await run(repo, 'v1.0.0')
+  const card = JSON.parse(gh.head().files[CARD])
+  assert.equal(card.schema, 1)
+  assert.equal(card.project.series, 'starters')
+  assert.deepEqual(card.project.guides, { agent: 'release/' })
+})
+
+test('invalid guide paths in the tagged tree stop publication before any write', async () => {
+  const { gh, run } = setup()
+  const repo = makeRepo({ edit(dir) {
+    mkdirSync(join(dir, '.github'), { recursive: true })
+    writeFileSync(join(dir, '.github/hugs.json'), '{"guides":{"agent":"/absolute/"}}')
+  } })
+  await assert.rejects(run(repo, 'v1.0.0'), /simple relative/)
+  assert.equal(gh.calls.graphql, 0)
 })
 
 test('a tag without a GitHub release publishes the card with the release fields null and a warning', async () => {

@@ -15,6 +15,7 @@
 // not stop the others; the catalog with every change passes vet before
 // anything is written.
 
+import { remoteGuide } from './project.mjs'
 import { canonical, card, cardPath, CARD_SCHEMA, CARDS, mainPackagesOf, picturePath } from './card.mjs'
 import { coreOf } from './core.mjs'
 import { historyOf, historyPath, HISTORY } from './history.mjs'
@@ -410,6 +411,7 @@ async function one(entry, held, { src, artifact, warn, writtenBy, links, catalog
   const listed = await artifact(repo.full_name, tag ?? repo.default_branch, { scope: 'root' })
   if (listed.module !== entry.module) warn(`${entry.name}: go.mod at ${tag ?? repo.default_branch} declares ${listed.module}, the entry ${entry.module}`)
   if (tag && listed.commit && listed.commit !== entry.commit) throw new RefusedError(`${repo.full_name} ${tag} checked out at ${listed.commit}, the entry at ${entry.commit}`)
+  snapshot.guideFile = await remoteGuide(src.rest, repo.full_name, tag ? entry.commit : listed.commit)
   const t = transition({ ...base, snapshot, mains: listed.mains })
   // the neighbours as the links files of the other channels give them; a
   // set the contract refuses is left out with a warning

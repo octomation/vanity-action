@@ -104,6 +104,8 @@ A module that is not public gets no card: the showcase is public.
 | `project.emoji`, `project.about` | the repository description `<emoji> <what it is>` |
 | `project.url` | the website, when it is an https URL |
 | `project.kind`, `theme`, `family`, `status` | the topic axes `kind--…`, `theme--…`, `family--…`, `status--…` (see [Topic axes](#topic-axes)), and the Template flag (`kind: template`); `status` is `active` without a topic |
+| `project.series` | optional `series--<slug>` topic within the family |
+| `project.guides` | one or both guide paths, relative to the project’s HTTPS website |
 | `project.archived`, `fork`, `upstream`, `license` | the repository's flags, the parent of a fork, the SPDX id |
 | `neighbors` | the refs of the other channels of the release, from the input `links`; `[]` without them (see [The neighbours](#the-neighbours)) |
 | `thumb` | `thumb.png` when `docs/public/thumb.png` at the tag is a PNG of 2400×1260 or 1200×630 of at most 2 MiB, written next to the card; else `null` |
@@ -111,10 +113,11 @@ A module that is not public gets no card: the showcase is public.
 | `main_packages` | the packages named `main` at the tag that a user installs: the module root and `cmd/<name>`, full paths, sorted; may be `[]` |
 | `packages` | the packages of the module at the tag, full import paths, sorted, the module root first: the `packages` of the entry written with the card; a page lists them as they are |
 
-A value that breaks its rule is `null`, and the run prints one line per field
+For descriptive text and pictures, an invalid value becomes `null`. The run prints one line per field
 and class, such as `thumb: form error wrong-size (1733x908)` or
-`project.emoji: warning no-emoji`; `check` refuses the form errors,
-`publish` and the initial fill never do. The rules are the same in all hubs and the action
+`project.emoji: warning no-emoji`. Only `check` refuses those form errors.
+Invalid series or guide declarations stop all three commands for the
+affected module. The rules are the same in all hubs and the action
 reproduces the cases of the shared specification in its tests
 (`tests/spec.test.mjs`).
 
@@ -156,7 +159,7 @@ release from GitHub, checked by its sha256.
 
 ### Topic axes
 
-The card reads four axes from the repository’s topics, each of the form
+The card reads five axes from the repository’s topics, each of the form
 `<axis>--<value>`:
 
 | Topic | Field | |
@@ -164,13 +167,45 @@ The card reads four axes from the repository’s topics, each of the form
 | `kind--<kind>` | `project.kind` | exactly one; a template repository needs none, the Template flag says it |
 | `theme--<theme>` | `project.theme` | exactly one |
 | `family--<family>` | `project.family` | at most one |
+| `series--<slug>` | `project.series` | at most one, requires a family |
 | `status--<status>` | `project.status` | only when the project is not active: `experimental`, `legacy` |
 
-The prefixes `kind--`, `theme--`, `family--` and `status--` are reserved: a
+The prefixes `kind--`, `theme--`, `family--`, `series--` and `status--` are reserved: a
 topic that starts with one is always a declaration. Values are open, so a
 new value is carried as it is; two values of one axis are a form error. An
 archived project is declared by the repository’s Archived flag, never by a
 topic. `check` prints the axes it read and counts the topics, at most 20.
+
+### Series and guides
+
+A series groups related modules within a family. Two families can use
+the same series name independently. Use lowercase letters and digits
+with single hyphens between words. Change topics and refresh the card
+to change its series.
+
+To link a guide for people, a guide for agents or both, add a regular
+UTF-8 file named `.github/hugs.json` of at most 4096 bytes to the module
+repository.
+
+```json
+{"guides":{"human":"docs/","agent":"docs/agents/"}}
+```
+
+The paths start at the project’s HTTPS website. For a site at
+`https://example.org/tool`, the agent guide above opens at
+`https://example.org/tool/docs/agents/`. Use simple relative paths
+without a leading slash, parent segments, query or fragment.
+
+`check` previews the working copy. `publish` reads the tagged commit.
+The initial fill with `describe` reads the commit of the entry’s tag, or
+the checked-out default branch commit for a module without a version.
+An incomplete tree fails that module’s check. Changing a path takes a
+new release. Moving the site only requires refreshing the card.
+
+Both fields are optional under contract 1. Upgrade Hugs and the showcase’s
+`vet` before updating publishers. Older validators reject the extra keys.
+Check existing topics first, since the next publication picks up any
+series already declared.
 
 ### The neighbours
 

@@ -229,6 +229,13 @@ field is `null` and the log has one line per field and class,
 The module has no picture. Add a PNG of 2400×1260 or 1200×630 at
 `docs/public/thumb.png`.
 
+**`project.series: invalid-declaration`**, **`project.guides: invalid-declaration`**
+
+Check that a single `series--<slug>` has a single `family--<family>`.
+For guides, check the HTTPS website and the [paths](/card/#series-and-guides)
+in `.github/hugs.json` at the release commit. A malformed declaration
+prevents that module’s card from being published.
+
 **`thumb: form error not-png`, `first-chunk-not-ihdr`, `wrong-size (<w>x<h>)`, `too-large`**
 
 The picture is not a PNG, not 2400×1260 or 1200×630, or larger than 2 MiB.

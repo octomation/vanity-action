@@ -7,6 +7,7 @@
 // host of the module path is taken from go.mod as it is: publish holds it to
 // the site of the showcase. It writes nothing.
 
+import { workingGuide } from './project.mjs'
 import { cardPath, mainPackagesOf, preview } from './card.mjs'
 import { coreOf, outsideDictionary } from './core.mjs'
 import { report } from './describe.mjs'
@@ -18,7 +19,7 @@ import { RefusedError, UsageError, git, listMainPackages, listPackages, modulePa
 import { repositoryByName, workingFiles } from './snapshot.mjs'
 
 export const MAX_TOPICS = 20
-const AXIS_PREFIXES = ['kind--', 'theme--', 'family--', 'status--']
+const AXIS_PREFIXES = ['kind--', 'theme--', 'family--', 'series--', 'status--']
 
 // occupancy tells how many of the 20 topics are taken and how many the
 // declarations still need.
@@ -80,7 +81,8 @@ export async function check(opts, deps = {}) {
 
   // no release yet: the core of the working copy without the release fields
   const files = (deps.workingFiles || workingFiles)(root)
-  const { core, diagnostics } = coreOf({ repo, release: null, ...files })
+  const previewGuide = () => repo.visibility === 'public' ? workingGuide(root) : undefined
+  const { core, diagnostics } = coreOf({ repo, release: null, ...files, previewGuide })
   // the card's packages by the code publish writes them with
   const view = preview({ core, name, module, mainPackages: mainPackagesOf(module, mains), packages: entry.packages })
 
@@ -95,12 +97,12 @@ export async function check(opts, deps = {}) {
     // the axes as the card will carry them; a value outside the
     // dictionary in use is information, so a typo such as kind--clii shows
     const p = view.project
-    log(`axes: kind ${p.kind ?? '—'}, theme ${p.theme ?? '—'}, family ${p.family ?? '—'}, status ${p.status ?? '—'}`)
+    log(`axes: kind ${p.kind ?? '—'}, theme ${p.theme ?? '—'}, family ${p.family ?? '—'}${p.series ? `, series ${p.series}` : ''}, status ${p.status ?? '—'}`)
     for (const [axis, value] of outsideDictionary(p)) log(`axes: ${axis} ${value} is outside the dictionary in use; carried as it is`)
   }
 
   const refusals = card ? diagnostics.filter((d) => d.class === 'form-error').map((d) => `${d.field}: ${d.code}${d.detail ? ` (${d.detail})` : ''}`) : []
-  if (card && (repo.topics.some((t) => AXIS_PREFIXES.some((p) => t.startsWith(p))) || diagnostics.some((d) => d.field.startsWith('project.') && ['kind', 'theme', 'family', 'status'].includes(d.field.slice(8))))) {
+  if (card && (repo.topics.some((t) => AXIS_PREFIXES.some((p) => t.startsWith(p))) || diagnostics.some((d) => d.field.startsWith('project.') && ['kind', 'theme', 'family', 'series', 'status'].includes(d.field.slice(8))))) {
     log(occupancy(repo.topics, diagnostics).text)
   }
 

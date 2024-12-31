@@ -3,6 +3,7 @@
 // the GitHub API, from a working copy, or from a git commit. core.mjs turns a
 // snapshot into the core block; nothing here decides a value.
 
+import { committedGuide } from './project.mjs'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -110,7 +111,7 @@ export async function apiSnapshot(rest, repo, tag, release) {
 }
 
 // commitFiles reads the files of a snapshot from a commit of a local clone.
-export const commitFiles = (root, commit) => ({ readme: readBlob(root, commit, README), thumb: readBlob(root, commit, THUMB_PATH) })
+export const commitFiles = (root, commit) => ({ readme: readBlob(root, commit, README), thumb: readBlob(root, commit, THUMB_PATH), guideFile: committedGuide(root, commit) })
 
 // workingFiles reads them from a working copy as it is (check, before the
 // tag).

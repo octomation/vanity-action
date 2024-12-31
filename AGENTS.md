@@ -100,6 +100,13 @@ showcase repository provides" describe both sides; change them together
 with the code. The card's bytes are canonical: two runs of one release
 write the same bytes, which a test keeps.
 
+Keep `scripts/project.mjs` identical to Hugs’ `hub/project.mjs` alongside
+the schema copy. For public cards, `check` reads `.github/hugs.json` in the
+working copy, `publish` at the release commit and `describe` at the resolved
+artifact commit. Invalid guides or a series without a family stop the
+affected module. Update the showcase’s Hugs and `vet` pins before using
+these optional fields of contract 1.
+
 `scripts/note.mjs` is a port of changelog-action's `scripts/note.mjs`: a
 module gives one description and one picture to both actions, and this
 repository's own note and picture pass the announcement's rules. Keep it in
@@ -241,11 +248,12 @@ Once:
 
 - **Repository description** — one line, `<emoji> <what it is>.` Every hub shows it.
 - **Website** — the https address of the project's site, if it has one.
-- **Topics** — declare the axes with topics of the form `<axis>--<value>`: one `kind--<kind>` (a template repository needs none: the Template flag says it), one `theme--<theme>`, at most one `family--<family>`, and `status--<status>` when the project is not active. An archived project is declared by the Archived flag. The prefixes `kind--`, `theme--`, `family--`, `status--` are reserved. Values are open; the ones in use today are:
+- **Topics** — declare the axes with topics of the form `<axis>--<value>`: one `kind--<kind>` (a template repository needs none: the Template flag says it), one `theme--<theme>`, at most one `family--<family>`, optionally one `series--<slug>` within that family, and `status--<status>` when the project is not active. An archived project is declared by the Archived flag. The prefixes `kind--`, `theme--`, `family--`, `series--`, `status--` are reserved. Values are open; the ones in use today are:
   - kinds: `cli`, `app`, `action`, `service`, `library`, `research`, `catalog`, `template`, `site`
   - themes: `agents`, `dev-workflow`, `knowledge`, `productivity`, `go-toolkit`, `platform`
   - families: `octolab`, `tact`, `sparkle`, `hugs`, `lifeos`
   - statuses: `experimental`, `legacy`
+- **Project guides** — `.github/hugs.json` may hold `{"guides":{"human":"docs/","agent":"docs/agents/"}}`. Supply either path or both, relative to the HTTPS website. Remove or adapt this file when creating a project from a template. Activate guides or series only once every target showcase accepts them.
 - **README** — open it with `# Name` and a paragraph about the project before the first subheading. The hubs take the title from that heading and the description from that paragraph. For them to get both: the heading is a `#` line, not `<h1>` and not an underlined title, and not a generic word (`Tool`, `Service`, `Module`, `Library`, `Template`, `Project`); the paragraph stands outside a quote, is not set wholly in bold or italics, and is at most 400 characters. A quote, badges and a bold line in the header are fine, but none of them becomes the description.
 - **`docs/public/thumb.png`** — PNG, 2400×1260 or 1200×630, at most 2 MiB. Use the same file as the site's `og:image`.
 - **`docs/public/icon.svg`** — a square mark, at most 64 KiB, no scripts and no external references.

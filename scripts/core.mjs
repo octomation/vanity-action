@@ -9,6 +9,8 @@
 // Every length counts code points, every class is spelled out: JavaScript's
 // \s, \S, ., length, trim() and the i flag read wider than the specification.
 
+import { cardFields } from './project.mjs'
+
 // --- definitions ------------------------------------------------------------------
 
 // WHITE_SPACE is the Unicode White_Space property.
@@ -536,5 +538,6 @@ export function coreOf(snapshot) {
     },
     thumb,
   }
+  Object.assign(core.project, cardFields(core.project, repo.topics, snapshot.guideFile, snapshot.previewGuide, diag.list))
   return { core, diagnostics: diag.list }
 }

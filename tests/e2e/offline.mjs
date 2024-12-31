@@ -71,6 +71,9 @@ export function source({ dir = SNAPSHOTS, state = 'as-is', spec = SPEC } = {}) {
     if (!r) return null
     const rest = seg.slice(4)
     if (!rest.length) return r.repo
+    // These legacy snapshots predate .github/hugs.json. A complete tree
+    // lacking .github confirms its absence only at a known artifact commit.
+    if (rest[0] === 'git' && rest[1] === 'trees' && Object.entries(ARTIFACTS).some(([key, artifact]) => key.startsWith(`${r.repo.full_name}@`) && artifact.commit === rest[2])) return { truncated: false, tree: [] }
     if (rest[0] === 'git' && rest[1] === 'ref' && rest[2] === 'tags') {
       const rel = r.releases.get(rest.slice(3).join('/'))
       return rel ? { object: { type: 'commit', sha: rel.sha } } : null

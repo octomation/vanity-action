@@ -183,6 +183,14 @@ is: `publish` holds it to the site of the showcase. `publish` would write
 the same fields as `null` with the same warning: a text never stops a
 release.
 
+To group modules, add one `series--<slug>` topic alongside `family--<family>`.
+To link guides for people or agents, put one or both paths in
+`.github/hugs.json`, for example
+`{"guides":{"human":"docs/","agent":"docs/agents/"}}`. Paths are relative
+to the project’s HTTPS website. `check` reads the working copy and
+`publish` reads the release commit. Upgrade Hugs and the showcase’s
+`vet` before a publisher uses either optional field of contract 1.
+
 Outside a workflow: `npx --yes github:octomation/vanity-action#v0.3.0 check --tag vX.Y.Z`
 (see [the command line](#-the-command-line)).
 
@@ -478,6 +486,8 @@ A module that is not public gets no card: the showcase is public.
 | `project.emoji`, `project.about` | the repository description `<emoji> <what it is>` |
 | `project.url` | the website, when it is an https URL |
 | `project.kind`, `theme`, `family`, `status` | topics of the form `<axis>--<value>`: `kind--…`, `theme--…`, `family--…`, `status--…`, one value each, and the Template flag (`kind: template`); `status` is `active` without a topic; the Archived flag, not a topic, declares an archived project |
+| `project.series` | optional `series--<slug>` topic within the family |
+| `project.guides` | one or both guide paths, relative to the project’s HTTPS website |
 | `project.archived`, `fork`, `upstream`, `license` | the repository's flags, the parent of a fork, the SPDX id |
 | `neighbors` | the refs of the other channels of the release, from the input `links`; `[]` without them, see [Neighbours](#-neighbours) |
 | `thumb` | `thumb.png` when `docs/public/thumb.png` at the tag is a PNG of 2400×1260 or 1200×630 of at most 2 MiB, written next to the card; else `null` |
@@ -493,10 +503,11 @@ The file of each version, `history/<name>/<tag>.json`, is `#VanityVersion`:
 note of the first `changelog` neighbour that names one, or `null`. The file
 of the card's tag says what the card says.
 
-A value that breaks its rule is `null`, and the run prints one line per field
+For descriptive text and pictures, an invalid value becomes `null`. The run prints one line per field
 and class, such as `thumb: form error wrong-size (1733x908)` or
-`project.emoji: warning no-emoji`; `check` refuses the form errors, `publish`
-and `describe` never do. The rules are the same in all hubs and the action
+`project.emoji: warning no-emoji`. Only `check` refuses those form errors.
+Invalid series or guide declarations stop all three commands for the
+affected module. The rules are the same in all hubs and the action
 reproduces the cases of the shared specification in its tests
 (`tests/spec.test.mjs`, data in `tests/spec/`).
 
