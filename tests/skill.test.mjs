@@ -186,7 +186,7 @@ test('the common block is the canonical text, verbatim', () => {
 
 const TEMPLATES = readTemplates(join(SKILL, 'templates'))
 // the templates as connect writes them without the network: the tag, marked
-const WRITTEN = Object.fromEntries(Object.entries(TEMPLATES).map(([f, t]) => [f, fill(apply(t, { tag: 'v0.3.0', sha: null }), SHOWCASE)]))
+const WRITTEN = Object.fromEntries(Object.entries(TEMPLATES).map(([f, t]) => [f, fill(apply(t, { tag: 'v0.3.1', sha: null }), SHOWCASE)]))
 const wf = (dir, f) => readFileSync(join(dir, '.github/workflows', f), 'utf8')
 function repo(files = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'vanity-connect-'))
@@ -359,7 +359,7 @@ test('the action\'s own repository: its regions call the action by path, uses: .
   }
 })
 
-// remote makes a repository of the action with the tag v0.3.0, lightweight
+// remote makes a repository of the action with the tag v0.3.1, lightweight
 // or annotated; returns its path and the commit of the tag
 function remote(annotated) {
   const dir = mkdtempSync(join(tmpdir(), 'vanity-remote-'))
@@ -367,9 +367,9 @@ function remote(annotated) {
   git('init', '-q', '-b', 'main')
   git('commit', '-q', '--allow-empty', '-m', 'release')
   const commit = git('rev-parse', 'HEAD')
-  if (annotated) git('tag', '-a', 'v0.3.0', '-m', 'v0.3.0')
-  else git('tag', 'v0.3.0')
-  const object = git('rev-parse', 'refs/tags/v0.3.0')
+  if (annotated) git('tag', '-a', 'v0.3.1', '-m', 'v0.3.1')
+  else git('tag', 'v0.3.1')
+  const object = git('rev-parse', 'refs/tags/v0.3.1')
   assert.equal(object === commit, !annotated)
   return { dir, commit, object }
 }
@@ -377,7 +377,7 @@ function remote(annotated) {
 test('connect pins the action by the commit of its tag, an annotated tag dereferenced; offline the tag, then the SHA on a rerun', (t) => {
   t.after(() => { process.env.VANITY_ACTION_REMOTE = OFFLINE })
   const tagOnly = TEMPLATES['publish.vanity.yml']
-  assert.ok(tagOnly.includes('uses: octomation/vanity-action@v0.3.0\n') && !/pin: sha/.test(Object.values(TEMPLATES).join('')))
+  assert.ok(tagOnly.includes('uses: octomation/vanity-action@v0.3.1\n') && !/pin: sha/.test(Object.values(TEMPLATES).join('')))
   const outputs = []
   for (const annotated of [false, true]) {
     const r = remote(annotated)
@@ -385,12 +385,12 @@ test('connect pins the action by the commit of its tag, an annotated tag derefer
     const dir = repo()
     const first = connect({ catalog: SHOWCASE, path: dir })
     const all = [wf(dir, 'cd.hub.yml'), wf(dir, 'ci.hub.yml')].join('')
-    assert.equal(all.match(new RegExp(`uses: octomation/vanity-action@${r.commit} # v0\\.3\\.0$`, 'gm')).length, 3, all)
-    assert.ok(!all.includes('vanity-action@v0.3.0'))
+    assert.equal(all.match(new RegExp(`uses: octomation/vanity-action@${r.commit} # v0\\.3\\.1$`, 'gm'))?.length, 3, all)
+    assert.ok(!all.includes('vanity-action@v0.3.1'))
     if (annotated) assert.ok(!all.includes(r.object))
     const agents = readFileSync(join(dir, 'AGENTS.md'), 'utf8')
-    assert.ok(agents.includes(`\`npx --yes github:octomation/vanity-action#${r.commit} check --tag vX.Y.Z --packages all # v0.3.0\``), agents)
-    assert.ok(first.lines.includes(`  npx --yes github:octomation/vanity-action#${r.commit} check --tag vX.Y.Z --packages all --path ${dir} # v0.3.0`), first.lines.join('\n'))
+    assert.ok(agents.includes(`\`npx --yes github:octomation/vanity-action#${r.commit} check --tag vX.Y.Z --packages all # v0.3.1\``), agents)
+    assert.ok(first.lines.includes(`  npx --yes github:octomation/vanity-action#${r.commit} check --tag vX.Y.Z --packages all --path ${dir} # v0.3.1`), first.lines.join('\n'))
     assert.ok(!first.lines.some((l) => /could not be resolved/.test(l)))
     // a second pass changes nothing; offline it keeps the SHA of this version
     assert.ok(connect({ catalog: SHOWCASE, path: dir }).lines.includes('workflows: up to date'))
@@ -405,9 +405,9 @@ test('connect pins the action by the commit of its tag, an annotated tag derefer
     const later = repo()
     const tagged = connect({ catalog: SHOWCASE, path: later })
     assert.ok(tagged.lines.some((l) => /pinned by the tag for now, marked # pin: sha after release; connect again with the network/.test(l)))
-    assert.ok(wf(later, 'cd.hub.yml').includes('uses: octomation/vanity-action@v0.3.0 # pin: sha after release\n'))
+    assert.ok(wf(later, 'cd.hub.yml').includes('uses: octomation/vanity-action@v0.3.1 # pin: sha after release\n'))
     assert.ok(!/vanity-action@v0\.2\.3\n/.test(wf(later, 'cd.hub.yml') + wf(later, 'ci.hub.yml')), 'never a bare tag')
-    assert.ok(readFileSync(join(later, 'AGENTS.md'), 'utf8').includes('github:octomation/vanity-action#v0.3.0 check'))
+    assert.ok(readFileSync(join(later, 'AGENTS.md'), 'utf8').includes('github:octomation/vanity-action#v0.3.1 check'))
     process.env.VANITY_ACTION_REMOTE = r.dir
     const pinned = connect({ catalog: SHOWCASE, path: later })
     assert.ok(pinned.lines.some((l) => /hub:publish:vanity v1 differs from this skill's text/.test(l)), pinned.lines.join('\n'))

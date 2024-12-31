@@ -9,8 +9,16 @@ import Link from 'next/link'
 
 What each release changes for the workflows that call the action.
 
+<Link href="/changelog/v0.3.1/" className="release-entry">
+  <span className="release-label">v0.3.1 · LATEST</span>
+  <h2>Find related modules and their guides.</h2>
+  <p>Use a <code>series--</code> topic to group Go modules and <code>.github/hugs.json</code> to link guides for people and agents from their cards.</p>
+  <p>Upgrade Hugs and the showcase’s <code>vet</code> before publishing either field. Existing workflows keep their inputs and outputs.</p>
+  <span className="card-link">Explore the release <span aria-hidden="true">→</span></span>
+</Link>
+
 <Link href="/changelog/v0.3.0/" className="release-entry">
-  <span className="release-label">v0.3.0 · LATEST</span>
+  <span className="release-label">v0.3.0 · STABLE</span>
   <h2>The gate admits repositories, not names.</h2>
   <p>PUB_VANITY is an object of repository id to owner/repo, one key per repository: being a key is the admission and nothing else. A module name belongs to one repository by the ownership.yml of the showcase.</p>
   <p>A new minor, since it breaks: the owner rewrites the variable together with moving the publishers to v0.3.0; vet no longer reads it.</p>

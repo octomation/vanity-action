@@ -35,8 +35,8 @@ the `check` to run. Until the skills hub serves it, copy it from the tag with
 one command:
 
 ```bash
-curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.3.0.tar.gz \
-  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.3.0/skills/vanity-action
+curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.3.1.tar.gz \
+  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.3.1/skills/vanity-action
 ```
 
 then ask the agent to connect the module, or run
@@ -66,7 +66,7 @@ into one array, and each channel has its own publishing job. Vanity's part:
           cache: false
       - name: Link vanity
         continue-on-error: true
-        uses: octomation/vanity-action@v0.3.0
+        uses: octomation/vanity-action@v0.3.1
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
@@ -80,7 +80,7 @@ and the job `vanity`
 checkout of the tag, Go, the token of the GitHub App for the showcase, then
 
 ```yaml
-      - uses: octomation/vanity-action@v0.3.0
+      - uses: octomation/vanity-action@v0.3.1
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}
@@ -191,7 +191,7 @@ to the project’s HTTPS website. `check` reads the working copy and
 `publish` reads the release commit. Upgrade Hugs and the showcase’s
 `vet` before a publisher uses either optional field of contract 1.
 
-Outside a workflow: `npx --yes github:octomation/vanity-action#v0.3.0 check --tag vX.Y.Z`
+Outside a workflow: `npx --yes github:octomation/vanity-action#v0.3.1 check --tag vX.Y.Z`
 (see [the command line](#-the-command-line)).
 
 ## 🔁 Describe once, locally
@@ -205,7 +205,7 @@ printed, and leaves `published` cards alone; a maintainer commits the
 result:
 
 ```bash
-GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.3.0 \
+GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.3.1 \
   describe --hub ../vanity --catalog-repository octolab/vanity \
   --links brew.json --links install.json --links skills.json --out out
 ```
@@ -431,7 +431,7 @@ A module that is not public gets no card: the showcase is public.
   "links": {
     "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
   },
-  "written_by": "octomation/vanity-action@v0.3.0",
+  "written_by": "octomation/vanity-action@v0.3.1",
   "project": {
     "name": "maintainer",
     "title": "I'm a maintainer",
@@ -674,7 +674,7 @@ sorted by name` or `ownership.yml:<n>: <name> appears twice`.
   judged, never by a check of the whole showcase:
 
   ```sh
-  npx --yes github:octomation/vanity-action#v0.3.0 vet .
+  npx --yes github:octomation/vanity-action#v0.3.1 vet .
   ```
 
   It prints `OK <N> records`, or one line per problem and exit 1, and
@@ -779,7 +779,7 @@ and the showcase admits a module before it writes anything.
 ## 🧑‍🔧 The command line
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.3.0 check --tag vX.Y.Z \
+npx --yes github:octomation/vanity-action#v0.3.1 check --tag vX.Y.Z \
   [--path DIR] [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] \
   [--catalog-repository OWNER/NAME]
 ```
@@ -792,7 +792,7 @@ that showcase, and without it prints `ownership.yml is not checked: no
 catalog-repository`; it never asks the gate.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.3.0 entry --path . \
+npx --yes github:octomation/vanity-action#v0.3.1 entry --path . \
   [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] \
   [--branch B] [--visibility V] [--topics a,b] [--commit SHA] [--version vX.Y.Z]
 ```
@@ -805,7 +805,7 @@ GitHub `origin`, `--name` to
 the repository name, `--version` to `null`.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.3.0 vet [<showcase dir>]
+npx --yes github:octomation/vanity-action#v0.3.1 vet [<showcase dir>]
 ```
 
 checks a showcase checkout, as above: `hugs.json`, no `cards/`, every record
@@ -815,9 +815,9 @@ the records, a card of a newer contract, a stray file under `catalog/` or
 `modules/`.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.3.0 link --tag vX.Y.Z --catalog-repository OWNER/NAME \
+npx --yes github:octomation/vanity-action#v0.3.1 link --tag vX.Y.Z --catalog-repository OWNER/NAME \
   [--path DIR] [--name NAME] [--repository OWNER/NAME] [--link-file FILE]
-npx --yes github:octomation/vanity-action#v0.3.0 link --hub <showcase dir> --catalog-repository OWNER/NAME
+npx --yes github:octomation/vanity-action#v0.3.1 link --hub <showcase dir> --catalog-repository OWNER/NAME
 ```
 
 prints the ref of the module at the tag for the showcase of
@@ -843,7 +843,7 @@ the repository's name (ASCII case ignored), else the one with the newest
 tag, a tie by name; a notice names the others.
 
 ```bash
-npx --yes github:octomation/vanity-action#v0.3.0 core <snapshot dir>...
+npx --yes github:octomation/vanity-action#v0.3.1 core <snapshot dir>...
 ```
 
 prints the core block and its diagnostics for a snapshot in the layout of
