@@ -134,4 +134,4 @@ outputs:
 
 runs:
   using: node24
-  main: scripts/action.mjs
+  main: dist/scripts/action.mjs

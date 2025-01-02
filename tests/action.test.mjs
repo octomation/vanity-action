@@ -14,7 +14,7 @@ import { annotation, attention } from '../scripts/log.mjs'
 import { compareStable, format } from '../scripts/entry.mjs'
 import { CATALOG, FIXTURE_PACKAGES, FakeGitHub, MODULE, SOURCE, SOURCE_ID, entry, makeRepo } from './fake.mjs'
 
-const ACTION = fileURLToPath(new URL('../scripts/action.mjs', import.meta.url))
+const ACTION = fileURLToPath(new URL('../dist/scripts/action.mjs', import.meta.url))
 const repo = makeRepo()
 let gh
 let api
@@ -25,7 +25,7 @@ before(async () => {
 })
 after(() => gh.close())
 
-// action runs scripts/action.mjs with the inputs and the runner's variables.
+// action runs dist/scripts/action.mjs with the inputs and the runner's variables.
 // spawn, not spawnSync: the fake server runs in this process.
 function action(inputs, { workspace = repo.dir, env = {} } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'vanity-action-run-'))

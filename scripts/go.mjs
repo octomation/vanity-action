@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 export class UsageError extends Error {}
 export class RefusedError extends Error {}
 
-const HELPER = fileURLToPath(new URL('./packages.go', import.meta.url))
+const HELPER = fileURLToPath(new URL('../scripts/packages.go', import.meta.url))
 
 // goEnv isolates go from the caller's configuration: no workspace, no env
 // file, no flags, no toolchain switch, no network. The helper runs in GOPATH

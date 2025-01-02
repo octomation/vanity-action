@@ -7,7 +7,7 @@ the vanity showcase the workflow names, such as
 `go.octolab.org` (`check` before the tag, `link` for the other channels of
 the release, `publish` on it), and the command line that prints an entry or
 a card's preview for maintainers and checks a showcase (`vet`). It writes by
-contract 1 of Hugs: `schema/hugs/` is a copy of the package of the contract,
+contract 1 of Hugs: `dist/schema/hugs/` is a copy of the package of the contract,
 never edited here, and the action knows no showcase, host, page or command
 of its own. The showcase names its site in `hugs.json`; Hugs makes the
 pages and the commands from the facts. The local `describe` of the command
@@ -45,9 +45,9 @@ scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to
 scripts/vet.mjs          vet: the check of a showcase for its CI, by the package and by code
 scripts/note.mjs         what a project provides, a port of changelog-action's note.mjs
 scripts/cue.mjs          cue v0.18.0, downloaded and checked by sha256; the same file in every hub action
-scripts/schema.mjs       schema/hugs/: the definition of each path, the vet of records and of a showcase
+scripts/schema.mjs       dist/schema/hugs/: the definition of each path, the vet of records and of a showcase
 scripts/release-note.mjs cd's check of this repository's own note and picture
-schema/hugs/             the package of contract 1 of Hugs, a copy as it is: the records of every type
+dist/schema/hugs/             the package of contract 1 of Hugs, a copy as it is: the records of every type
 skills/vanity-action/    the connection skill: AGENTS.md blocks, the workflows, check, revoke
 tests/                   unit and end-to-end tests on a fake GitHub
 tests/fixtures/module/   a module with every kind of directory the lister meets
@@ -61,13 +61,14 @@ docs/public/thumb.png    the picture of the project, rendered from docs/scripts/
 .github/settings.json    the Pages domain, with HTTPS enforced; SHA pins required for Actions
 ```
 
-No npm dependencies and no build: the runner runs the sources on its own
-Node.js 24, so there is no `dist/` to keep in step. The site in `docs/` has
-dependencies of its own, in `docs/package.json`; the action never loads them. Node 22 or later and Go
+The runner and CLI use committed Node.js 24 bundles in `dist/`. Run
+`npm ci` for development and `npm run build` after changing sources,
+the version or the Hugs pin. Commit the whole output, including the Go
+helper and schema. CI verifies it with `npm run check:dist`. Node 22 or later and Go
 1.21 or later locally, with cue v0.18.0 on `PATH` (or `CUE_BIN` naming it); if it is missing,
 the tests download it like the action does. `scripts/packages.go` imports the
 standard library only and runs in GOPATH mode, so it needs no `go.mod`.
-`package.json` ships `bin/`, `schema/` and `scripts/`: `npx` runs the entry
+`package.json` ships `bin/` and `dist/`: `npx` runs the entry
 command from them, and a showcase runs `vet` of one commit of a tag, pinned
 by SHA with the version in a comment.
 
@@ -77,7 +78,7 @@ a change of both, and must keep reading the entries already published.
 
 ## The card and the gate
 
-`schema/hugs/` is the contract with every showcase and every module: the
+`dist/schema/hugs/` is the contract with every showcase and every module: the
 package of Hugs, copied without a change; a new version of it comes from
 Hugs, never from an edit here. The action writes `#VanityRecord`
 (`catalog/<name>/index.json`), `#VanityVersion` (`history/<name>/<tag>.json`),

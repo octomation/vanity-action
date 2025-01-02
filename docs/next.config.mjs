@@ -4,6 +4,7 @@ const withNextra = nextra({ defaultShowCopyCode: true })
 const staticExport = process.env.TARGET === 'static'
 
 export default withNextra({
+  turbopack: { root: import.meta.dirname },
   agentRules: false,
   basePath: process.env.BASE_PATH || '',
   trailingSlash: true,

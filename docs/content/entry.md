@@ -97,7 +97,7 @@ release frozen: a later run of the same version finds it and compares.
 
 ## Kept in step
 
-The entry format is `#VanityEntry` of the contract, `schema/hugs/`, and the
+The entry format is `#VanityEntry` of the contract, `dist/schema/hugs/`, and the
 invariants of the showcase are code, `scripts/entry.mjs`, which `publish`
 and `vet` both run. A change of the format comes from Hugs, and must keep
 reading the entries already published.

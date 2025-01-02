@@ -4,9 +4,8 @@
   "version": "0.3.1",
   "description": "Publishes the Go module of a release",
   "files": [
-    "bin/",
-    "schema/",
-    "scripts/"
+    "dist/",
+    "bin/"
   ],
   "license": "MIT",
   "type": "module",
@@ -14,9 +13,15 @@
     "node": ">=22"
   },
   "bin": {
-    "vanity-action": "bin/vanity-action.mjs"
+    "vanity-action": "dist/bin/vanity-action.mjs"
   },
   "scripts": {
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/bundle.mjs",
+    "check:dist": "node scripts/bundle.mjs --check"
+  },
+  "devDependencies": {
+    "@octolab/hugs": "git+https://github.com/octolab/hugs.git#3773b211dc76664b6414a56633b4854c9b93d4bc",
+    "esbuild": "0.28.2"
   }
 }

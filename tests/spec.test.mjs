@@ -158,3 +158,17 @@ test('the count of the cases', () => {
   // printed for the report; the groups above fail on their own
   console.log(JSON.stringify(COUNTS))
 })
+
+test('the shared diagnostics keep the codes and details printed by Vanity', () => {
+  const d = new core.Diagnostics()
+  core.axesFields(['kind--service', 'theme--platform'], true, d)
+  core.descriptionFields('', d)
+  core.readmeFields(Buffer.from('# 🎉\n\n' + 'x'.repeat(401)), d)
+  assert.deepEqual(d.list.map(({ field, code, detail }) => [field, code, detail]), [
+    ['project.kind', 'kind-with-template-flag', 'service'],
+    ['project.emoji', 'no-emoji', undefined],
+    ['project.about', 'empty-description', undefined],
+    ['project.title', 'empty-title', undefined],
+    ['project.description', 'too-long', '401'],
+  ])
+})

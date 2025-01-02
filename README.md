@@ -513,7 +513,7 @@ reproduces the cases of the shared specification in its tests
 
 The bytes are canonical: two-space JSON, keys in this order, every character
 from U+007F on escaped as `\uXXXX`, a final newline. The contract is the
-package of Hugs, copied into [`schema/hugs/`](schema/hugs/) without a
+package of Hugs, copied into [`dist/schema/hugs/`](dist/schema/hugs/) without a
 change, and the action checks with `cue vet` before it writes anything:
 `publish` the card against `#VanityRecord`, the version file against
 `#VanityVersion`, a new entry against `#VanityEntry` and the links against
@@ -655,7 +655,7 @@ sorted by name` or `ownership.yml:<n>: <name> appears twice`.
   takes v0.3.0.
 - **A branch `main`** that the action commits to and tags.
 - **The check.** Entries, cards, version files and marks follow the
-  contract of Hugs, `schema/hugs/`. One command, pinned by the commit of
+  contract of Hugs, `dist/schema/hugs/`. One command, pinned by the commit of
   the tag of the action version the showcase takes, checks the whole
   showcase: `hugs.json`; no `cards/` of the previous layout; every record
   against the definition of its place; canonical ASCII bytes of every

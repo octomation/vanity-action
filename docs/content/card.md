@@ -142,7 +142,7 @@ and the `og:image` of the module’s site. There is no input for another path.
 ### The contract
 
 The format is the contract of Hugs: its package is copied into
-[`schema/hugs/`](https://github.com/octomation/vanity-action/tree/main/schema/hugs)
+[`dist/schema/hugs/`](https://github.com/octomation/vanity-action/tree/main/dist/schema/hugs)
 without a change, and a new version of it comes from Hugs. `publish` checks
 the card it writes against `#VanityRecord`, the version file against
 `#VanityVersion` and the links against `#Neighbor`; `link` checks its ref
@@ -150,7 +150,7 @@ against `#VanityRef`; the initial fill checks the whole showcase as it will
 be, with the check a showcase runs. One record alone:
 
 ```sh
-cue vet -c -d '#VanityRecord' schema/hugs/*.cue catalog/maintainer/index.json
+cue vet -c -d '#VanityRecord' dist/schema/hugs/*.cue catalog/maintainer/index.json
 ```
 
 What fails writes nothing, the entry included. The action runs

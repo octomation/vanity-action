@@ -14,7 +14,11 @@ import { fileURLToPath } from 'node:url'
 
 import { cueVet } from './cue.mjs'
 
-export const SCHEMA_DIR = fileURLToPath(new URL('../schema/hugs/', import.meta.url))
+export const SCHEMA_DIR = fileURLToPath(
+  typeof HUGS_BUNDLED !== 'undefined' && HUGS_BUNDLED
+    ? new URL('../schema/hugs/', import.meta.url)
+    : new URL('.', import.meta.resolve('@octolab/hugs/schema/core.cue')),
+)
 // the number of the contract the package holds
 export const CONTRACT = 1
 
@@ -56,7 +60,7 @@ export function vetMany(cue, files, definition) {
     // cue names a file relative to its working directory: the values as
     // ./<name>, the package as schema/hugs/<file>
     return cueVet(cue, ['-c', '-d', definition, ...packageFiles(), ...listed.map((f) => `./${f.slice(dir.length + 1)}`)], { cwd: dir }).map((line) =>
-      line.replace(/(?:\.\.\/)+(?:[^\s:]*\/)?schema\/hugs\//g, 'schema/hugs/').replaceAll(SCHEMA_DIR, 'schema/hugs/'),
+      line.replace(/(?:\.\.\/)+(?:[^\s:]*\/)?(?:schema\/hugs|@octolab\/hugs\/schema)\//g, 'schema/hugs/').replaceAll(SCHEMA_DIR, 'schema/hugs/'),
     )
   } finally {
     rmSync(dir, { recursive: true, force: true })

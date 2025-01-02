@@ -119,7 +119,7 @@ version file `history/<name>/<tag>.json`; a file whose bytes are the same is
 not sent again, and a picture the release no longer has is removed. The
 card, the version file and a new entry are checked against the contract
 first, `#VanityRecord`, `#VanityVersion` and `#VanityEntry` of
-`schema/hugs/`: a record that fails
+`dist/schema/hugs/`: a record that fails
 writes nothing. [The card and the gate](/card/) has their
 format. A tag published again writes the card and its version file, the
 entry only when its visibility changed, and never a new tag;
