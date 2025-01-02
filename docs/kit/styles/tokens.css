@@ -1,0 +1,63 @@
+/* Design tokens of Hugs Actions ("Linear × Stripe — Dichroic Laser Optics").
+   Deep gallery obsidian (#08090c), razor-thin optical hairlines, generous breathing
+   room and pure wavelength accents across five independent peer channels. */
+
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #38ef9c;
+}
+
+@property --hue {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 155;
+}
+
+:root {
+  color-scheme: dark;
+  --hue: 155;
+  --accent: #38ef9c;
+
+  /* Gallery obsidian surfaces */
+  --bg: #08090c;
+  --bg-deck: #0c0e13;
+  --bg-raise: #12151d;
+  --bg-high: #181c26;
+  --bg-inset: #06070a;
+  --bg-glass: rgba(8, 9, 12, 0.82);
+  --veil: rgba(8, 9, 12, 0.86);
+
+  /* Whisper-thin optical hairlines */
+  --line: rgba(255, 255, 255, 0.075);
+  --line-strong: rgba(255, 255, 255, 0.145);
+
+  /* Crisp gallery typography */
+  --ink: #f5f7fa;
+  --ink-2: #c6cdd8;
+  --ink-3: #8f98a8;
+  --ink-4: #6f7887;
+
+  --accent-ink: #05110b;
+  --accent-soft: color-mix(in oklch, var(--accent) 13%, transparent);
+  --accent-faint: color-mix(in oklch, var(--accent) 5.5%, transparent);
+  --accent-line: color-mix(in oklch, var(--accent) 42%, transparent);
+
+  --ok: #38ef9c;
+  --warn: #ffc24b;
+  --danger: #ff6b52;
+
+  --font-display: 'Space Grotesk Variable', 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-text: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.6, 0, 0.9, 0.3);
+
+  --bar: 56px;
+  --gutter: clamp(20px, 4.5vw, 64px);
+  --max: 1380px;
+  --radius: 8px;
+  --radius-l: 14px;
+}

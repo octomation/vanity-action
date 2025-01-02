@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hugs Action page record",
+  "description": "The machine-readable facts of one page of a Hugs Action site: index.json next to the HTML page, paired with its Markdown twin index.md.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "kind",
+    "title",
+    "description",
+    "url",
+    "markdown",
+    "site",
+    "latest_release",
+    "commands",
+    "neighbours"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri",
+      "description": "The published schema URL on this site."
+    },
+    "kind": {
+      "enum": ["home", "doc", "releases", "release"],
+      "description": "What kind of page this record describes."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "markdown": {
+      "type": "string",
+      "format": "uri"
+    },
+    "site": {
+      "type": "object",
+      "required": ["name", "url", "repository", "agents", "showcase", "llms"],
+      "properties": {
+        "name": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "repository": { "type": "string", "format": "uri" },
+        "agents": { "type": "string", "format": "uri" },
+        "showcase": { "type": "string", "format": "uri" },
+        "llms": { "type": "string", "format": "uri" }
+      }
+    },
+    "latest_release": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["version", "url", "markdown"],
+          "properties": {
+            "version": { "type": "string", "pattern": "^v\\d+\\.\\d+\\.\\d+" },
+            "url": { "type": "string", "format": "uri" },
+            "markdown": { "type": "string", "format": "uri" }
+          }
+        }
+      ]
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^v\\d+\\.\\d+\\.\\d+"
+    },
+    "date": {
+      "type": ["string", "null"],
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    },
+    "latest": { "type": "boolean" },
+    "tagged": { "type": "boolean" },
+    "historical": { "type": "boolean" },
+    "notice": { "type": "string", "minLength": 1 },
+    "current": { "type": "string", "format": "uri" },
+    "github": { "type": "string", "format": "uri" },
+    "since": { "type": "string" },
+    "compare": { "type": "string", "format": "uri" },
+    "group": { "type": "string" },
+    "wire": {
+      "type": "object",
+      "required": ["uses", "command"],
+      "properties": {
+        "uses": { "type": "string" },
+        "command": { "type": "string" },
+        "template": { "type": "boolean" },
+        "uses_note": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["value", "label"],
+        "properties": {
+          "value": { "type": "string" },
+          "label": { "type": "string" }
+        }
+      }
+    },
+    "channels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "url"],
+        "properties": {
+          "name": { "type": "string" },
+          "what": { "type": "string" },
+          "url": { "type": "string", "format": "uri" },
+          "command": { "type": "string" }
+        }
+      }
+    },
+    "family": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "url"],
+        "properties": {
+          "name": { "type": "string" },
+          "line": { "type": "string" },
+          "showcase": { "type": "string", "format": "uri" },
+          "url": { "type": "string", "format": "uri" }
+        }
+      }
+    },
+    "docs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/page" }
+    },
+    "releases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["version", "title", "url", "markdown"],
+        "properties": {
+          "version": { "type": "string" },
+          "title": { "type": "string" },
+          "date": { "type": ["string", "null"] },
+          "url": { "type": "string", "format": "uri" },
+          "markdown": { "type": "string", "format": "uri" }
+        }
+      }
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["run"],
+        "additionalProperties": false,
+        "properties": {
+          "run": { "type": "string", "minLength": 1 },
+          "section": { "type": "string" },
+          "tab": { "type": "string" },
+          "tabs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "stop_if": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["condition", "action"],
+        "additionalProperties": false,
+        "properties": {
+          "condition": { "type": "string", "minLength": 1 },
+          "action": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "neighbours": {
+      "type": "object",
+      "additionalProperties": {
+        "oneOf": [
+          { "type": "null" },
+          { "$ref": "#/$defs/page" }
+        ]
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "home" } }, "required": ["kind"] },
+      "then": { "required": ["wire", "docs"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "doc" } }, "required": ["kind"] },
+      "then": { "required": ["group", "sections"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "releases" } }, "required": ["kind"] },
+      "then": { "required": ["releases"] }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "release" } }, "required": ["kind"] },
+      "then": { "required": ["version", "date", "latest", "tagged", "historical", "notice", "sections"] }
+    }
+  ],
+  "$defs": {
+    "page": {
+      "type": "object",
+      "required": ["title", "url", "markdown"],
+      "properties": {
+        "title": { "type": "string" },
+        "group": { "type": "string" },
+        "url": { "type": "string", "format": "uri" },
+        "markdown": { "type": "string", "format": "uri" },
+        "record": { "type": "string", "format": "uri" }
+      }
+    }
+  }
+}

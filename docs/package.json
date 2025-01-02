@@ -2,21 +2,27 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node kit/build.mjs",
     "start": "next start",
     "thumb": "node scripts/thumb.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/jetbrains-mono": "^5.2.8",
+    "@fontsource-variable/space-grotesk": "^5.2.8",
     "next": "^16.5.3",
     "nextra": "^4.6.1",
-    "nextra-theme-docs": "^4.6.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "remark-gfm": "^4.0.1",
+    "remark-mdx": "^3.1.1",
+    "remark-parse": "^11.0.0",
+    "remark-stringify": "^11.0.0",
+    "three": "^0.187.0",
+    "unified": "^11.0.5",
+    "yaml": "^2.9.1"
   },
   "overrides": {
-    "nextra-theme-docs": {
-      "zod": "4.1.12"
-    },
     "speech-rule-engine@4.1.4": {
       "@xmldom/xmldom": "^0.9.12"
     },

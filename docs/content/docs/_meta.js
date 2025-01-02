@@ -1,0 +1,15 @@
+export default {
+  '-- start': { type: 'separator', title: 'Onboarding' },
+  index: 'Get started',
+  publish: 'Publish from a module',
+  rules: 'What a module promises',
+  decisions: 'What the action decides',
+  packages: 'Which packages are listed',
+  '-- reference': { type: 'separator', title: 'Contract & CLI' },
+  entry: 'The entry and the catalog',
+  card: 'The card and the gate',
+  reference: 'Inputs and outputs',
+  'entry-command': 'Print an entry',
+  troubleshooting: 'Troubleshooting',
+  agents: 'For coding agents',
+}

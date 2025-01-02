@@ -1,0 +1,37 @@
+---
+title: For coding agents
+description: How a coding agent wires vanity-action for custom Go import paths, keeps private subpackages protected and knows when to stop and ask.
+stop_if:
+  - condition: "The vanity showcase refuses publication because `PUB_VANITY` does not list the source repository ID."
+    action: "Stop and give the printed `gh api` organization variable command to an owner of the showcase organization."
+  - condition: "A published release tag `<name>--vX.Y.Z` already exists in the showcase pointing to a different commit or package list."
+    action: "Stop immediately; published Go module versions are immutable in the proxy and showcase — cut a new version tag instead."
+  - condition: "A private or internal repository sets `packages: all` without explicit confirmation from the owner."
+    action: "Keep `packages: auto` (which publishes only the module root for private/internal repositories) unless the owner explicitly approves exposing subpackage paths."
+  - condition: "Any edit would raise `<!-- hub:vanity v1 -->` or `# hub:vanity v1` above `v1`."
+    action: "Stop immediately; hub markers remain `v1` permanently."
+---
+
+Read <RepoFile path="AGENTS.md" /> and <RepoFile path="skills/vanity-action/SKILL.md" /> before editing `go.mod` or `.github/workflows/`. Every page of this site publishes its Markdown twin (`index.md`) and JSON record (`index.json`) next to the HTML address, indexed by `/llms.txt`.
+
+## Inspect a module entry locally
+
+Print the canonical 11-key module manifest from tracked git files without touching any showcase:
+
+<Pinned>
+
+```sh
+npx --yes github:octomation/vanity-action#vX.Y.Z entry --path .
+```
+
+</Pinned>
+
+## Invariants to preserve
+
+- **Tracked files only.** `vanity-action` lists packages from a clean export of the tagged commit across every `GOOS`, `GOARCH` and `cgo` flag; untracked files and nested `go.mod` subtrees are excluded.
+- **`packages: auto` protects private paths.** Public repositories publish all packages; private and internal repositories publish only `""` (the root) so internal package names never leak into a public vanity showcase.
+- **Templates stay green.** Repositories newly created from `go-module`, `go-tool` or `go-service` whose `go.mod` still names another host skip with a warning instead of failing the release.
+
+## When to stop and ask
+
+<StopIf rules={metadata.stop_if} />

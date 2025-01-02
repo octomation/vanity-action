@@ -1,85 +1,237 @@
 <!doctype html>
-<!-- The source of public/thumb.png: render it with scripts/thumb.mjs at
-     1200×630 CSS pixels and a device scale of 2, a 2400×1260 PNG. The page
-     is laid out at 1733×908 and zoomed to the height of 630; the 2 pixels it
-     is wider are cut at the right edge, on the background. The panes on
-     the right are the ones of the landing page (components/release.jsx,
-     ReleaseStage), with the styles of app/brand.css and app/landing.css, held
-     at the end of the run. -->
+<!-- Source of public/thumb.png: rendered at 1800×945 CSS px × 4/3 = 2400×1260 PNG via scripts/thumb.mjs. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="../app/brand.css">
-<link rel="stylesheet" href="../app/landing.css">
 <style>
-  html { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
-  body { margin: 0; width: 1733px; height: 908px; overflow: hidden; zoom: 0.693833; }
+  :root {
+    --accent: #4db8ff;
+    --accent-soft: rgba(77, 184, 255, 0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1800px;
+    height: 945px;
+    overflow: hidden;
+    background: #08090c;
+    color: #f5f7fa;
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
   body {
-    position: relative; display: grid; grid-template-columns: 830px 1fr; align-items: center; padding: 0 0 0 96px; box-sizing: border-box;
-    background: radial-gradient(110% 90% at 8% 0%, #ffffff 0%, #faf8f5 45%, #f1edf3 100%); color: #1e1830;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    padding: 38px 44px;
+    background:
+      radial-gradient(54% 72% at 72% 52%, var(--accent-soft) 0%, rgba(8, 9, 12, 0) 76%),
+      #08090c;
   }
-  body::before {
-    content: ''; position: absolute; inset: 0; pointer-events: none;
-    background-image: linear-gradient(rgba(30, 24, 48, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(30, 24, 48, 0.05) 1px, transparent 1px);
-    background-size: 56px 56px;
-    -webkit-mask-image: radial-gradient(70% 80% at 30% 40%, #000 10%, transparent 75%);
+  .gallery {
+    width: 100%;
+    height: 100%;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 24px;
+    display: grid;
+    grid-template-rows: 62px 1fr 70px;
+    overflow: hidden;
+    background: rgba(8, 9, 12, 0.72);
   }
-  .copy { position: relative; }
-  .mark { display: flex; align-items: center; gap: 18px; font: 750 58px/1 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -2.4px; }
-  .mark span { font-size: 56px; letter-spacing: 0; }
-  h1 { margin: 74px 0 0; font: 650 84px/1.02 -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: -3.6px; }
-  h1 em { font-style: normal; color: #6c3fb4; }
-  .line { margin: 36px 0 0; font: 26px/1.4 ui-monospace, Menlo, monospace; color: #605a6e; }
-  .version { position: absolute; left: 96px; bottom: 64px; font: 600 26px/1 ui-monospace, Menlo, monospace; color: #6c3fb4; }
-  .panes { position: relative; display: grid; gap: 22px; width: 640px; margin-left: 40px; }
-  .va-home { padding: 0; max-width: none; overflow: visible; }
-  .va-stage { margin: 0; }
-  .va-pane { font-size: 17px; line-height: 1.7; }
-  .va-pane header { font-size: 15px; padding: 15px 20px; }
-  .va-checks { padding: 20px; gap: 9px; }
-  .va-checks li { grid-template-columns: 22px auto 1fr; }
-  .va-decision, .va-tag { margin: 0 20px 20px; }
-  .va-commit { margin: 20px 20px 0; padding: 14px 16px; }
-  .va-commit small { font-size: 14px; }
-  .va-verified { font-size: 13px; }
-  .va-diff { margin: 14px 20px 18px; }
-  .va-diff p { font-size: 15px; }
-  .va-diff-file { font-size: 14px !important; }
-  .va-home * { animation: none !important; }
+  .conveyor {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    padding: 0 42px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    font: 500 18px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+    color: #8f98a8;
+  }
+  .node {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    white-space: nowrap;
+  }
+  .node i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .node.active {
+    color: #f5f7fa;
+  }
+  .node.active i {
+    background: var(--accent);
+    box-shadow: 0 0 14px var(--accent);
+  }
+  .rail {
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.08), var(--accent), rgba(255,255,255,0.08));
+    opacity: 0.55;
+  }
+  .main {
+    display: grid;
+    grid-template-columns: 810px 1fr;
+    min-height: 0;
+  }
+  .copy {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 28px;
+    padding: 48px 56px;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .brand img {
+    width: 54px;
+    height: 54px;
+    border-radius: 13px;
+  }
+  .brand span {
+    font-size: 32px;
+    font-weight: 500;
+    color: #8f98a8;
+    letter-spacing: -0.02em;
+  }
+  .brand b {
+    color: #f5f7fa;
+    font-weight: 660;
+  }
+  h1 {
+    font-size: 68px;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    color: #f5f7fa;
+  }
+  h1 em {
+    display: block;
+    font-style: normal;
+    color: var(--accent);
+  }
+  .subline {
+    font: 500 20px/1.45 ui-monospace, 'SF Mono', Menlo, monospace;
+    color: #8f98a8;
+  }
+  .stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .beam {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), rgba(255,255,255,0.88), var(--accent));
+    box-shadow: 0 0 24px var(--accent);
+    opacity: 0.48;
+  }
+  .stage img {
+    position: relative;
+    z-index: 2;
+    width: 670px;
+    height: 670px;
+    object-fit: contain;
+    mix-blend-mode: screen;
+    filter: contrast(1.16) brightness(0.9);
+    -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent 96%);
+    mask-image: radial-gradient(closest-side, #000 58%, transparent 96%);
+  }
+  .footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 42px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font: 500 18px/1 ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  .meta-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .version {
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-weight: 650;
+  }
+  .contract {
+    color: #8f98a8;
+  }
+  .peers {
+    display: inline-flex;
+    align-items: center;
+    gap: 20px;
+    color: #6f7887;
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+    font-size: 18px;
+  }
+  .peer {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .peer i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dot);
+    opacity: 0.55;
+  }
+  .peer.on {
+    color: #f5f7fa;
+    font-weight: 600;
+  }
+  .peer.on i {
+    opacity: 1;
+    box-shadow: 0 0 12px var(--dot);
+  }
 </style>
 </head>
 <body>
-  <div class="copy">
-    <div class="mark"><span>🤴</span>vanity-action</div>
-    <h1>Tag the release.<br><em>go.octolab.org follows.</em></h1>
-    <p class="line">One signed tag in. One signed commit out.</p>
+  <div class="gallery">
+    <div class="conveyor">
+      <span class="node"><i></i>go.mod @ tag</span>
+      <span class="rail"></span>
+      <span class="node active"><i></i>octomation/vanity-action</span>
+      <span class="rail"></span>
+      <span class="node active"><i></i>go.octolab.org ↗</span>
+    </div>
+
+    <div class="main">
+      <div class="copy">
+        <div class="brand">
+          <img src="../public/icon.svg" alt="">
+          <span>hugs / <b>vanity-action</b></span>
+        </div>
+        <h1>Own your Go domain.<em>Run zero servers.</em></h1>
+        <p class="subline">Static ?go-get=1 metadata · all OS & build tags · frozen versions</p>
+      </div>
+      <div class="stage">
+        <div class="beam"></div>
+        <img src="../public/art/vanity.webp" alt="">
+      </div>
+    </div>
+
+    <div class="footer">
+      <div class="meta-left">
+        <div class="version">v0.3.3</div>
+        <span class="contract">#VanityRecord · PUB_VANITY</span>
+      </div>
+      <div class="peers"><span class="peer " style="--dot:#38ef9c"><i></i>Install</span><span class="peer " style="--dot:#ffb638"><i></i>Brew</span><span class="peer on" style="--dot:#4db8ff"><i></i>Vanity</span><span class="peer " style="--dot:#d47aff"><i></i>Skills</span><span class="peer " style="--dot:#ff6b4a"><i></i>Changelog</span></div>
+    </div>
   </div>
-  <div class="va-home"><div class="panes va-stage">
-    <section class="va-pane is-action">
-      <header><span class="va-crown">🤴</span><span>vanity-action · publish</span></header>
-      <ol class="va-checks">
-        <li><span class="va-tick">✓</span><code>go.mod</code><span>go.octolab.org/toolset/indexit</span></li>
-        <li><span class="va-tick">✓</span><code>3 packages</code><span>from the tracked files</span></li>
-        <li><span class="va-tick">✓</span><code>v0.4.2</code><span>annotated, signed, verified</span></li>
-        <li><span class="va-tick">✓</span><code>catalog</code><span>every rule holds</span></li>
-      </ol>
-      <p class="va-decision">decision: <b>publish</b></p>
-    </section>
-    <section class="va-pane">
-      <header><span class="va-dots"><i></i><i></i><i></i></span><span>octolab/vanity · main</span></header>
-      <div class="va-commit">
-        <p><b>chore(indexit): publish v0.4.2</b><span class="va-verified">Verified</span></p>
-        <small>octolab-releaser[bot] committed</small>
-      </div>
-      <div class="va-diff">
-        <p class="va-diff-file">modules/go.octolab.org/toolset/indexit.json</p>
-        <p class="is-del">-  "version": "v0.4.1",</p>
-        <p class="is-add">+  "version": "v0.4.2",</p>
-      </div>
-      <p class="va-tag"><span>⌁</span> indexit--v0.4.2</p>
-    </section>
-  </div></div>
-  <div class="version">v0.3.3</div>
 </body>
 </html>

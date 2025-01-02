@@ -296,14 +296,12 @@ hand.
    `description` there is one line of at most 400 characters and becomes the
    description of the announcement. The body after the heading becomes the
    release body, and Dependabot quotes it in its pull requests. Set `version`
-   in `package.json` to `X.Y.Z`. Bring the site along: the note's label in
-   `docs/content/changelog/_meta.js`, a card on top of
-   `docs/content/changelog/index.mdx` (the previous one becomes `STABLE`), the
+   in `package.json` to `X.Y.Z`. Bring the site along: the
    label of `docs/public/thumb.png` (see `docs/README.md`), and every pin of
-   the previous version; only old notes and changelog cards may keep it:
+   the previous version; only old notes may keep it:
 
    ```sh
-   grep -rn 'vX\.Y\.W' README.md docs/README.md docs/content docs/components docs/scripts
+   grep -rn 'vX\.Y\.W' README.md docs/README.md docs/site.config.mjs docs/content/docs docs/landing docs/scripts
    ```
 
    Pages that describe a changed input, output, decision or message change
