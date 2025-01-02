@@ -6,6 +6,12 @@ on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to verify before advancing main.
+        type: string
+        required: true
   schedule:
     - cron: 0 7 1 * * # at 07:00 on day-of-month 1, UTC
   workflow_dispatch:
@@ -27,7 +33,7 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { ref: '${{ inputs.ref }}', persist-credentials: false }
       - name: Run actionlint
         uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 # 1.7.12
         with:
@@ -40,7 +46,7 @@ jobs:
     steps:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { ref: '${{ inputs.ref }}', persist-credentials: false }
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24.22.3 }
@@ -52,6 +58,10 @@ jobs:
       - run: npm run check:dist
       - name: Run tests
         run: npm test
+      - name: Describe and publish into a local showcase
+        run: node tests/e2e/run.mjs replay .vanity-replay
+      - name: Check the published records with the proposed Hugs reader
+        uses: ./.github/actions/hugs
 
   # the action as a module's workflow runs it, on the fixture module checked
   # out at the workspace root; command check reads the API, writes nothing
@@ -62,7 +72,7 @@ jobs:
     steps:
       - name: Checkout the action
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { path: action, persist-credentials: false }
+        with: { path: action, ref: '${{ inputs.ref }}', persist-credentials: false }
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24.22.3 }
@@ -107,13 +117,13 @@ jobs:
     name: Notifying
     needs: [ lint, test, action ]
     runs-on: ubuntu-24.04
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !inputs.ref
       && (failure() || success())
 
     steps:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with: { ref: '${{ inputs.ref }}', persist-credentials: false }
 
       - name: Send notification
         uses: ./.github/actions/notify
@@ -128,6 +138,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       # hub:check begin
       # hub:check:skills v1

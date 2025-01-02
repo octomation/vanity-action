@@ -1,0 +1,9 @@
+name: Check the replayed Go showcase
+description: Read the records produced by this action and build their site in memory.
+runs:
+  using: composite
+  steps:
+    - uses: octolab/hugs@3773b211dc76664b6414a56633b4854c9b93d4bc # v0.2.7
+      with:
+        command: check
+        root: .vanity-replay

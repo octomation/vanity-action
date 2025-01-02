@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The offline end-to-end run, written to local directories:
 //
+//   node tests/e2e/run.mjs replay <dir>    describe, then publish into the same complete catalog
 //   node tests/e2e/run.mjs dry-run <dir>   the catalog after describe over the
 //                                          entries of as-is (<dir>/as-is) and
 //                                          after publish of every published
@@ -34,8 +35,9 @@ export const PUBLISHED = [
   ['reminders', 'tact-app/reminders', 'v0.1.0'],
 ]
 
-function writeTree(dir, files) {
-  rmSync(dir, { recursive: true, force: true })
+function writeTree(dir, files, { fresh = false } = {}) {
+  if (fresh) mkdirSync(dir)
+  else rmSync(dir, { recursive: true, force: true })
   for (const [path, bytes] of Object.entries(files)) {
     const f = join(dir, ...path.split('/'))
     mkdirSync(dirname(f), { recursive: true })
@@ -67,7 +69,19 @@ export async function target() {
 }
 
 const [command, out, state = 'as-is'] = process.argv.slice(2)
-if (command === 'dry-run' && out) {
+if (command === 'replay' && out) {
+  // The historical target deliberately lacks some history. Start with the
+  // initial fill so the site can check every version that a card names.
+  const initial = await asIs()
+  if (initial.out.failed) throw new Error(initial.out.failed)
+  let files = initial.files
+  for (const [name, repository, tag] of PUBLISHED) {
+    const result = await runPublish({ files, repository, tag })
+    if (result.out.decision !== 'publish') throw new Error(name + ': ' + result.log.join('\n'))
+    files = result.files
+  }
+  writeTree(out, files, { fresh: true })
+} else if (command === 'dry-run' && out) {
   const a = await asIs()
   writeTree(join(out, 'as-is'), a.files)
   const t = await target()
@@ -102,6 +116,6 @@ if (command === 'dry-run' && out) {
   if (changed.length || unchecked.length || r.out.failed) process.exit(1)
   console.log('nothing written')
 } else if (command) {
-  console.error('usage: node tests/e2e/run.mjs dry-run|core-out <dir> | again <hub dir> [as-is|target]')
+  console.error('usage: node tests/e2e/run.mjs replay|dry-run|core-out <dir> | again <hub dir> [as-is|target]')
   process.exit(2)
 }
