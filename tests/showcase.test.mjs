@@ -5,12 +5,14 @@
 // is written.
 
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-import { ensureCue } from '../scripts/cue.mjs'
+import { ensureCue } from '@octolab/hugs/cue'
 import { format } from '../scripts/entry.mjs'
 import { link } from '../scripts/link.mjs'
 import { publish } from '../scripts/publish.mjs'
@@ -50,6 +52,26 @@ function setup({ showcase, root = true } = {}) {
 
 test('the records of the example showcase pass the package', () => {
   assert.deepEqual(vetCatalog(CUE, asMap(showcaseFiles())), [])
+})
+
+test('the bundled action vets the showcase checkout without publisher inputs', (t) => {
+  const workspace = mkdtempSync(join(tmpdir(), 'vanity vet-'))
+  t.after(() => rmSync(workspace, { recursive: true, force: true }))
+  const root = join(workspace, 'showcase')
+  mkdirSync(join(root, 'modules'), { recursive: true })
+  cpSync(join(DIR, 'hugs.json'), join(root, 'hugs.json'))
+  writeFileSync(join(root, 'ownership.yml'), 'go: {"42": "acme/go"}\n')
+  const rootEntry = join(root, 'modules/go.example.org.json')
+  writeFileSync(rootEntry, format(ROOT))
+  const action = fileURLToPath(new URL('../dist/scripts/action.mjs', import.meta.url))
+  const run = () => spawnSync(process.execPath, [action], {
+    cwd: tmpdir(), encoding: 'utf8', env: { CUE_BIN: CUE, PATH: process.env.PATH, GITHUB_WORKSPACE: workspace, INPUT_COMMAND: 'vet', INPUT_PATH: 'showcase' },
+  })
+  const valid = run()
+  assert.equal(valid.status, 0, valid.stdout + valid.stderr)
+  writeFileSync(rootEntry, '{')
+  const invalid = run()
+  assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr)
 })
 
 test('publish writes into the example showcase what the contract takes', async () => {

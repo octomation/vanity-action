@@ -3,7 +3,7 @@
 // the GitHub API, from a working copy, or from a git commit. core.mjs turns a
 // snapshot into the core block; nothing here decides a value.
 
-import { committedGuide } from './project.mjs'
+import { committedGuide } from '@octolab/hugs/project'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

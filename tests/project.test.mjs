@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { coreOf } from '../scripts/core.mjs'
-import { remoteGuide } from '../scripts/project.mjs'
+import { remoteGuide } from '@octolab/hugs/project'
 
 const fields = (repo, guideFile) => {
   const { core } = coreOf({ repo, guideFile, readme: null, icon: null, thumb: null, release: null })

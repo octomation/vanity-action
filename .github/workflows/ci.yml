@@ -54,12 +54,12 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: 1.27.4, cache: false }
 
-      - run: npm ci
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check:dist
       - name: Run tests
         run: npm test
       - name: Describe and publish into a local showcase
-        run: node tests/e2e/run.mjs replay .vanity-replay
+        run: npm run replay
       - name: Check the published records with the proposed Hugs reader
         uses: ./.github/actions/hugs
 

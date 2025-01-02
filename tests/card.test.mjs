@@ -10,7 +10,7 @@ import { test } from 'node:test'
 
 import { canonical, card as cardOf } from '../scripts/card.mjs'
 import { check } from '../scripts/check.mjs'
-import { ensureCue } from '../scripts/cue.mjs'
+import { ensureCue } from '@octolab/hugs/cue'
 import { vet } from '../scripts/schema.mjs'
 import { decide, gateOf, MERGE, registration, removal, UNMERGE } from '../scripts/gate.mjs'
 import { UNMERGE as SKILL_UNMERGE } from '../skills/vanity-action/scripts/revoke.mjs'

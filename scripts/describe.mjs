@@ -15,12 +15,12 @@
 // not stop the others; the catalog with every change passes vet before
 // anything is written.
 
-import { remoteGuide } from './project.mjs'
+import { remoteGuide } from '@octolab/hugs/project'
 import { canonical, card, cardPath, CARD_SCHEMA, CARDS, mainPackagesOf, picturePath } from './card.mjs'
 import { coreOf } from './core.mjs'
 import { historyOf, historyPath, HISTORY } from './history.mjs'
 import { neighborsOf } from './link.mjs'
-import { ensureCue } from './cue.mjs'
+import { ensureCue } from '@octolab/hugs/cue'
 import { vetFiles } from './vet.mjs'
 import { isName, MODULES, parseEntry } from './entry.mjs'
 import { claim, FILE as OWNERSHIP, formatOwnership, heldBy, noLine, OwnershipError, readOwnership } from './ownership.mjs'

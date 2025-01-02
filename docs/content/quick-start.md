@@ -79,8 +79,8 @@ one run. Copy it from the release tag, then run its script from the root of
 the repository:
 
 ```sh
-curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.3.2.tar.gz \
-  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.3.2/skills/vanity-action
+curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.3.3.tar.gz \
+  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.3.3/skills/vanity-action
 node ~/.claude/skills/vanity-action/scripts/connect.mjs --catalog-repository octolab/vanity --dry-run   # the plan
 node ~/.claude/skills/vanity-action/scripts/connect.mjs --catalog-repository octolab/vanity
 ```
@@ -97,13 +97,13 @@ script writes, each part between its markers:
 - the job `hub-check` in CI with the step `Check vanity`;
 - the hubs’ common block and the vanity block in `AGENTS.md`.
 
-It pins the action to the commit of the tag `v0.3.2`, with the version in a
+It pins the action to the commit of the tag `v0.3.3`, with the version in a
 comment. [Publish from a module](/publish/) shows every region.
 
 Before the tag, check what the card will say:
 
 ```sh
-npx --yes github:octomation/vanity-action#v0.3.2 check --tag v0.4.2 --packages all
+npx --yes github:octomation/vanity-action#v0.3.3 check --tag v0.4.2 --packages all
 ```
 
 ## 5. Push a signed tag

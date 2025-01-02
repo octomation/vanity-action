@@ -8,6 +8,8 @@ import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFil
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { ensureCue } from '@octolab/hugs/cue'
+import { vetDir } from './vet.mjs'
 import { check } from './check.mjs'
 import { rawOwnership } from './ownership.mjs'
 import { client } from './github.mjs'
@@ -117,6 +119,16 @@ export async function main(env = process.env, given = {}) {
   const deps = { ...given, warn }
   let summary = ''
   try {
+    if (command === 'vet') {
+      const root = resolve(env.GITHUB_WORKSPACE || '.', input('path', env) || '.')
+      const out = vetDir(deps.cue || (await ensureCue({ env })), root)
+      for (const problem of out.problems) console.log(annotation('error', problem))
+      for (const warning of out.warnings) warn(warning)
+      const ok = out.problems.length === 0
+      writeOutputs({ decision: ok ? 'pass' : 'refuse', changed: false }, env)
+      if (ok) console.log(`OK ${[...out.files.keys()].filter((path) => path.endsWith('.json')).length} records`)
+      return ok ? 0 : 1
+    }
     requireTools()
     switch (command) {
       case 'publish': {
@@ -214,10 +226,11 @@ export async function main(env = process.env, given = {}) {
         break
       }
       default:
-        throw new UsageError(`command must be check, link or publish, not ${command}`)
+        throw new UsageError(`command must be check, link, publish or vet, not ${command}`)
     }
     return 0
   } catch (err) {
+    if (command === 'vet') writeOutputs({ decision: 'refuse', changed: false }, env)
     console.log(annotation('error', err.message))
     return err instanceof UsageError ? 2 : 1
   } finally {

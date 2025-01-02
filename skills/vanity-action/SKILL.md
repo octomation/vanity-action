@@ -3,8 +3,8 @@ name: vanity-action
 description: Connect a Go module's repository to a vanity showcase of Hugs, such as octolab/vanity behind go.octolab.org, with octomation/vanity-action. Inserts the hubs' common block and the vanity channel block into AGENTS.md, puts the vanity regions into .github/workflows/cd.hub.yml, the job hub into the release workflow and the vanity check into CI, names what the showcase owner and the maintainer still have to do, and runs check to show what the card is missing. Use when a Go module should appear on the site of a vanity showcase, when AGENTS.md lacks the hub:vanity block, or to see what the module's card would show before a release.
 metadata:
   tool: "vanity-action"
-  version: "0.3.2"
-  tool-version-range: ">=0.3.2 <0.4.0"
+  version: "0.3.3"
+  tool-version-range: ">=0.3.3 <0.4.0"
   summary: "Connects a Go module to a vanity showcase of Hugs: AGENTS.md blocks, the hub workflows and a check of the card."
   platforms: "macos linux windows"
 ---
@@ -45,7 +45,7 @@ A vanity showcase is a repository with `hugs.json` of the type `vanity` at its r
 4. Run `check` with the tag the next release will get, read its warnings, and fix what it refuses; run it again before every tag:
 
    ```sh
-   npx --yes github:octomation/vanity-action#v0.3.2 check --tag vX.Y.Z --packages all
+   npx --yes github:octomation/vanity-action#v0.3.3 check --tag vX.Y.Z --packages all
    ```
 
    It prints the module's entry and a preview of its card: everything except the fields of the release. Warnings name a field and a problem, for example `project.kind: warning no-declaration` (no `kind--<kind>` topic) or `thumb: warning no-file` (no `docs/public/thumb.png`). A form error is a refusal; `check` counts the topics before it refuses. `check` writes nothing. Without a catalog token it says the admission was not checked. With the showcase (the action's `catalog-repository`, or `--catalog-repository` on the command line) it reads `ownership.yml` there: `<name>: yours` or `<name>: free, claimed by the first publication; a maintainer can reserve it now` pass, `<name>: held by <owner/repo> (repository <id>)` refuses (choose another `name`, or a maintainer of the showcase moves the line), and `not checked: ownership.yml of <showcase> is not readable` is a warning. CI runs it too, with the patch after the latest stable tag, or with the first release (`v0.1.0`, `vN.0.0` for a `/vN` module) when there is none.
@@ -89,7 +89,7 @@ Say them to the user when they matter:
 For an owner of the showcase, when it moves to v0.2.3: the showcase's check (`vet`) names the fix. From v0.2.3 the cards live in `catalog/<name>/index.json` instead of `cards/`, carry `type` and `written_by` instead of `publisher`, `neighbors` as an array of facts, and neither a link nor commands; a version file carries no commands either; the root holds `hugs.json` (`{"schema": 1, "type": "vanity", "site": "https://<host>"}`). `vet` refuses a showcase with `cards/`. There is no rewrite: each module publishes its current version again on v0.2.3 (its `Hubs` workflow by hand), which writes the new card and version file. The check:
 
 ```sh
-npx --yes github:octomation/vanity-action#v0.3.2 vet .
+npx --yes github:octomation/vanity-action#v0.3.3 vet .
 ```
 
 `vet` reads no gate: it holds one module name to one `repository_id` on the records of the showcase. From v0.3.0 `PUB_VANITY` is `{"<repository id>": "owner/repo"}`, read only by `publish` and by `check` with the catalog token; the earlier form, module name to id, is refused with a fixed message, so the owner rewrites the variable together with moving the publishers to v0.3.0.

@@ -1,9 +1,48 @@
-name: Check the replayed Go showcase
-description: Read the records produced by this action and build their site in memory.
+name: Check or update Hugs
+description: Check the publisher example or run a phase of its Hugs update.
+inputs:
+  command:
+    description: Check the example or sync the publisher.
+    default: check
+  phase:
+    description: The sync phase.
+  target:
+    description: The Hugs release SHA to build.
+  plan:
+    description: The path where build writes its plan.
+  artifact:
+    description: The build artifact ID for signing.
+  candidate:
+    description: The signed commit for advance and clean.
+  created:
+    description: The temporary branch for advance and clean.
+  showcase:
+    description: The repository whose readers validate the replay.
+outputs:
+  target:
+    description: The Hugs release SHA accepted by inspect.
+    value: ${{ steps.hugs.outputs.target }}
+  changed:
+    description: Whether the shared package changed.
+    value: ${{ steps.hugs.outputs.changed }}
+  candidate:
+    description: The commit produced by sign.
+    value: ${{ steps.hugs.outputs.candidate }}
+  created:
+    description: The temporary branch created by sign.
+    value: ${{ steps.hugs.outputs.created }}
 runs:
   using: composite
   steps:
-    - uses: octolab/hugs@3773b211dc76664b6414a56633b4854c9b93d4bc # v0.2.7
+    - uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
+      id: hugs
       with:
-        command: check
+        command: ${{ inputs.command }}
         root: .vanity-replay
+        phase: ${{ inputs.phase }}
+        target: ${{ inputs.target }}
+        plan: ${{ inputs.plan }}
+        artifact: ${{ inputs.artifact }}
+        candidate: ${{ inputs.candidate }}
+        created: ${{ inputs.created }}
+        showcase: ${{ inputs.showcase }}

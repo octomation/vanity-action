@@ -26,7 +26,7 @@
       # this showcase itself is dropped. A problem of the card's texts is a
       # warning and never stops the release; the showcase, identity,
       # admission, signature and the artifact do; a prerelease tag is skipped
-      - uses: octomation/vanity-action@v0.3.2
+      - uses: octomation/vanity-action@v0.3.3
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}

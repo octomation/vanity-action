@@ -15,7 +15,7 @@ import { canonical, card as cardOf, cardDir, cardPath, mainPackagesOf, packagesO
 import { coreOf } from './core.mjs'
 import { historyDir, historyOf, historyPath, utcSecond } from './history.mjs'
 import { neighborsOf } from './link.mjs'
-import { ensureCue } from './cue.mjs'
+import { ensureCue } from '@octolab/hugs/cue'
 import { vet } from './schema.mjs'
 import { inHost, readShowcase } from './showcase.mjs'
 import { claim, FILE as OWNERSHIP, formatOwnership, heldBy, notHolder, OwnershipError, readOwnership } from './ownership.mjs'

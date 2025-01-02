@@ -88,9 +88,7 @@ jobs:
           # release; the title and the body are read with the same parser
           title="$(node scripts/release-note.mjs "${TAG}" "${RUNNER_TEMP}/notes.md")"
           echo "title=${title}" >>"${GITHUB_OUTPUT}"
-      # Older tags run directly from source and have no bundle.
       - name: Verify the tagged bundles
-        if: hashFiles('scripts/bundle.mjs') != ''
         env:
           GH_TOKEN: ''
         run: |

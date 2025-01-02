@@ -26,9 +26,13 @@ inputs:
       would publish wrong), link (the facts of the module at the tag for the
       showcase, #VanityRef of the contract, into link-file) or publish (on a released tag: the first
       publication of a version, the same version published again, or an
-      older version's file of history).
+      older version's file of history). vet checks a showcase checkout.
     required: false
     default: publish
+  path:
+    description: vet. Path to the showcase checkout, relative to the workspace or absolute.
+    required: false
+    default: .
   # --- the channel: what only a Go module has ------------------------------------
   name:
     description: >-
@@ -111,10 +115,10 @@ outputs:
       version: its file of history only), skip (a prerelease, or a release
       marked a draft or a prerelease, a module outside the host of the site
       of the showcase, or a template's module in a project generated from
-      it). check: pass or
+      it). check and vet: pass or
       refuse. link: link or none.
   changed:
-    description: check, link, publish. Whether this run wrote a catalog commit; always false for check and link.
+    description: Whether this run wrote a catalog commit; false for check, link and vet.
   catalog-commit:
     description: publish. Catalog commit that holds this run's records; empty when none.
   catalog-tag:

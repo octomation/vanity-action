@@ -1,12 +1,12 @@
 ---
 title: Inputs and outputs
-description: Every input and output of the action, the three commands check, link and publish, the step summary and the exit codes.
+description: Every input and output of the action, the commands check, link, publish and vet, the step summary and the exit codes.
 ---
 
 # Inputs and outputs
 
 ```yaml
-- uses: octomation/vanity-action@v0.3.2
+- uses: octomation/vanity-action@v0.3.3
   with:
     command: publish
     tag: ${{ needs.tag.outputs.tag }}
@@ -25,6 +25,7 @@ showcase.
 | `command` | Where | What it does |
 |:--|:--|:--|
 | `check` | the module, in CI and before the tag | prints the entry and a preview of the card of the working copy with its warnings; refuses what the release would publish wrong; writes nothing |
+| `vet` | the showcase, before building its site | validates the records under `path` without publishing |
 | `link` | the module, in the job `links` of `cd.hub.yml` | the ref of the module for the showcase in `catalog-repository`, `#VanityRef`, into `link-file`: the facts the other channels of the release carry |
 | `publish`, the default | the module, on the tag | reads `hugs.json` of the showcase, then publishes the checked out release: the entry, the card, its version file and the catalog tag |
 
@@ -40,7 +41,8 @@ repository (see [the card](/card/)).
 
 | Input | Commands | Default | |
 |:------|:---------|:--------|:--|
-| `command` | | `publish` | `check`, `link` or `publish` |
+| `command` | | `publish` | `check`, `link` or `publish`. Use `vet` to check a showcase checkout |
+| `path` | | `.` | `vet` only. The root of the showcase to check. The check reads local records and writes nothing |
 | `name` | all | repository name | short name in the showcase, kebab-case segments joined by `/` (`indexit`, `ecosystem/tablo`), unique; the catalog tag is `<name>--vX.Y.Z` |
 | `packages` | all | `auto` | `all`, `root`, or `auto`: all in a public repository, the root only in a private or internal one |
 | `catalog-repository` | all | | the vanity showcase, `owner/name`, e.g. `octolab/vanity`: a repository with `hugs.json` of the type `vanity` at its root; required, there is no default |
@@ -185,7 +187,7 @@ Use the outputs in a later step:
 ```yaml
 - name: Publish the module to the showcase
   id: vanity
-  uses: octomation/vanity-action@v0.3.2
+  uses: octomation/vanity-action@v0.3.3
   with:
     command: publish
     tag: ${{ needs.tag.outputs.tag }}

@@ -9,7 +9,7 @@ import { test } from 'node:test'
 
 import { latestRelease, nextPatch } from '../scripts/action.mjs'
 import { canonical } from '../scripts/card.mjs'
-import { ensureCue } from '../scripts/cue.mjs'
+import { ensureCue } from '@octolab/hugs/cue'
 import { format } from '../scripts/entry.mjs'
 import { historyOf } from '../scripts/history.mjs'
 import { link, linkHub, neighborsOf } from '../scripts/link.mjs'

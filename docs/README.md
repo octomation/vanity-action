@@ -76,7 +76,7 @@ A note starts with the heading `# vX.Y.Z — Slogan.`, with a slogan of at most 
 PLAYWRIGHT_CORE=/path/to/playwright-core/index.js PLAYWRIGHT_CHANNEL=chrome npm run thumb
 ```
 
-The version label `v0.3.2` is set in `ui-monospace` (Menlo on macOS), weight 600, 26 px before the zoom, colour `#6c3fb4`; its box in the PNG is x 133, y 1135, 130×36 px. A release changes only the text of `.version` in `thumb.html` and renders again; the script prints the box of the label. Compare the result with the previous image: only the pixels inside that box may change.
+The version label `v0.3.3` is set in `ui-monospace` (Menlo on macOS), weight 600, 26 px before the zoom, colour `#6c3fb4`; its box in the PNG is x 133, y 1135, 130×36 px. A release changes only the text of `.version` in `thumb.html` and renders again; the script prints the box of the label. Compare the result with the previous image: only the pixels inside that box may change.
 
 ## Change the domain
 

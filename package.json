@@ -1,7 +1,7 @@
 {
   "name": "octomation-vanity-action",
   "private": true,
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Publishes the Go module of a release",
   "files": [
     "dist/",
@@ -18,10 +18,16 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "build": "node scripts/bundle.mjs",
-    "check:dist": "node scripts/bundle.mjs --check"
+    "check:dist": "node scripts/bundle.mjs --check",
+    "replay": "node tests/e2e/run.mjs replay .vanity-replay"
   },
   "devDependencies": {
-    "@octolab/hugs": "git+https://github.com/octolab/hugs.git#3773b211dc76664b6414a56633b4854c9b93d4bc",
+    "@octolab/hugs": "git+https://github.com/octolab/hugs.git#94105dbfd6cc8d94e4054fbc55a8df307489ace1",
     "esbuild": "0.28.2"
+  },
+  "hugsBundle": {
+    "assets": [
+      "scripts/packages.go"
+    ]
   }
 }

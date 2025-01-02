@@ -1,7 +1,7 @@
 name: Update Hugs
 
-# CI reads the replayed showcase with the Hugs version proposed by
-# Dependabot. Rebuild only when that release changes the shared package.
+# The successful pull request CI has checked the publisher example with the
+# proposed Hugs reader. Rebuild only when the shared package has changed.
 on:
   workflow_run:
     workflows: [ ci ]
@@ -34,32 +34,23 @@ jobs:
         with: { node-version: 24.22.3, package-manager-cache: false }
       - name: Verify the Dependabot change and the signed release
         id: inspect
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node .github/scripts/hugs.mjs inspect
+        uses: ./.github/actions/hugs
+        with:
+          command: sync
+          phase: inspect
       - name: Set up Go environment
         if: steps.inspect.outputs.changed == 'true'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: 1.27.4, cache: false }
-      - name: Rebuild and test the publisher
+      - name: Rebuild, test and replay the publisher
         if: steps.inspect.outputs.changed == 'true'
-        env:
-          TARGET: ${{ steps.inspect.outputs.target }}
-        run: node .github/scripts/hugs.mjs build "$RUNNER_TEMP/plan.json"
-      - name: Replay the publisher
-        if: steps.inspect.outputs.changed == 'true'
-        run: node tests/e2e/run.mjs replay "$RUNNER_TEMP/showcase"
-      - name: Check the records with the validator pinned by the Go showcase
-        if: steps.inspect.outputs.changed == 'true'
-        shell: bash
-        working-directory: ${{ runner.temp }}
-        env:
-          npm_config_ignore_scripts: 'true'
-        run: |
-          reader=$(curl -fsSL https://raw.githubusercontent.com/octolab/vanity/main/.github/workflows/cd.urls.yml |
-            awk '$1 == "run:" && $2 == "npx" && $3 == "--yes" && $5 == "vet" && $6 == "." { print $4 }')
-          [[ "$reader" =~ ^github:octomation/vanity-action#[a-f0-9]{40}$ ]]
-          npx --yes "$reader" vet "$RUNNER_TEMP/showcase"
+        uses: ./.github/actions/hugs
+        with:
+          command: sync
+          phase: build
+          target: ${{ steps.inspect.outputs.target }}
+          plan: ${{ runner.temp }}/plan.json
+          showcase: octolab/vanity
       - id: plan
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.inspect.outputs.changed == 'true'
@@ -69,13 +60,14 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Keep the Dependabot ref untouched so it can rebase. The signed child
-  # commit lives on a temporary ref until the exact candidate passes CI.
+  # The signed child lives on a temporary ref. Dependabot can still rebase
+  # its own branch while CI verifies the exact candidate.
   sign:
     needs: prepare
     if: needs.prepare.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
       contents: write
       pull-requests: read
     outputs:
@@ -84,18 +76,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: '${{ github.sha }}', persist-credentials: false }
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.prepare.outputs.artifact }}
-          merge-multiple: true
-          path: ${{ runner.temp }}/hugs
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24.22.3, package-manager-cache: false }
       - id: sign
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node .github/scripts/hugs.mjs sign "$RUNNER_TEMP/hugs/plan.json"
+        uses: ./.github/actions/hugs
+        with:
+          command: sync
+          phase: sign
+          artifact: ${{ needs.prepare.outputs.artifact }}
 
   verify:
     needs: sign
+    if: needs.sign.outputs.candidate != ''
+    permissions:
+      contents: read
     uses: ./.github/workflows/ci.yml
     with:
       ref: ${{ needs.sign.outputs.candidate }}
@@ -113,11 +107,15 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: '${{ github.sha }}', persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24.22.3, package-manager-cache: false }
       - name: Fast-forward main to the verified commit
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          CANDIDATE: ${{ needs.sign.outputs.candidate }}
-        run: node .github/scripts/hugs.mjs advance
+        uses: ./.github/actions/hugs
+        with:
+          command: sync
+          phase: advance
+          candidate: ${{ needs.sign.outputs.candidate }}
+          created: ${{ needs.sign.outputs.created }}
 
   clean:
     needs: [ sign, advance ]
@@ -128,10 +126,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { ref: '${{ github.sha }}', persist-credentials: false }
-      - env:
-          GITHUB_TOKEN: ${{ github.token }}
-          CREATED_BRANCH: ${{ needs.sign.outputs.created }}
-        run: node .github/scripts/hugs.mjs clean
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24.22.3, package-manager-cache: false }
+      - uses: ./.github/actions/hugs
+        with:
+          command: sync
+          phase: clean
+          candidate: ${{ needs.sign.outputs.candidate }}
+          created: ${{ needs.sign.outputs.created }}
 
   notify:
     needs: [ prepare, sign, verify, advance, clean ]

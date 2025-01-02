@@ -7,7 +7,7 @@
 // host of the module path is taken from go.mod as it is: publish holds it to
 // the site of the showcase. It writes nothing.
 
-import { workingGuide } from './project.mjs'
+import { workingGuide } from '@octolab/hugs/project'
 import { cardPath, mainPackagesOf, preview } from './card.mjs'
 import { coreOf, outsideDictionary } from './core.mjs'
 import { report } from './describe.mjs'
@@ -80,9 +80,9 @@ export async function check(opts, deps = {}) {
   })
 
   // no release yet: the core of the working copy without the release fields
-  const files = (deps.workingFiles || workingFiles)(root)
+  const { readme, thumb } = (deps.workingFiles || workingFiles)(root)
   const previewGuide = () => repo.visibility === 'public' ? workingGuide(root) : undefined
-  const { core, diagnostics } = coreOf({ repo, release: null, ...files, previewGuide })
+  const { core, diagnostics } = coreOf({ repo, release: null, readme, thumb, previewGuide })
   // the card's packages by the code publish writes them with
   const view = preview({ core, name, module, mainPackages: mainPackagesOf(module, mains), packages: entry.packages })
 

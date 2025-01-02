@@ -44,7 +44,6 @@ scripts/fill.mjs         describe on a working copy of a catalog, run once and l
 scripts/bytes.mjs        what cue cannot see: canonical bytes, thumb.png next to a card, the agreement of the files, the records against ownership.yml
 scripts/vet.mjs          vet: the check of a showcase for its CI, by the package and by code
 scripts/note.mjs         what a project provides, a port of changelog-action's note.mjs
-scripts/cue.mjs          cue v0.18.0, downloaded and checked by sha256; the same file in every hub action
 scripts/schema.mjs       dist/schema/hugs/: the definition of each path, the vet of records and of a showcase
 scripts/release-note.mjs cd's check of this repository's own note and picture
 dist/schema/hugs/             the package of contract 1 of Hugs, a copy as it is: the records of every type
@@ -101,8 +100,7 @@ showcase repository provides" describe both sides; change them together
 with the code. The card's bytes are canonical: two runs of one release
 write the same bytes, which a test keeps.
 
-Keep `scripts/project.mjs` identical to Hugs’ `hub/project.mjs` alongside
-the schema copy. For public cards, `check` reads `.github/hugs.json` in the
+Read the project declaration through `@octolab/hugs/project`. For public cards, `check` reads `.github/hugs.json` in the
 working copy, `publish` at the release commit and `describe` at the resolved
 artifact commit. Invalid guides or a series without a family stop the
 affected module. Update the showcase’s Hugs and `vet` pins before using
@@ -350,3 +348,7 @@ hand.
 
 Until `cd` publishes the release, the tag is not locked: if `cd` fails, fix
 the cause and dispatch it again, or delete the tag before anyone pins it.
+
+## Updating Hugs
+
+The [shared update procedure](https://github.com/octolab/hugs/blob/main/hub/README.md#updating-a-publisher) uses the one Hugs pin in `.github/actions/hugs/action.yml`. Check uncommitted bundles with `npm run check:dist -- --working-tree`. CI also compares the committed tree.

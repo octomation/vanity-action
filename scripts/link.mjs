@@ -20,7 +20,7 @@
 // initial fill of the neighbours.
 
 import { canonical, mainPackagesOf } from './card.mjs'
-import { ensureCue } from './cue.mjs'
+import { ensureCue } from '@octolab/hugs/cue'
 import { checkName, compareStable, isStable, localModule, parseVersion } from './entry.mjs'
 import { RefusedError, UsageError, checkoutRoot } from './go.mjs'
 import { vet as vetValue, vetMany } from './schema.mjs'

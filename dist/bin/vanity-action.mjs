@@ -40,13 +40,13 @@ function goEnv(modules = "on", base = process.env) {
   };
 }
 var gitEnv = (base = process.env) => ({ ...base, GIT_LFS_SKIP_SMUDGE: "1", GIT_TERMINAL_PROMPT: "0" });
-function exec(file3, args2, options) {
+function exec(file2, args2, options) {
   try {
-    return execFileSync(file3, args2, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20, ...options });
+    return execFileSync(file2, args2, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20, ...options });
   } catch (err) {
-    if (err.code === "ENOENT") throw new UsageError(`${file3} is not on PATH; set it up before the action`);
+    if (err.code === "ENOENT") throw new UsageError(`${file2} is not on PATH; set it up before the action`);
     const detail = (err.stderr || err.message || "").toString().trim();
-    throw new RefusedError(`${file3} ${args2.join(" ")}: ${detail}`);
+    throw new RefusedError(`${file2} ${args2.join(" ")}: ${detail}`);
   }
 }
 var git = (cwd, args2, env) => exec("git", args2, { cwd, env: gitEnv(env) }).trim();
@@ -364,17 +364,17 @@ function buildEntry({ name, module, repository, branch, visibility, scope, packa
 }
 
 // scripts/schema.mjs
-import { mkdirSync as mkdirSync3, mkdtempSync as mkdtempSync3, readdirSync, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
+import { mkdirSync as mkdirSync3, mkdtempSync as mkdtempSync3, rmSync as rmSync3, writeFileSync as writeFileSync3 } from "node:fs";
 import { tmpdir as tmpdir3 } from "node:os";
 import { join as join3 } from "node:path";
-import { fileURLToPath as fileURLToPath2 } from "node:url";
 
-// scripts/cue.mjs
+// node_modules/@octolab/hugs/record-core/cue.mjs
 import { execFileSync as execFileSync2 } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync as mkdirSync2, mkdtempSync as mkdtempSync2, renameSync, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
+import { lstatSync, mkdirSync as mkdirSync2, mkdtempSync as mkdtempSync2, readdirSync, renameSync, rmSync as rmSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { tmpdir as tmpdir2 } from "node:os";
 import { dirname as dirname2, join as join2 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
 var CUE_VERSION = "v0.18.0";
 var CUE_SHA256 = {
   "darwin-amd64": "d122cb6717bc6b80240882a3a85ae5d364e5483e57829c185d58214bd93206e9",
@@ -467,13 +467,25 @@ function cueVet(cue, args2, { cwd, maxBuffer = 64 << 20 } = {}) {
     return text ? text.split("\n") : [`cue vet exited with ${err.status}`];
   }
 }
+function schemaDirectory(caller = import.meta.url) {
+  const url = true ? new URL("../schema/hugs/", caller) : new URL("../schema/", import.meta.url);
+  return dirname2(fileURLToPath2(new URL("core.cue", url)));
+}
+function schemaFiles(directory2) {
+  return readdirSync(directory2).filter((name) => name.endsWith(".cue")).sort().map((name) => join2(directory2, name));
+}
+function vetFiles(cue, definition, schemas, files, options) {
+  if (files.length === 0) return [];
+  const positional = [...schemas, ...files].map((file2) => file2.startsWith("-") ? `./${file2}` : file2);
+  return cueVet(cue, ["-c", "-d", definition, ...positional], options);
+}
+
+// node_modules/@octolab/hugs/record-core/contract.mjs
+var CONTRACT = 1;
 
 // scripts/schema.mjs
-var SCHEMA_DIR = fileURLToPath2(
-  true ? new URL("../schema/hugs/", import.meta.url) : new URL(".", import.meta.resolve("@octolab/hugs/schema/core.cue"))
-);
-var CONTRACT = 1;
-var packageFiles = () => readdirSync(SCHEMA_DIR).filter((f) => f.endsWith(".cue")).sort().map((f) => join3(SCHEMA_DIR, f));
+var SCHEMA_DIR = schemaDirectory(import.meta.url);
+var packageFiles = () => schemaFiles(SCHEMA_DIR);
 var DEFINITIONS = [
   [/^catalog\/.+\/index\.json$/, "#VanityRecord"],
   [/^history\/.+\/v[0-9]+\.[0-9]+\.[0-9]+\.json$/, "#VanityVersion"],
@@ -490,13 +502,13 @@ function vetMany(cue, files, definition) {
   try {
     const listed = [];
     for (const [name, bytes] of files) {
-      const file3 = join3(dir, ...name.split("/"));
-      mkdirSync3(join3(file3, ".."), { recursive: true });
-      writeFileSync3(file3, bytes);
-      listed.push(file3);
+      const file2 = join3(dir, ...name.split("/"));
+      mkdirSync3(join3(file2, ".."), { recursive: true });
+      writeFileSync3(file2, bytes);
+      listed.push(file2);
     }
-    return cueVet(cue, ["-c", "-d", definition, ...packageFiles(), ...listed.map((f) => `./${f.slice(dir.length + 1)}`)], { cwd: dir }).map(
-      (line) => line.replace(/(?:\.\.\/)+(?:[^\s:]*\/)?(?:schema\/hugs|@octolab\/hugs\/schema)\//g, "schema/hugs/").replaceAll(SCHEMA_DIR, "schema/hugs/")
+    return vetFiles(cue, definition, packageFiles(), listed.map((f) => `./${f.slice(dir.length + 1)}`), { cwd: dir }).map(
+      (line) => line.replace(/(?:\.\.\/)+(?:[^\s:]*\/)?(?:schema\/hugs|@octolab\/hugs\/schema)\//g, "schema/hugs/").replaceAll(SCHEMA_DIR, "schema/hugs")
     );
   } finally {
     rmSync3(dir, { recursive: true, force: true });
@@ -916,6 +928,10 @@ function readCatalogDir(root) {
   return files;
 }
 
+// node_modules/@octolab/hugs/record-core/project.mjs
+import { constants, closeSync, fstatSync, lstatSync as lstatSync2, openSync, readSync } from "node:fs";
+import { join as join5 } from "node:path";
+
 // node_modules/@octolab/hugs/record-core/fields.mjs
 var WS = "\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
 var RE_WS = new RegExp(`[${WS}]`, "u");
@@ -1302,8 +1318,15 @@ function readme(text) {
 // node_modules/@octolab/hugs/record-core/guides.mjs
 var file = ".github/hugs.json";
 var limit = 4096;
+var DeclarationError = class extends Error {
+  constructor(field, message) {
+    super(message);
+    this.name = "DeclarationError";
+    this.field = field;
+  }
+};
 var refuse = (reason) => {
-  throw new Error(`${file}: ${reason}`);
+  throw new DeclarationError("project.guides", `${file}: ${reason}`);
 };
 var path = /^[A-Za-z0-9_~-][A-Za-z0-9._~-]*(\/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*\/?$/;
 var plain = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -1327,11 +1350,15 @@ function additions(project, topics = [], bytes) {
   const series = (topics ?? []).filter((t) => t.startsWith("series--")).map((t) => t.slice(8));
   if (series.length) {
     if (series.length !== 1 || !AXIS_VALUE.test(series[0]) || !project.family || !AXIS_VALUE.test(project.family))
-      throw new Error("project.series needs one series--<slug> and one family--<slug> topic");
+      throw new DeclarationError("project.series", "project.series needs one series--<slug> and one family--<slug> topic");
     fields.series = series[0];
   }
   if (bytes !== void 0) {
-    if (bytes.length > limit) refuse("over 4096 bytes");
+    const shared = typeof SharedArrayBuffer !== "undefined" && bytes instanceof SharedArrayBuffer;
+    if (!ArrayBuffer.isView(bytes) && !(bytes instanceof ArrayBuffer) && !shared) {
+      throw new TypeError("guideFile must contain bytes");
+    }
+    if (bytes.byteLength > limit) refuse("over 4096 bytes");
     let config;
     try {
       config = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
@@ -1345,41 +1372,20 @@ function additions(project, topics = [], bytes) {
   return fields;
 }
 
-// scripts/project.mjs
-import { constants, closeSync, fstatSync, lstatSync as lstatSync2, openSync, readSync } from "node:fs";
-import { join as join5 } from "node:path";
-var file2 = ".github/hugs.json";
-var limit2 = 4096;
-var refuse2 = (reason) => {
-  throw new Error(`${file2}: ${reason}`);
-};
-function cardFields(project, topics, bytes, preview2, diagnostics) {
-  if (!preview2) return additions(project, topics, bytes);
-  try {
-    return additions(project, topics, preview2());
-  } catch (error) {
-    diagnostics.push({
-      field: error.message.startsWith("project.series") ? "project.series" : "project.guides",
-      class: "form-error",
-      code: "invalid-declaration",
-      detail: error.message
-    });
-    return {};
-  }
-}
+// node_modules/@octolab/hugs/record-core/project.mjs
 function workingGuide(root) {
   const parent = join5(root, ".github");
   const stat = lstatSync2(parent, { throwIfNoEntry: false });
   if (!stat) return;
-  if (!stat.isDirectory()) refuse2("expected a regular .github directory");
-  const entry = lstatSync2(join5(root, file2), { throwIfNoEntry: false });
+  if (!stat.isDirectory()) refuse("expected a regular .github directory");
+  const entry = lstatSync2(join5(root, file), { throwIfNoEntry: false });
   if (!entry) return;
-  if (!entry.isFile() || entry.size > limit2) refuse2("expected a regular file up to 4096 bytes");
-  const fd = openSync(join5(root, file2), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  if (!entry.isFile() || entry.size > limit) refuse("expected a regular file up to 4096 bytes");
+  const fd = openSync(join5(root, file), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const actual = fstatSync(fd);
-    if (!actual.isFile() || actual.ino !== entry.ino || actual.dev !== entry.dev) refuse2("file changed");
-    const buf = Buffer.alloc(limit2 + 1);
+    if (!actual.isFile() || actual.ino !== entry.ino || actual.dev !== entry.dev) refuse("file changed");
+    const buf = Buffer.alloc(limit + 1);
     let n = 0;
     while (n < buf.length) {
       const read = readSync(fd, buf, n, buf.length - n);
@@ -1393,28 +1399,56 @@ function workingGuide(root) {
 }
 var oid = /^[a-f0-9]{40}$/;
 async function remoteGuide(rest, repository, commit) {
-  if (!oid.test(commit)) refuse2("expected a commit SHA");
+  if (!oid.test(commit)) refuse("expected a commit SHA");
   const get = (suffix) => rest("GET", `/repos/${repository}/git/${suffix}`);
   let ref = commit;
-  for (const name of file2.split("/")) {
+  for (const name of file.split("/")) {
     const tree = await get(`trees/${ref}`);
-    if (tree?.truncated !== false || !Array.isArray(tree.tree)) refuse2("cannot verify tree");
+    if (tree?.truncated !== false || !Array.isArray(tree.tree)) refuse("cannot verify tree");
     const entry = tree.tree.find((e) => e.path === name);
     if (!entry) return;
-    if (!oid.test(entry.sha)) refuse2("missing object ID");
+    if (!oid.test(entry.sha)) refuse("missing object ID");
     ref = entry.sha;
     if (name === ".github") {
-      if (entry.mode !== "040000" || entry.type !== "tree") refuse2("expected a .github tree");
-    } else if (!/^100(644|755)$/.test(entry.mode) || entry.type !== "blob" || !Number.isInteger(entry.size) || entry.size < 0 || entry.size > limit2) {
-      refuse2("expected a regular file up to 4096 bytes");
+      if (entry.mode !== "040000" || entry.type !== "tree") refuse("expected a .github tree");
+    } else if (!/^100(644|755)$/.test(entry.mode) || entry.type !== "blob" || !Number.isInteger(entry.size) || entry.size < 0 || entry.size > limit) {
+      refuse("expected a regular file up to 4096 bytes");
     } else {
       const blob = await get(`blobs/${ref}`);
-      if (blob?.sha !== ref || blob.encoding !== "base64" || typeof blob.content !== "string") refuse2("cannot verify blob");
+      if (blob?.sha !== ref || blob.encoding !== "base64" || typeof blob.content !== "string") refuse("cannot verify blob");
       const bytes = Buffer.from(blob.content, "base64");
-      if (bytes.length !== entry.size) refuse2("wrong blob size");
+      if (bytes.length !== entry.size) refuse("wrong blob size");
       return bytes;
     }
   }
+}
+
+// node_modules/@octolab/hugs/record-core/index.mjs
+function projectCard(repo, { readme: input, guideFile, previewGuide } = {}) {
+  if (guideFile !== void 0 && previewGuide !== void 0) {
+    throw new TypeError("pass either guideFile or previewGuide");
+  }
+  if (previewGuide !== void 0 && typeof previewGuide !== "function") {
+    throw new TypeError("previewGuide must be a function");
+  }
+  const { diagnostics: topicNotes, ...topics } = axes(repo.topics, Boolean(repo.is_template));
+  const { diagnostics: descriptionNotes, ...description } = describe(repo.description);
+  const { diagnostics: siteNotes, url } = homepage(repo.homepage);
+  const text = input == null || typeof input === "string" ? input : decodeReadme(input);
+  const { diagnostics: readmeNotes, ...document } = readme(text);
+  const project = { ...topics, ...description, ...document, url, license: licenseId(repo.license) };
+  const diagnostics = [...topicNotes, ...descriptionNotes, ...siteNotes, ...readmeNotes];
+  if (previewGuide) {
+    try {
+      Object.assign(project, additions(project, repo.topics, previewGuide()));
+    } catch (error) {
+      if (!(error instanceof DeclarationError)) throw error;
+      diagnostics.push(formError(error.field, "invalid-declaration", error.message));
+    }
+  } else {
+    Object.assign(project, additions(project, repo.topics, guideFile));
+  }
+  return { project, diagnostics };
 }
 
 // scripts/core.mjs
@@ -1482,21 +1516,6 @@ function collect({ diagnostics, ...fields }, diag) {
   }
   return fields;
 }
-function descriptionFields(description, diag) {
-  return collect(describe(typeof description === "string" ? description : ""), diag);
-}
-function homepageField(value, diag) {
-  return collect(homepage(typeof value === "string" ? value : ""), diag).url;
-}
-function licenseField(license) {
-  return typeof license?.spdx_id === "string" ? licenseId(license) || null : null;
-}
-function axesFields(topics, isTemplate, diag) {
-  return collect(axes(topics, isTemplate), diag);
-}
-function readmeFields(bytes, diag) {
-  return collect(readme(bytes == null ? null : decodeReadme(bytes)), diag);
-}
 var outsideDictionary = (axes2) => Object.entries(DICTIONARIES).filter(([a, dict]) => axes2[a] !== null && axes2[a] !== void 0 && !dict.includes(axes2[a])).map(([a]) => [a, axes2[a]]);
 var THUMB = "thumb.png";
 var MAX_THUMB = 2097152;
@@ -1533,10 +1552,15 @@ function coreOf(snapshot) {
   const repo = snapshot.repo;
   const repository = repo.full_name;
   const rel = releaseFields(repository, snapshot.release, diag);
-  const about = descriptionFields(repo.description, diag);
-  const url = homepageField(repo.homepage, diag);
-  const axes2 = axesFields(repo.topics, Boolean(repo.is_template), diag);
-  const readme2 = readmeFields(snapshot.readme, diag);
+  const { project, diagnostics } = projectCard(repo, {
+    readme: snapshot.readme == null ? null : decodeReadme(snapshot.readme),
+    guideFile: snapshot.guideFile,
+    previewGuide: snapshot.previewGuide
+  });
+  const { title, about, description, emoji, url, kind, theme, family, status, series, guides } = project;
+  const metadata = /* @__PURE__ */ new Set(["project.emoji", "project.about", "project.url"]);
+  collect({ diagnostics: diagnostics.filter(({ field }) => metadata.has(field)) }, diag);
+  collect({ diagnostics: diagnostics.filter(({ field, code }) => !metadata.has(field) && code !== "invalid-declaration") }, diag);
   const thumb = thumbField(snapshot.thumb, diag);
   const fork = Boolean(repo.fork);
   const core = {
@@ -1548,23 +1572,25 @@ function coreOf(snapshot) {
     slogan: rel.slogan,
     links: rel.links,
     project: {
-      title: readme2.title,
-      about: about.about,
-      description: readme2.description,
-      emoji: about.emoji,
+      title,
+      about,
+      description,
+      emoji,
       url,
-      kind: axes2.kind,
-      theme: axes2.theme,
-      family: axes2.family,
-      status: axes2.status,
+      kind,
+      theme,
+      family,
+      status,
       archived: Boolean(repo.archived),
       fork,
       upstream: fork ? repo.parent?.full_name ?? null : null,
-      license: licenseField(repo.license)
+      license: typeof repo.license?.spdx_id === "string" ? project.license || null : null,
+      ...series !== void 0 && { series },
+      ...guides !== void 0 && { guides }
     },
     thumb
   };
-  Object.assign(core.project, cardFields(core.project, repo.topics, snapshot.guideFile, snapshot.previewGuide, diag.list));
+  diag.list.push(...diagnostics.filter((d) => d.code === "invalid-declaration"));
   return { core, diagnostics: diag.list };
 }
 
@@ -1902,11 +1928,11 @@ function showcaseProblem(config, catalog) {
 }
 var hostOf = (site) => new URL(site).hostname;
 function readShowcaseDir(root) {
-  const file3 = join7(root, CONFIG);
-  if (!existsSync3(file3)) return { problem: `${CONFIG}: none at the root: not a showcase of the Hugs contract` };
+  const file2 = join7(root, CONFIG);
+  if (!existsSync3(file2)) return { problem: `${CONFIG}: none at the root: not a showcase of the Hugs contract` };
   let config;
   try {
-    config = JSON.parse(readFileSync3(file3, "utf8"));
+    config = JSON.parse(readFileSync3(file2, "utf8"));
   } catch {
     return { problem: `${CONFIG}: not JSON` };
   }
@@ -1915,7 +1941,7 @@ function readShowcaseDir(root) {
 }
 
 // scripts/vet.mjs
-function vetFiles(cue, files, { host, newer: newer2 = "keep", vetCatalog: shape = vetCatalog } = {}) {
+function vetFiles2(cue, files, { host, newer: newer2 = "keep", vetCatalog: shape = vetCatalog } = {}) {
   const opaque = opaqueNames(files);
   const known = new Map([...files].filter(([p]) => {
     const m = /^catalog\/(.+)\/index\.json$/.exec(p) || /^history\/(.+)\/v[0-9]+\.[0-9]+\.[0-9]+\.json$/.exec(p);
@@ -1955,7 +1981,7 @@ function vetDir(cue, root) {
   if (existsSync4(join8(root, "cards"))) return { problems: ["cards/: the cards of the previous contract; the showcase holds them in catalog/<name>/index.json now, and a publication of this action writes them there"], warnings: [], files: null };
   const files = readCatalogDir(root);
   if (!files) return { problems: [`${root}: no modules/ here: not the root of a vanity showcase`], warnings: [], files: null };
-  return { problems: vetFiles(cue, files, { host: showcase.host, newer: "problem" }), warnings: catalogWarnings(files), files };
+  return { problems: vetFiles2(cue, files, { host: showcase.host, newer: "problem" }), warnings: catalogWarnings(files), files };
 }
 
 // scripts/log.mjs
@@ -2184,7 +2210,7 @@ async function describe2(opts, deps = {}) {
   }
   if (!changes.length) return out;
   const cue = deps.cue || await ensureCue();
-  const all = vetFiles(cue, files, { host: opts.host, ...deps.vetCatalog ? { vetCatalog: deps.vetCatalog } : {} });
+  const all = vetFiles2(cue, files, { host: opts.host, ...deps.vetCatalog ? { vetCatalog: deps.vetCatalog } : {} });
   const unlined = all.filter((p) => p.endsWith(noLine("")));
   for (const p of unlined) warn(`${p}; the check of the showcase refuses it until a maintainer adds the line`);
   const problems = all.filter((p) => !unlined.includes(p));
@@ -2423,9 +2449,9 @@ async function check(opts, deps = {}) {
     version: tag,
     commit
   });
-  const files = (deps.workingFiles || workingFiles)(root);
+  const { readme: readme2, thumb } = (deps.workingFiles || workingFiles)(root);
   const previewGuide = () => repo.visibility === "public" ? workingGuide(root) : void 0;
-  const { core, diagnostics } = coreOf({ repo, release: null, ...files, previewGuide });
+  const { core, diagnostics } = coreOf({ repo, release: null, readme: readme2, thumb, previewGuide });
   const view = preview({ core, name, module, mainPackages: mainPackagesOf(module, mains), packages: entry.packages });
   log(`${entryPath(module)}:
 ${JSON.stringify(entry, null, 2)}`);

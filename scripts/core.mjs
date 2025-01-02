@@ -1,14 +1,13 @@
 // Hugs supplies the project fields. Vanity owns the release, thumbnail and step messages.
 import {
   DICTIONARIES as AXES, axes, decodeReadme, describe, homepage, isLine,
-  length as runes, licenseId, readme, trim as trimEdges,
+  length as runes, licenseId, projectCard, readme, trim as trimEdges,
 } from '@octolab/hugs'
 export {
   AXIS_VALUE, DICTIONARIES as AXES, FAMILIES, KINDS, STATUSES, THEMES, asciiLower,
   clean, collapse, decodeReadme as decode, isEmoji, isLine, isWhiteSpace,
   length as runes, trim as trimEdges,
 } from '@octolab/hugs'
-import { cardFields } from './project.mjs'
 
 export const REPOSITORY_RE = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
 
@@ -172,10 +171,16 @@ export function coreOf(snapshot) {
   const repo = snapshot.repo
   const repository = repo.full_name
   const rel = releaseFields(repository, snapshot.release, diag)
-  const about = descriptionFields(repo.description, diag)
-  const url = homepageField(repo.homepage, diag)
-  const axes = axesFields(repo.topics, Boolean(repo.is_template), diag)
-  const readme = readmeFields(snapshot.readme, diag)
+  const { project, diagnostics } = projectCard(repo, {
+    readme: snapshot.readme == null ? null : decodeReadme(snapshot.readme),
+    guideFile: snapshot.guideFile,
+    previewGuide: snapshot.previewGuide,
+  })
+  const { title, about, description, emoji, url, kind, theme, family, status, series, guides } = project
+  // The action has always reported description and homepage before topics.
+  const metadata = new Set(['project.emoji', 'project.about', 'project.url'])
+  collect({ diagnostics: diagnostics.filter(({ field }) => metadata.has(field)) }, diag)
+  collect({ diagnostics: diagnostics.filter(({ field, code }) => !metadata.has(field) && code !== 'invalid-declaration') }, diag)
   const thumb = thumbField(snapshot.thumb, diag)
   const fork = Boolean(repo.fork)
   const core = {
@@ -187,22 +192,16 @@ export function coreOf(snapshot) {
     slogan: rel.slogan,
     links: rel.links,
     project: {
-      title: readme.title,
-      about: about.about,
-      description: readme.description,
-      emoji: about.emoji,
-      url,
-      kind: axes.kind,
-      theme: axes.theme,
-      family: axes.family,
-      status: axes.status,
+      title, about, description, emoji, url, kind, theme, family, status,
       archived: Boolean(repo.archived),
       fork,
       upstream: fork ? (repo.parent?.full_name ?? null) : null,
-      license: licenseField(repo.license),
+      license: typeof repo.license?.spdx_id === 'string' ? project.license || null : null,
+      ...(series !== undefined && { series }),
+      ...(guides !== undefined && { guides }),
     },
     thumb,
   }
-  Object.assign(core.project, cardFields(core.project, repo.topics, snapshot.guideFile, snapshot.previewGuide, diag.list))
+  diag.list.push(...diagnostics.filter((d) => d.code === 'invalid-declaration'))
   return { core, diagnostics: diag.list }
 }
