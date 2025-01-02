@@ -51,7 +51,7 @@ import { fileURLToPath } from 'node:url'
 import { resolve as resolvePin } from './pin.mjs'
 
 export const VARIABLE = 'PUB_VANITY'
-export const VERSION = 'v0.3.1'
+export const VERSION = 'v0.3.2'
 const REPOSITORY = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*(\/[a-z0-9]+(-[a-z0-9]+)*)*$/
 const LINE = /^[^\u0000-\u001f\u007f]+$/

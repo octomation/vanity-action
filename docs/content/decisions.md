@@ -136,7 +136,7 @@ Module: go.octolab.org/toolset/indexit
 Scope: all (3 packages)
 Card: catalog/indexit/index.json with catalog/indexit/thumb.png
 History: history/indexit/v0.4.2.json
-Written-by: octomation/vanity-action@v0.3.1
+Written-by: octomation/vanity-action@v0.3.2
 ```
 
 The writer is the version of the action’s `package.json`, whatever ref the
