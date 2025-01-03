@@ -7,11 +7,11 @@ url: https://github.com/octomation/vanity-action/issues/9
 title: "card: carry its own link, the packages of the module and the command of each version"
 issueType: Feature
 labels:
-  - "effort: medium"
-  - "impact: medium"
+  - "type: feature"
   - "scope: code"
   - "scope: docs"
-  - "type: feature"
+  - "impact: medium"
+  - "effort: medium"
 assignees:
   - kamilsk
 milestone: null
@@ -21,8 +21,8 @@ state: OPEN
 stateReason: null
 duplicateOf: null
 createdAt: 2026-12-09T12:25:39Z
-updatedAt: 2026-12-09T12:25:40Z
-lastEditedAt: null
+updatedAt: 2026-12-25T11:04:30Z
+lastEditedAt: 2026-12-25T11:04:30Z
 closedAt: null
 ---
 
@@ -49,12 +49,12 @@ $ jq .install history/maintainer/v0.6.2.json
 
 ## Acceptance criteria
 
-- [ ] The card carries its own link in the form `link` prints for the neighbours: `url` of the page and `install` with `go install <package>@<tag>` of each main package, or `go get <module>@<tag>` for a library.
-- [ ] The card carries the packages of the module at the tag, full import paths, sorted.
-- [ ] `history/<name>/<tag>.json` carries the command that installs that version.
-- [ ] `check` refuses a card whose link or packages differ from what the entry and the rule of addresses give, and names the fix.
+- [x] The card carries its own link in the form `link` prints for the neighbours: `url` of the page and `install` with `go install <package>@<tag>` of each main package, or `go get <module>@<tag>` for a library.
+- [x] The card carries the packages of the module at the tag, full import paths, sorted.
+- [x] `history/<name>/<tag>.json` carries the command that installs that version.
+- [x] `check` refuses a card whose link or packages differ from what the entry and the rule of addresses give, and names the fix.
 - [ ] The cards of octolab/vanity are written again in one commit; the schema stays `schema: 1`, the new fields are optional for a reader.
-- [ ] The documentation, the skill and the release note describe the new fields.
+- [x] The documentation, the skill and the release note describe the new fields.
 - [ ] The move lands with the same change in install-action (https://github.com/octomation/install-action/issues/11), brew-action (https://github.com/octomation/brew-action/issues/9) and skills-action (https://github.com/octomation/skills-action/issues/11).
 
 ## Out of scope

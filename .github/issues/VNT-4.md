@@ -7,10 +7,10 @@ url: https://github.com/octomation/vanity-action/issues/11
 title: "skill: connect takes a tags filter that only excludes for a workflow that runs on tags"
 issueType: Bug
 labels:
-  - "effort: easy"
-  - "impact: medium"
-  - "scope: code"
   - "type: bug"
+  - "scope: code"
+  - "impact: medium"
+  - "effort: easy"
 assignees:
   - kamilsk
 milestone: null
@@ -20,8 +20,8 @@ state: OPEN
 stateReason: null
 duplicateOf: null
 createdAt: 2026-12-16T17:07:38Z
-updatedAt: 2026-12-16T17:07:38Z
-lastEditedAt: null
+updatedAt: 2026-12-25T11:04:32Z
+lastEditedAt: 2026-12-25T11:04:32Z
 closedAt: null
 ---
 
@@ -69,7 +69,7 @@ A workflow whose `tags` filter holds only patterns that exclude runs on no tag, 
 ## Acceptance criteria
 
 - [ ] A workflow whose `tags` filter under `on: push` holds only patterns that start with `!` does not count as a workflow that runs on tags; both cases of the PoC end with `.github/workflows/cd.yml: written`.
-- [ ] A workflow with at least one pattern that includes a tag (`tags: [ 'v*' ]`, `tags: [ 'v*', '!v*-rc*' ]`) counts as before.
+- [x] A workflow with at least one pattern that includes a tag (`tags: [ 'v*' ]`, `tags: [ 'v*', '!v*-rc*' ]`) counts as before.
 - [ ] The tests of the skill cover the flow and the block form of the filter, with only excluding patterns and with a mix.
 - [ ] The other connect scripts of the line that decide the same thing agree: `skills/skills-action/scripts/connect.mjs` of octomation/skills-action also counts `tags-ignore:` as running on tags.
 
