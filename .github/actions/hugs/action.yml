@@ -34,7 +34,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: octolab/hugs@94105dbfd6cc8d94e4054fbc55a8df307489ace1 # v0.2.8
+    - uses: octolab/hugs@28660e7fd865a05106e03fec12ebbf97bebb7f96 # v0.2.9
       id: hugs
       with:
         command: ${{ inputs.command }}

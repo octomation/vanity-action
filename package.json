@@ -22,7 +22,7 @@
     "replay": "node tests/e2e/run.mjs replay .vanity-replay"
   },
   "devDependencies": {
-    "@octolab/hugs": "git+https://github.com/octolab/hugs.git#94105dbfd6cc8d94e4054fbc55a8df307489ace1",
+    "@octolab/hugs": "git+https://github.com/octolab/hugs.git#28660e7fd865a05106e03fec12ebbf97bebb7f96",
     "esbuild": "0.28.2"
   },
   "hugsBundle": {

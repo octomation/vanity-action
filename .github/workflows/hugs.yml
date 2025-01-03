@@ -21,6 +21,7 @@ jobs:
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       contains(github.event.workflow_run.head_branch, 'hugs')
     runs-on: ubuntu-24.04
@@ -95,9 +96,10 @@ jobs:
       ref: ${{ needs.sign.outputs.candidate }}
 
   advance:
+    # The released package still checks this job. Only attach handles updates.
     needs: [ prepare, sign, verify ]
     if: >-
-      !cancelled() && needs.prepare.result == 'success' &&
+      false && !cancelled() && needs.prepare.result == 'success' &&
       (needs.prepare.outputs.changed == 'false' ||
        (needs.sign.result == 'success' && needs.sign.outputs.candidate != '' && needs.verify.result == 'success'))
     runs-on: ubuntu-24.04
@@ -117,8 +119,31 @@ jobs:
           candidate: ${{ needs.sign.outputs.candidate }}
           created: ${{ needs.sign.outputs.created }}
 
+  attach:
+    needs: [ prepare, sign, verify ]
+    if: >-
+      needs.prepare.outputs.changed == 'true' &&
+      needs.sign.outputs.candidate != '' &&
+      needs.verify.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ github.sha }}', persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24.22.3, package-manager-cache: false }
+      - name: Attach the verified commit to the Dependabot PR
+        uses: octolab/hugs@9b83ddeb586ac5e2cafb9d83259479b5a655f367
+        with:
+          command: sync
+          phase: attach
+          candidate: ${{ needs.sign.outputs.candidate }}
+          created: ${{ needs.sign.outputs.created }}
+
   clean:
-    needs: [ sign, advance ]
+    needs: [ sign, attach ]
     if: always() && needs.sign.outputs.created != ''
     runs-on: ubuntu-24.04
     permissions:
@@ -136,7 +161,7 @@ jobs:
           created: ${{ needs.sign.outputs.created }}
 
   notify:
-    needs: [ prepare, sign, verify, advance, clean ]
+    needs: [ prepare, sign, verify, attach, clean ]
     if: failure()
     runs-on: ubuntu-24.04
     permissions:
