@@ -178,8 +178,8 @@ test('four skills in any order give one file, from every starting AGENTS.md', ()
 })
 
 test('the common block is the canonical text, verbatim', () => {
-  const canonical = readFileSync(join(SKILL, 'blocks/presentation.md'), 'utf8')
-  assert.equal(COMMON.lines.join('\n') + '\n', canonical)
+  const canonical = new URL(import.meta.resolve('@octolab/hugs/presentation.md'))
+  assert.deepEqual(readFileSync(join(SKILL, 'blocks/presentation.md')), readFileSync(canonical))
   assert.equal(COMMON.lines[0], '<!-- hub:presentation v1 -->')
   assert.equal(VANITY.lines[0], '<!-- hub:vanity v1 -->')
 })
