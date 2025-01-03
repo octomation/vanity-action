@@ -78,8 +78,8 @@ The skill of the action, `skills/vanity-action`, connects the repository in
 one run. Unpack it from the release tag:
 
 ```sh
-mkdir -p ~/.claude/skills && curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.3.3.tar.gz \
-  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.3.3/skills/vanity-action
+mkdir -p ~/.claude/skills && curl -sSfL https://github.com/octomation/vanity-action/archive/refs/tags/v0.4.0.tar.gz \
+  | tar -xz -C ~/.claude/skills --strip-components=2 vanity-action-0.4.0/skills/vanity-action
 ```
 
 Preview the plan without writing files (`--dry-run`):
@@ -106,13 +106,13 @@ script writes, each part between its markers:
 - the job `hub-check` in CI with the step `Check vanity`;
 - the hubs’ common block and the vanity block in `AGENTS.md`.
 
-It pins the action to the commit of the tag `v0.3.3`, with the version in a
+It pins the action to the commit of the tag `v0.4.0`, with the version in a
 comment. [Publish from a module](/publish/) shows every region.
 
 Before the tag, check what the card will say:
 
 ```sh-template
-npx --yes github:octomation/vanity-action#v0.3.3 check --tag v0.4.2 --packages all
+npx --yes github:octomation/vanity-action#v0.4.0 check --tag v0.4.2 --packages all
 ```
 
 ## 5. Push a signed tag

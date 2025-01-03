@@ -49,7 +49,7 @@ A module that is not public gets no card: the showcase is public.
   "links": {
     "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
   },
-  "written_by": "octomation/vanity-action@v0.3.3",
+  "written_by": "octomation/vanity-action@v0.4.0",
   "project": {
     "name": "maintainer",
     "title": "I'm a maintainer",
@@ -411,7 +411,7 @@ which names it holds.
   judged, never by a check of the whole showcase:
 
   ```sh
-  npx --yes github:octomation/vanity-action#v0.3.3 vet .
+  npx --yes github:octomation/vanity-action#v0.4.0 vet .
   ```
 
   It prints `OK <N> records`, or one line per problem and exit 1.

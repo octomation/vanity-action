@@ -9,7 +9,7 @@
           cache: false
       - name: Link vanity
         continue-on-error: true
-        uses: octomation/vanity-action@v0.3.3
+        uses: octomation/vanity-action@v0.4.0
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
