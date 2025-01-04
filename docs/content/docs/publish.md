@@ -118,7 +118,7 @@ module’s facts, its path and its packages main, for the showcase it names:
           cache: false
       - name: Link vanity
         continue-on-error: true
-        uses: octomation/vanity-action@v0.4.1
+        uses: octomation/vanity-action@v0.5.0
         with:
           command: link
           tag: ${{ needs.tag.outputs.tag }}
@@ -159,7 +159,7 @@ The job `vanity` publishes the tag:
       # this showcase itself is dropped. A problem of the card's texts is a
       # warning and never stops the release; the showcase, identity,
       # admission, signature and the artifact do; a prerelease tag is skipped
-      - uses: octomation/vanity-action@v0.4.1
+      - uses: octomation/vanity-action@v0.5.0
         with:
           command: publish
           tag: ${{ needs.tag.outputs.tag }}
@@ -171,10 +171,10 @@ The job `vanity` publishes the tag:
   # /hub:publish:vanity
 ```
 
-The skill writes the action pinned to the commit of the tag `v0.4.1`, with
+The skill writes the action pinned to the commit of the tag `v0.5.0`, with
 the version in a comment, and the showcase of `--catalog-repository` into
-`catalog-repository` of the three regions and into `owner` and
-`repositories` of the token. Set `name` and `packages` the same in the
+`catalog-repository` of the `link` and `publish` regions and into `owner`
+and `repositories` of the token. Set `name` and `packages` the same in the
 regions `link`, `publish` and `check`.
 
 ## The check in CI
@@ -183,8 +183,9 @@ The job `hub-check` of CI holds the step `Check vanity`:
 
 ```yaml
       # hub:check:vanity v1
-      # without a tag, check takes the patch after the latest stable tag;
-      # without the catalog token the admission is not checked, and said so
+      # check makes zero network calls: repository metadata comes from
+      # event-file, and without a tag it takes the patch after the latest
+      # local stable tag (or v0.1.0 / vN.0.0)
       - name: Set up Go for vanity
         if: ${{ !cancelled() }}
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -193,16 +194,17 @@ The job `hub-check` of CI holds the step `Check vanity`:
           cache: false
       - name: Check vanity
         if: ${{ !cancelled() }}
-        uses: octomation/vanity-action@v0.4.1
+        uses: octomation/vanity-action@v0.5.0
         with:
           command: check
-          catalog-repository: octolab/vanity
+          event-file: ${{ github.event_path }}
           packages: all
           # name: ecosystem/tablo # when the repository name is taken or doesn't fit
       # /hub:check:vanity
 ```
 
-Without a tag it checks the patch after the latest stable tag; before every
+Without a tag it checks the patch after the latest local stable tag (or
+`v0.1.0` / `vN.0.0` without one), with zero network calls; before every
 tag, run it yourself with that tag. [Inputs and outputs](/reference/#check)
 has what it prints.
 
@@ -272,8 +274,7 @@ name: a release under another name fails, and a maintainer of the showcase
 renames it. The name is the showcase’s: the first publication claims its
 line in [`ownership.yml`](/card/#ownershipyml) of the showcase, and a
 module of another repository is refused under it, whatever `PUB_VANITY`
-admits. `check` says before the tag whether the name is yours, free or
-held. A maintainer of the showcase can reserve a name for a module that
+admits. A maintainer of the showcase can reserve a name for a module that
 has not published yet, and only removing its line frees it.
 
 ## Private and internal repositories

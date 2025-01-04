@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// The action's entry point: maps the inputs from action.yml to check, link
-// or publish, writes the outputs and the step summary, which opens with
-// every warning of the run. Exit codes: 0 success or
-// nothing to do, 1 refused or an API failure, 2 usage.
+// The action's entry point: maps the inputs from action.yml to check, link,
+// publish or vet, writes the outputs and the step summary, which opens with
+// every warning of the run. Exit codes: 0 success or nothing to do, 1 refused
+// or an API failure, 2 usage. check is pure and makes zero network calls.
 
 import { appendFileSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { ensureCue } from '@octolab/hugs/cue'
 import { vetDir } from './vet.mjs'
-import { check } from './check.mjs'
-import { rawOwnership } from './ownership.mjs'
+import { check, nextPatch } from './check.mjs'
+import { EventInputError } from './event.mjs'
 import { client } from './github.mjs'
 import { compareStable, isStable } from './entry.mjs'
 import { requireTools, UsageError } from './go.mjs'
@@ -27,9 +27,18 @@ export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import
 // input reads an action input the way @actions/core does.
 const input = (name, env = process.env) => (env[`INPUT_${name.replace(/ /g, '_').toUpperCase()}`] || '').trim()
 
-export { escape }
+export { escape, nextPatch }
 
 const OUTPUTS = ['decision', 'changed', 'catalog-commit', 'catalog-tag', 'card-path', 'history-path', 'module', 'name', 'entry-path', 'link']
+
+// the inputs a command does not take: given, they are a usage error.
+// github-token is omitted from check because action.yml defaults it to
+// github.token; check ignores it and makes zero network calls.
+const FOREIGN = {
+  check: ['catalog-repository', 'token', 'dry-run', 'links', 'link-file', 'source-sha'],
+  publish: ['event-file', 'repository-file', 'link-file'],
+  link: ['event-file', 'repository-file', 'dry-run', 'links', 'source-sha'],
+}
 
 function writeOutputs(out, env) {
   if (!env.GITHUB_OUTPUT) return
@@ -55,17 +64,6 @@ function summaryOf(out, dryRun) {
   const progress = out.progress ? `\n${cell(out.progress)}${dryRun ? ' (with this release)' : ''}\n` : ''
   const card = out['card-path'] ? `\nCard: \`${cell(out['card-path'])}\`${dryRun ? ' (with this release)' : ''}\n` : ''
   return `### Vanity\n\n${rows.join('\n')}\n${progress}${card}`
-}
-
-// latestStable is the newest stable vX.Y.Z tag of a repository, or null.
-export async function latestStable(rest, repository) {
-  let best = null
-  for (let page = 1; page <= 50; page++) {
-    const tags = await rest('GET', `/repos/${repository}/tags?per_page=100&page=${page}`)
-    for (const t of tags || []) if (isStable(t.name) && (!best || compareStable(t.name, best) > 0)) best = t.name
-    if (!tags || tags.length < 100) break
-  }
-  return best
 }
 
 // latestRelease is the tag of the newest stable GitHub release of a
@@ -96,17 +94,6 @@ async function releasedTag(env, deps, command) {
   return tag
 }
 
-// nextPatch is the tag check assumes when none is given: the patch after
-// the latest stable tag, v0.1.0 (vN.0.0 on a /vN path) for the first one.
-export function nextPatch(latest, module = '') {
-  if (!latest) {
-    const major = /\/v([2-9]|[1-9][0-9]+)$/.exec(module)?.[1]
-    return major ? `v${major}.0.0` : 'v0.1.0'
-  }
-  const [maj, min, pat] = latest.slice(1).split('.').map(Number)
-  return `v${maj}.${min}.${pat + 1}`
-}
-
 export async function main(env = process.env, given = {}) {
   const command = input('command', env) || 'publish'
   // every warning of the run, for the summary: printed as it comes
@@ -129,6 +116,11 @@ export async function main(env = process.env, given = {}) {
       if (ok) console.log(`OK ${[...out.files.keys()].filter((path) => path.endsWith('.json')).length} records`)
       return ok ? 0 : 1
     }
+    if (!['check', 'link', 'publish'].includes(command)) {
+      throw new UsageError(`command must be check, link, publish or vet, not ${command}`)
+    }
+    const foreign = FOREIGN[command].filter((n) => input(n, env) && !(n === 'dry-run' && input(n, env) === 'false'))
+    if (foreign.length) throw new UsageError(`${command} does not take the input(s): ${foreign.join(', ')}`)
     requireTools()
     switch (command) {
       case 'publish': {
@@ -162,39 +154,27 @@ export async function main(env = process.env, given = {}) {
         break
       }
       case 'check': {
-        const catalog = input('catalog-repository', env)
-        if (!catalog) throw new UsageError('check needs the input catalog-repository')
-        // the tag the release will get; in CI, the patch after the latest
-        // stable tag
-        let tag = input('tag', env)
-        if (!tag) {
-          const latest = await latestStable((deps.sourceClient || client(input('github-token', env))).rest, env.GITHUB_REPOSITORY)
-          // no stable tag yet: the first release, by the major version of the module path
-          let module = ''
-          try {
-            module = /^module\s+(\S+)/m.exec(readFileSync(join(env.GITHUB_WORKSPACE || process.cwd(), 'go.mod'), 'utf8'))?.[1] ?? ''
-          } catch {
-            module = ''
-          }
-          tag = nextPatch(latest, module)
-          console.log(latest ? `tag: ${tag}, the patch after ${latest}; before every tag run check with that tag` : `tag: ${tag}, the first release; name another one in the input tag`)
-        }
-        const token = input('token', env)
         let out
         try {
-          out = await check(
-            { path: env.GITHUB_WORKSPACE || process.cwd(), repository: env.GITHUB_REPOSITORY, name: input('name', env), packages: input('packages', env) || 'auto', tag, catalog },
-            // raw reads ownership.yml of a public showcase on github.com
-            // without a token; against another API (a fake), or with clients
-            // of its own, the API's contents alone
-            { sourceClient: deps.sourceClient || client(input('github-token', env)), catalogClient: token ? deps.catalogClient || client(token) : null, raw: deps.sourceClient || (env.GITHUB_API_URL && env.GITHUB_API_URL !== 'https://api.github.com') ? null : rawOwnership, ...deps },
+          out = check(
+            {
+              path: env.GITHUB_WORKSPACE || process.cwd(),
+              eventFile: input('event-file', env),
+              repositoryFile: input('repository-file', env),
+              repository: env.GITHUB_REPOSITORY || undefined,
+              repositoryId: env.GITHUB_REPOSITORY_ID || undefined,
+              name: input('name', env),
+              packages: input('packages', env) || 'auto',
+              tag: input('tag', env),
+            },
+            deps,
           )
         } catch (err) {
           if (err.out) writeOutputs({ ...err.out, changed: false }, env)
           throw err
         }
         writeOutputs({ ...out, changed: false }, env)
-        summary = summaryOf({ ...out, scope: out.entry.scope, packageCount: out.entry.packages.length, version: tag }, false)
+        summary = summaryOf({ ...out, scope: out.entry.scope, packageCount: out.entry.packages.length, version: out.version }, false)
         break
       }
       case 'link': {
@@ -225,14 +205,12 @@ export async function main(env = process.env, given = {}) {
         writeOutputs({ decision: 'link', changed: false, link: JSON.stringify(out.link), module: out.module }, env)
         break
       }
-      default:
-        throw new UsageError(`command must be check, link, publish or vet, not ${command}`)
     }
     return 0
   } catch (err) {
     if (command === 'vet') writeOutputs({ decision: 'refuse', changed: false }, env)
     console.log(annotation('error', err.message))
-    return err instanceof UsageError ? 2 : 1
+    return err instanceof UsageError || err instanceof EventInputError ? 2 : 1
   } finally {
     // the warnings first, whatever the outcome; then the usual summary
     const text = attention(warnings) + summary

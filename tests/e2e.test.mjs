@@ -106,8 +106,6 @@ test('check on the working copy of the same project prints the preview and the w
   assert.equal(out.decision, 'pass')
   assert.equal(out.entry.version, 'v0.6.3')
   assert.ok(lines.some((l) => l.startsWith("the card's preview")))
-  // without the showcase named, the name is not checked, and a plain line says so
-  assert.ok(lines.includes('ownership.yml is not checked: no catalog-repository'), lines.join('\n'))
   for (const w of ['project.kind: warning no-declaration', 'project.theme: warning no-declaration', 'project.description: warning no-paragraph', 'thumb: warning no-file']) {
     assert.ok(lines.includes(`warning: maintainer: ${w}`), `${w}\n${lines.join('\n')}`)
   }

@@ -220,7 +220,7 @@ export function insert(text, blocks = OURS) {
 // packages the regions publish (packages: all), and the checkout when
 // connect ran on another directory than the current one.
 export function checkArgs(path = '.') {
-  const args = ['check', '--tag', 'vX.Y.Z', '--packages', 'all']
+  const args = ['check', '--repository-file', '-', '--tag', 'vX.Y.Z', '--packages', 'all']
   if (resolve(path) !== process.cwd()) args.push('--path', /^[A-Za-z0-9_./@%+=:,-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`)
   return args.join(' ')
 }
@@ -261,11 +261,11 @@ export function connect({ path = '.', catalog, dryRun = false, workflow = true }
   lines.push(
     'For people:',
     `- the secrets OCTOLAB_RELEASER_CLIENT_ID and OCTOLAB_RELEASER_KEY, for the organization or the repository: the GitHub App that writes to ${catalog};`,
-    `- the admission of the repository in PUB_VANITY, by an owner of the ${catalog.split('/')[0]} organization: one key per repository, by its id, whatever modules it publishes; the refusal of the first publish (or check with the catalog token) prints the command;`,
+    `- the admission of the repository in PUB_VANITY, by an owner of the ${catalog.split('/')[0]} organization: one key per repository, by its id, whatever modules it publishes; the refusal of the first publish prints the command;`,
     '- the repository description, topics and README of hub:presentation, and the picture docs/public/thumb.png;',
     '- to update the card without a release: run the workflow Hubs by hand.',
     'Check now, and before every tag, with the tag the release will get:',
-    `  npx --yes github:octomation/vanity-action#${pin.sha ?? pin.tag} ${checkArgs(path)}${pin.sha ? ` # ${pin.tag}` : ''}`,
+    `  gh api repos/<owner>/<repo> | npx --yes github:octomation/vanity-action#${pin.sha ?? pin.tag} ${checkArgs(path)}${pin.sha ? ` # ${pin.tag}` : ''}`,
   )
   return { changed: r.changed, lines }
 }

@@ -186,16 +186,6 @@ An entry, a card, a version file or a mark of the name is there, and the
 file has no line of it: added by hand, or from before the file. The
 maintainer adds the line of the repository that holds the name.
 
-**`not checked: ownership.yml of <showcase> is not readable`** (a warning of `check`)
-
-`check` read the file neither without a token nor through the API. Nothing
-is refused; `publish` reads it with the catalog token.
-
-**`<showcase>: ownership.yml is missing; every showcase holds its names in it`** (a warning of `check`)
-
-The showcase is readable and has no file: `publish` would refuse. Its
-maintainer adds it, an empty one when it holds no names yet.
-
 **`ownership.yml:<n>: expected …; nothing is written`** and the other messages of the form (`describe`)
 
 `describe` reads the file of the working copy before it decides anything.
@@ -214,8 +204,6 @@ that failed. Everything else is written; the maintainer adds the line
 before the showcase's check passes.
 
 Notices, nothing to do: **`<name>: claimed in ownership.yml for <owner/repo> (repository <id>)`**, the first publication took the name in the same commit; **`<name>: the line of ownership.yml named <old>, now <owner/repo> (repository <id>); rewritten`**, the repository was renamed or moved.
-
-Plain lines of `check`, nothing to do: **`ownership: <name>: yours`** and **`ownership: <name>: free, claimed by the first publication; a maintainer can reserve it now`**, the line of the name or none yet; **`ownership.yml is not checked: no catalog-repository`**, `check` ran without `--catalog-repository`: pass the showcase to see whose the name is.
 
 ## The card
 
@@ -479,11 +467,18 @@ does, with the owner and the name of the showcase in `owner` and
 `repositories`, without `permission-*` inputs, and check that the App is
 installed on the showcase.
 
-**`publish needs the input(s): catalog-repository`**, **`check needs the input catalog-repository`**, **`link needs the input catalog-repository: the showcase the channel publishes into`**
+**`publish needs the input(s): catalog-repository`**, **`link needs the input catalog-repository: the showcase the channel publishes into`**
 
-The workflow names its showcase in every region, `catalog-repository:
-<owner/name>`; `link` needs it since v0.2.3. Run the skill again with
-`--catalog-repository`.
+The workflow names its showcase in `link` and `publish`,
+`catalog-repository: <owner/name>`; `link` needs it since v0.2.3. Run the
+skill again with `--catalog-repository`.
+
+**`check does not take the input(s): catalog-repository`** / **`one of event-file or repository-file is required`**
+
+From v0.5.0, `check` makes zero network calls and reads repository metadata
+from `event-file: ${{ github.event_path }}` (or `repository-file` locally),
+never from `catalog-repository` or `token`. Run the skill again to update
+`# hub:check:vanity v1`.
 
 **`go is not on PATH; set it up before the action`**
 

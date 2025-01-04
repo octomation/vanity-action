@@ -12,12 +12,36 @@ import { fileURLToPath } from 'node:url'
 import { escape, VERSION } from '../scripts/action.mjs'
 import { annotation, attention } from '../scripts/log.mjs'
 import { compareStable, format } from '../scripts/entry.mjs'
-import { CATALOG, FIXTURE_PACKAGES, FakeGitHub, MODULE, SOURCE, SOURCE_ID, entry, makeRepo } from './fake.mjs'
+import { CATALOG, DESCRIPTION, FIXTURE_PACKAGES, FakeGitHub, HOMEPAGE, MODULE, SOURCE, SOURCE_ID, entry, git, makeRepo } from './fake.mjs'
 
 const ACTION = fileURLToPath(new URL('../dist/scripts/action.mjs', import.meta.url))
 const repo = makeRepo()
 let gh
 let api
+
+function writeRepoEvent(overrides = {}) {
+  const dir = mkdtempSync(join(tmpdir(), 'vanity-action-event-'))
+  const file = join(dir, 'event.json')
+  writeFileSync(
+    file,
+    JSON.stringify({
+      repository: {
+        id: SOURCE_ID,
+        full_name: SOURCE,
+        default_branch: 'main',
+        visibility: 'public',
+        topics: ['go'],
+        is_template: false,
+        archived: false,
+        fork: false,
+        description: DESCRIPTION,
+        homepage: HOMEPAGE,
+        ...overrides,
+      },
+    }),
+  )
+  return file
+}
 
 before(async () => {
   gh = new FakeGitHub()
@@ -31,6 +55,7 @@ function action(inputs, { workspace = repo.dir, env = {} } = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'vanity-action-run-'))
   const files = { GITHUB_OUTPUT: join(tmp, 'output'), GITHUB_STEP_SUMMARY: join(tmp, 'summary') }
   for (const f of Object.values(files)) writeFileSync(f, '')
+  const isCheck = inputs.command === 'check'
   const vars = {
     ...process.env,
     ...files,
@@ -44,7 +69,7 @@ function action(inputs, { workspace = repo.dir, env = {} } = {}) {
     GITHUB_ACTION_REF: 'a'.repeat(40),
     RUNNER_TEMP: tmp,
     INPUT_TAG: 'v1.0.0',
-    'INPUT_CATALOG-REPOSITORY': CATALOG,
+    ...(isCheck ? {} : { 'INPUT_CATALOG-REPOSITORY': CATALOG }),
     'INPUT_GITHUB-TOKEN': 'source-token',
     INPUT_PACKAGES: 'auto',
     'INPUT_DRY-RUN': 'false',
@@ -161,7 +186,8 @@ test('end to end: a tag whose go.mod names go 1.11 lists its packages; a go olde
     assert.match(dry.summary, new RegExp(`\\| all \\| ${FIXTURE_PACKAGES.length} \\|`), dry.summary)
 
     // the helper needs Go 1.17: an older go refuses before it runs, with the version it needs
-    for (const command of [{ command: 'link', tag: 'v1.2.0' }, { token: 'catalog-token', tag: 'v1.2.0', 'dry-run': 'true', packages: 'all' }, { command: 'check', tag: 'v1.2.0' }]) {
+    const eventFile = writeRepoEvent()
+    for (const command of [{ command: 'link', tag: 'v1.2.0' }, { token: 'catalog-token', tag: 'v1.2.0', 'dry-run': 'true', packages: 'all' }, { command: 'check', tag: 'v1.2.0', 'event-file': eventFile }]) {
       const refused = await action(command, { workspace: old.dir, env: oldGo('go1.16.15') })
       assert.equal(refused.status, 2, refused.stdout)
       assert.match(refused.stdout, /::error::go1\.16\.15 is older than Go 1\.17, which the packages helper needs: set up a newer Go before the action, such as actions\/setup-go with go-version: stable/)
@@ -194,12 +220,26 @@ test('end to end: prerelease skip, usage and refusals', async () => {
   const hubless = await action({ token: 't', 'catalog-repository': '' })
   assert.equal(hubless.status, 2)
   assert.match(hubless.stdout, /::error::publish needs the input\(s\): catalog-repository/)
-  // check without a tag takes the patch after the latest stable one (CI)
-  const next = await action({ command: 'check', tag: '' })
+  // check without a tag takes the patch after the latest local stable git tag (zero network)
+  const eventFile = writeRepoEvent()
+  const taggedRepo = makeRepo()
+  git(taggedRepo.dir, 'tag', 'v1.0.0')
+  const restBefore = gh.calls.rest.length
+  const next = await action({ command: 'check', tag: '', 'event-file': eventFile }, { workspace: taggedRepo.dir })
   assert.equal(next.status, 0, next.stdout)
   assert.match(next.stdout, /tag: v1\.0\.1, the patch after v1\.0\.0/)
+  assert.equal(gh.calls.rest.length, restBefore, 'check must make zero API calls when resolving empty tag')
   // a branch name is no tag
-  assert.equal((await action({ command: 'check', tag: 'main' }, { env: { GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'main' } })).status, 1)
+  assert.equal((await action({ command: 'check', tag: 'main', 'event-file': eventFile }, { env: { GITHUB_REF_TYPE: 'branch', GITHUB_REF_NAME: 'main' } })).status, 1)
+  // foreign inputs rejected on publish and link
+  for (const field of ['event-file', 'repository-file']) {
+    const pub = await action({ token: 't', [field]: eventFile })
+    assert.equal(pub.status, 2, `publish with ${field}`)
+    assert.match(pub.stdout, new RegExp(`::error::publish does not take the input\\(s\\): ${field}`))
+    const lnk = await action({ command: 'link', [field]: eventFile })
+    assert.equal(lnk.status, 2, `link with ${field}`)
+    assert.match(lnk.stdout, new RegExp(`::error::link does not take the input\\(s\\): ${field}`))
+  }
   assert.equal((await action({ token: 't', 'dry-run': 'yes' })).status, 2)
   assert.equal((await action({ token: 't', packages: 'some' })).status, 2)
 
@@ -252,9 +292,11 @@ test('annotations escape the title and the message; the summary sets the command
   )
 })
 
-test('end to end: check prints the entry and the preview of the working copy, and writes nothing', async () => {
+test('end to end: check prints the entry and the preview of the working copy with zero network calls, and writes nothing', async () => {
   const commits = gh.commits.length
-  const res = await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })
+  const restBefore = gh.calls.rest.length
+  const eventFile = writeRepoEvent()
+  const res = await action({ command: 'check', tag: 'v1.2.0', name: 'fixture', 'event-file': eventFile })
   assert.equal(res.status, 0, res.stdout + res.stderr)
   assert.equal(res.outputs.decision, 'pass')
   assert.equal(res.outputs.changed, 'false')
@@ -272,72 +314,47 @@ test('end to end: check prints the entry and the preview of the working copy, an
   const block = res.summary.slice(0, res.summary.indexOf('### Vanity'))
   assert.equal(block.match(/^- \*\*Vanity\*\*: /gm).length, res.stdout.match(/^::warning title=Vanity::/gm).length)
   assert.match(block, /^- \*\*Vanity\*\*: fixture: project\.title: warning no-file$/m)
-  assert.match(res.stdout, /admission: not checked: no token of the catalog/)
-  // whose the name is: ownership.yml of the showcase, through the API here
-  // (an earlier test of this file may have published fixture)
-  assert.match(res.stdout, /^ownership: fixture: (yours|free, claimed by the first publication; a maintainer can reserve it now)$/m)
+  assert.doesNotMatch(res.stdout, /admission:|ownership:/)
   assert.equal(gh.commits.length, commits)
+  assert.equal(gh.calls.rest.length, restBefore, 'check must make zero GitHub API calls')
 
-  // a name the showcase gives to another repository refuses; one of this
-  // repository is yours; a file that cannot be read is said, not passed
-  const ownership = gh.head().files['ownership.yml']
-  try {
-    const others = ownership.replace(/^fixture: .*\n/m, '')
-    gh.push({ ...gh.head().files, 'ownership.yml': others }, 'free')
-    assert.match((await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })).stdout, /^ownership: fixture: free, claimed by the first publication; a maintainer can reserve it now$/m)
-    gh.push({ ...gh.head().files, 'ownership.yml': `fixture: {"7": "other/fixture"}\n${others}` }, 'held')
-    const held = await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })
-    assert.equal(held.status, 1, held.stdout)
-    assert.match(held.stdout, /::error::check refuses v1\.2\.0:%0A(- [^%]*%0A)*- fixture: held by other\/fixture \(repository 7\)/)
-    gh.push({ ...gh.head().files, 'ownership.yml': `fixture: {"${SOURCE_ID}": "${SOURCE}"}\n${others}` }, 'yours')
-    assert.match((await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })).stdout, /^ownership: fixture: yours$/m)
-    const { 'ownership.yml': _, ...rest } = gh.head().files
-    gh.push(rest, 'none')
-    const unread = await action({ command: 'check', tag: 'v1.2.0', name: 'fixture' })
-    assert.equal(unread.status, 0, unread.stdout)
-    assert.match(unread.stdout, /^::warning title=Vanity::not checked: ownership\.yml of octolab\/vanity is not readable$/m)
-  } finally {
-    gh.push({ ...gh.head().files, 'ownership.yml': ownership }, 'restore')
+  // foreign inputs are usage errors (exit 2)
+  for (const [field, value] of [
+    ['catalog-repository', CATALOG],
+    ['token', 'catalog-token'],
+    ['dry-run', 'true'],
+    ['links', '[]'],
+    ['link-file', '.hub-links/vanity.json'],
+    ['source-sha', repo.sha],
+  ]) {
+    const foreign = await action({ command: 'check', tag: 'v1.2.0', 'event-file': eventFile, [field]: value })
+    assert.equal(foreign.status, 2, `foreign ${field}`)
+    assert.match(foreign.stdout, new RegExp(`::error::check does not take the input\\(s\\): ${field}`))
   }
 
-  // with the catalog token the admission is checked
-  const admitted = await action({ command: 'check', tag: 'v1.2.0', token: 'catalog-token' })
-  assert.equal(admitted.status, 0, admitted.stdout)
-  assert.match(admitted.stdout, /admission: octolab\/vanity admits octopot\/fixture \(repository 1000001\)/)
-  assert.doesNotMatch(admitted.stdout, /PUB_VANITY/)
+  // identity mismatch against GITHUB_REPOSITORY / GITHUB_REPOSITORY_ID refuses (exit 1)
+  const wrongRepo = await action({ command: 'check', tag: 'v1.2.0', 'event-file': eventFile }, { env: { GITHUB_REPOSITORY: 'octopot/other' } })
+  assert.equal(wrongRepo.status, 1)
+  assert.equal(wrongRepo.outputs.decision, 'refuse')
+  assert.match(wrongRepo.stdout, /octopot\/fixture does not match repository octopot\/other/)
 
-  // a value that no longer names the repository is the owner's to fix: a
-  // warning under the variable's name, in the log and in the summary, also
-  // when the step then fails
-  const variables = gh.variables
-  gh.variables = [{ name: 'PUB_VANITY', value: JSON.stringify({ [SOURCE_ID]: 'octopot/old-name' }) }]
-  gh.metadata.topics = ['go', 'kind--cli', 'kind--app']
-  try {
-    const stale = await action({ command: 'check', tag: 'v1.2.0', token: 'catalog-token' })
-    assert.equal(stale.status, 1, stale.stdout)
-    assert.match(stale.stdout, /^::warning title=PUB_VANITY::octolab\/vanity admits octopot\/fixture by its id, but the value of its key in PUB_VANITY does not name octopot\/fixture; the owner may bring it up to date: id=/m)
-    assert.match(stale.summary, /^### Needs attention\n\n(- \*\*Vanity\*\*: [^\n]*\n)*- \*\*PUB_VANITY\*\*: octolab\/vanity admits octopot\/fixture by its id, [^\n]*; the owner may bring it up to date: `id=[^`]+`\n/)
-    assert.ok(stale.summary.endsWith('\n\n'), 'a refusal leaves no table: the block is the whole summary')
-    assert.doesNotMatch(stale.summary, /### Vanity/)
-  } finally {
-    gh.variables = variables
-    gh.metadata.topics = ['go']
-  }
+  const wrongId = await action({ command: 'check', tag: 'v1.2.0', 'event-file': eventFile }, { env: { GITHUB_REPOSITORY_ID: '42' } })
+  assert.equal(wrongId.status, 1)
+  assert.equal(wrongId.outputs.decision, 'refuse')
+  assert.match(wrongId.stdout, /octopot\/fixture has id 1000001, but the workflow runs in repository 42/)
 
   // a form error refuses, after the topics are counted
-  gh.metadata.topics = ['go', 'kind--cli', 'kind--app']
-  try {
-    const refused = await action({ command: 'check', tag: 'v1.2.0' })
-    assert.equal(refused.status, 1)
-    assert.equal(refused.outputs.decision, 'refuse')
-    assert.match(refused.stdout, /topics: 3 of 20 taken; the declarations need 1 more/)
-    assert.match(refused.stdout, /::error::check refuses v1\.2\.0:%0A- project\.kind: multiple-values \(cli, app\)/)
-  } finally {
-    gh.metadata.topics = ['go']
-  }
+  const badTopics = writeRepoEvent({ topics: ['go', 'kind--cli', 'kind--app'] })
+  const refused = await action({ command: 'check', tag: 'v1.2.0', 'event-file': badTopics })
+  assert.equal(refused.status, 1)
+  assert.equal(refused.outputs.decision, 'refuse')
+  assert.match(refused.stdout, /topics: 3 of 20 taken; the declarations need 1 more/)
+  assert.match(refused.stdout, /::error::check refuses v1\.2\.0:%0A- project\.kind: multiple-values \(cli, app\)/)
+
   // the major version rule, before the tag exists
-  assert.equal((await action({ command: 'check', tag: 'v2.0.0' })).status, 1)
-  assert.equal((await action({ command: 'check', tag: 'v1.2.0-rc.1' })).status, 1)
+  assert.equal((await action({ command: 'check', tag: 'v2.0.0', 'event-file': eventFile })).status, 1)
+  assert.equal((await action({ command: 'check', tag: 'v1.2.0-rc.1', 'event-file': eventFile })).status, 1)
+  assert.equal(gh.calls.rest.length, restBefore, 'zero GitHub API calls across all check cases')
 })
 
 test('the version of the action is its newest release, or the next one', () => {

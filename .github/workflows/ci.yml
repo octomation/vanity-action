@@ -12,8 +12,6 @@ on:
         description: Commit to verify before advancing main.
         type: string
         required: true
-  schedule:
-    - cron: 0 7 1 * * # at 07:00 on day-of-month 1, UTC
   workflow_dispatch:
     inputs:
       reason:
@@ -64,7 +62,8 @@ jobs:
         uses: ./.github/actions/hugs
 
   # the action as a module's workflow runs it, on the fixture module checked
-  # out at the workspace root; command check reads the API, writes nothing
+  # out at the workspace root; command check reads local files only, makes
+  # zero network calls, and writes nothing
   action:
     name: Running the action
     runs-on: ubuntu-24.04
@@ -92,7 +91,7 @@ jobs:
         uses: ./action
         with:
           command: check
-          catalog-repository: octolab/vanity
+          event-file: ${{ github.event_path }}
           tag: v1.0.0
           packages: all
           name: fixture

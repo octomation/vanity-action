@@ -23,9 +23,6 @@ on:
       - '.github/workflows/cd.docs.yml'
       - 'docs/**'
 
-  schedule:
-    - cron: 0 7 1 * * # at 07:00 on day-of-month 1, UTC
-
   workflow_dispatch:
     inputs:
       reason:

@@ -1,6 +1,7 @@
       # hub:check:vanity v1
-      # without a tag, check takes the patch after the latest stable tag;
-      # without the catalog token the admission is not checked, and said so
+      # check makes zero network calls: repository metadata comes from
+      # event-file, and without a tag it takes the patch after the latest
+      # local stable tag (or v0.1.0 / vN.0.0)
       - name: Set up Go for vanity
         if: ${{ !cancelled() }}
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -9,10 +10,10 @@
           cache: false
       - name: Check vanity
         if: ${{ !cancelled() }}
-        uses: octomation/vanity-action@v0.4.1
+        uses: octomation/vanity-action@v0.5.0
         with:
           command: check
-          catalog-repository: <catalog-repository>
+          event-file: ${{ github.event_path }}
           packages: all
           # name: ecosystem/tablo # when the repository name is taken or doesn't fit
       # /hub:check:vanity

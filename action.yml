@@ -20,13 +20,15 @@ branding:
 inputs:
   command:
     description: >-
-      check (in CI and before the tag, on the working copy: print the entry,
-      a preview of the card and the axes it reads, without the fields of the
-      release, profile, written_by and neighbors; refuse what the release
-      would publish wrong), link (the facts of the module at the tag for the
-      showcase, #VanityRef of the contract, into link-file) or publish (on a released tag: the first
-      publication of a version, the same version published again, or an
-      older version's file of history). vet checks a showcase checkout.
+      check (in CI and before the tag, on the working copy, with zero network
+      calls: read repository metadata from event-file or repository-file,
+      print the entry, a preview of the card and the axes it reads, without
+      the fields of the release, profile, written_by and neighbors; refuse
+      what the release would publish wrong), link (the facts of the module at
+      the tag for the showcase, #VanityRef of the contract, into link-file)
+      or publish (on a released tag: the first publication of a version, the
+      same version published again, or an older version's file of history).
+      vet checks a showcase checkout.
     required: false
     default: publish
   path:
@@ -49,11 +51,24 @@ inputs:
     required: false
     default: auto
   # --- the run: where, with what, which release ----------------------------------
+  event-file:
+    description: >-
+      check. Path to a GitHub Actions event payload JSON file (for example,
+      github.event_path), whose .repository object provides the
+      repository metadata. Mutually exclusive with repository-file; one of
+      the two is required for check, with no implicit fallback.
+    required: false
+  repository-file:
+    description: >-
+      check. Path to a bare GitHub repository JSON file providing the
+      repository metadata. Mutually exclusive with event-file; one of the two
+      is required for check.
+    required: false
   catalog-repository:
     description: >-
-      check, link, publish. The vanity showcase, owner/name, e.g.
-      example/vanity: a repository with hugs.json of the type vanity at its
-      root. Required: the workflow names its showcase. publish reads its
+      link, publish. The vanity showcase, owner/name, e.g. example/vanity: a
+      repository with hugs.json of the type vanity at its root. Required for
+      link and publish: the workflow names its showcase. publish reads its
       hugs.json first and refuses a repository that is no vanity showcase
       of the contract; a module outside the host of its site is skipped.
     required: false
@@ -61,8 +76,7 @@ inputs:
     description: >-
       publish. Token with contents write access to the catalog repository.
       publish also reads the organization variable PUB_VANITY, repository id
-      to owner/repo, with it, so mint it without permission-* inputs; check
-      reads PUB_VANITY with it when it is given.
+      to owner/repo, with it, so mint it without permission-* inputs.
     required: false
   tag:
     description: >-
@@ -72,9 +86,9 @@ inputs:
       stable GitHub release of the repository (not a draft, not a
       prerelease), read from the API, never the ref the workflow runs on.
       check: the tag the release will get, its form and the major version
-      rule; empty means the next patch after the latest stable tag, or the
-      first release without one: v0.1.0, vN.0.0 for a module path that ends
-      in /vN.
+      rule; empty means the next patch after the latest local stable git tag,
+      or the first release without one: v0.1.0, vN.0.0 for a module path that
+      ends in /vN.
     required: false
   links:
     description: >-
@@ -96,7 +110,10 @@ inputs:
     description: publish. Optional commit the workflow released; must equal the checked out commit.
     required: false
   github-token:
-    description: Token that reads the module's repository and its release; the workflow's own token by default.
+    description: >-
+      link, publish. Token that reads the module's repository and its
+      release; the workflow's own token by default. Ignored by check, which
+      makes zero network calls.
     required: false
     default: ${{ github.token }}
   dry-run:

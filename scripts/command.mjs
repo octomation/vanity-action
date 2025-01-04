@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 // The command line of the action, for maintainers and publishers:
 //
-//   vanity-action check --tag vX.Y.Z [--path DIR] [--name NAME]
+//   vanity-action check (--event-file FILE|- | --repository-file FILE|-)
+//                       [--tag vX.Y.Z] [--path DIR] [--name NAME]
 //                       [--packages auto|all|root] [--repository OWNER/NAME]
-//       what the action's check prints: the entry and the card's preview of
-//       the working copy, the warnings and the refusals; writes nothing
+//       what the action's check prints: zero network calls, the entry and the
+//       card's preview of the working copy from explicit local JSON inputs,
+//       the warnings and the refusals; writes nothing
 //   vanity-action link --tag vX.Y.Z --catalog-repository OWNER/NAME [--path DIR]
 //                      [--name NAME] [--repository OWNER/NAME] [--link-file FILE]
 //       the link the channel gives its neighbours for the module at the tag,
@@ -45,16 +47,16 @@ import { check } from './check.mjs'
 import { ENTRY_USAGE, entryCommand, originRepository, parseFlags } from './cli.mjs'
 import { coreOf } from './core.mjs'
 import { ensureCue } from '@octolab/hugs/cue'
+import { EventInputError } from './event.mjs'
 import { fill, readLinks } from './fill.mjs'
 import { link, linkBytes, linkHub } from './link.mjs'
 import { vetDir } from './vet.mjs'
-import { rawOwnership } from './ownership.mjs'
 import { format } from './entry.mjs'
 import { client } from './github.mjs'
 import { requireTools, UsageError } from './go.mjs'
 import { snapshotOf } from './snapshot.mjs'
 
-const USAGE = `usage: vanity-action check [--tag vX.Y.Z] [--path DIR] [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME] [--catalog-repository OWNER/NAME]
+const USAGE = `usage: vanity-action check (--event-file FILE|- | --repository-file FILE|-) [--tag vX.Y.Z] [--path DIR] [--name NAME] [--packages auto|all|root] [--repository OWNER/NAME]
        vanity-action link --tag vX.Y.Z --catalog-repository OWNER/NAME [--path DIR] [--name NAME] [--repository OWNER/NAME] [--link-file FILE]
        vanity-action link --hub <catalog dir> --catalog-repository OWNER/NAME
        vanity-action describe --hub <catalog dir> --catalog-repository OWNER/NAME [--links <file>]... [--out DIR] [--name NAME]
@@ -84,16 +86,23 @@ try {
       break
     }
     case 'check': {
+      const flags = parseFlags(args, ['path', 'name', 'packages', 'repository', 'tag', 'event-file', 'repository-file', 'catalog-repository', 'token'])
+      if (flags['catalog-repository'] !== undefined) throw new UsageError('--catalog-repository: not with check; check makes no network calls and reads no showcase')
+      if (flags.token !== undefined) throw new UsageError('--token: not with check; check makes no network calls')
       requireTools()
-      const flags = parseFlags(args, ['path', 'name', 'packages', 'repository', 'tag', 'catalog-repository'])
-      const repository = flags.repository || process.env.GITHUB_REPOSITORY || originRepository(resolve(flags.path || '.'))
-      if (!repository) throw new UsageError('--repository OWNER/NAME is required outside GitHub Actions and without a GitHub origin')
-      const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
-      await check(
-        { path: resolve(flags.path || '.'), repository, name: flags.name, packages: flags.packages, tag: flags.tag, catalog: flags['catalog-repository'] },
-        // ownership.yml of the showcase: its raw file without a token, else
-        // the contents API with the token there is
-        { sourceClient: client(token), raw: process.env.GITHUB_API_URL && process.env.GITHUB_API_URL !== 'https://api.github.com' ? null : rawOwnership, log: (m) => console.log(m), warn: (m) => console.log(`warning: ${m}`) },
+      check(
+        {
+          path: resolve(flags.path || '.'),
+          eventFile: flags['event-file'],
+          repositoryFile: flags['repository-file'],
+          allowStdin: true,
+          repository: flags.repository || process.env.GITHUB_REPOSITORY || undefined,
+          repositoryId: process.env.GITHUB_REPOSITORY_ID || undefined,
+          name: flags.name,
+          packages: flags.packages,
+          tag: flags.tag,
+        },
+        { log: (m) => console.log(m), warn: (m) => console.log(`warning: ${m}`) },
       )
       break
     }
@@ -165,5 +174,5 @@ try {
   }
 } catch (err) {
   console.error(err.message)
-  process.exit(err instanceof UsageError ? 2 : 1)
+  process.exit(err instanceof UsageError || err instanceof EventInputError ? 2 : 1)
 }

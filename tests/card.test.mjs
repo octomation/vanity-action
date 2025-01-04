@@ -130,11 +130,11 @@ test('check reads local guides and publish reads the release commit even with a 
     repo: gh.metadata, listMainPackages: () => [], log: () => {},
   })
   write(repo.dir, 'draft/')
-  const { project } = (await preview()).preview
+  const { project } = preview().preview
   assert.equal(project.series, 'starters')
   assert.deepEqual(project.guides, { agent: 'draft/' })
   write(repo.dir, '../outside/')
-  await assert.rejects(preview, /project.guides: invalid-declaration/)
+  assert.throws(preview, /project.guides: invalid-declaration/)
   await run(repo, 'v1.0.0')
   const card = JSON.parse(gh.head().files[CARD])
   assert.equal(card.schema, 1)

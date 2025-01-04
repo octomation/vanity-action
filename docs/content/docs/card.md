@@ -49,7 +49,7 @@ A module that is not public gets no card: the showcase is public.
   "links": {
     "release": "https://github.com/octomation/maintainer/releases/tag/v0.6.2"
   },
-  "written_by": "octomation/vanity-action@v0.4.1",
+  "written_by": "octomation/vanity-action@v0.5.0",
   "project": {
     "name": "maintainer",
     "title": "I'm a maintainer",
@@ -369,10 +369,9 @@ same form.
 is the showcase that holds no names), a name with
 records (an entry, a card, a version file, a mark) and no line, and a card,
 version file or mark whose `repository_id` is not the line’s are refused.
-A line without records is a reservation and passes. `check` says whose a
-name is before the tag: `yours`, `free`, or `held by`, which refuses. The
+A line without records is a reservation and passes. The
 gate never reads the file: `PUB_VANITY` admits a repository, the file says
-which names it holds.
+which names it holds, and `publish` and `vet` enforce it fail-closed.
 
 ## What a showcase repository provides
 
@@ -411,7 +410,7 @@ which names it holds.
   judged, never by a check of the whole showcase:
 
   ```sh
-  npx --yes github:octomation/vanity-action#v0.4.1 vet .
+  npx --yes github:octomation/vanity-action#v0.5.0 vet .
   ```
 
   It prints `OK <N> records`, or one line per problem and exit 1.

@@ -95,30 +95,6 @@ jobs:
     with:
       ref: ${{ needs.sign.outputs.candidate }}
 
-  advance:
-    # The released package still checks this job. Only attach handles updates.
-    needs: [ prepare, sign, verify ]
-    if: >-
-      false && !cancelled() && needs.prepare.result == 'success' &&
-      (needs.prepare.outputs.changed == 'false' ||
-       (needs.sign.result == 'success' && needs.sign.outputs.candidate != '' && needs.verify.result == 'success'))
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      pull-requests: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { ref: '${{ github.sha }}', persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: 24.22.3, package-manager-cache: false }
-      - name: Fast-forward main to the verified commit
-        uses: ./.github/actions/hugs
-        with:
-          command: sync
-          phase: advance
-          candidate: ${{ needs.sign.outputs.candidate }}
-          created: ${{ needs.sign.outputs.created }}
-
   attach:
     needs: [ prepare, sign, verify ]
     if: >-
@@ -135,7 +111,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24.22.3, package-manager-cache: false }
       - name: Attach the verified commit to the Dependabot PR
-        uses: octolab/hugs@9b83ddeb586ac5e2cafb9d83259479b5a655f367
+        uses: ./.github/actions/hugs
         with:
           command: sync
           phase: attach

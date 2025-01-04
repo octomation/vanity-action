@@ -147,6 +147,45 @@ test('publish: a stale label of this repository is rewritten in the same commit;
   assert.deepEqual(reserved.notices, [])
 })
 
+test('publish replay: stale owner/repo auto-relabels in one commit, unchanged replay writes no commit, foreign id refuses', async () => {
+  const { gh, run, notices } = setup()
+  assert.equal((await run()).decision, 'publish')
+  const firstGraphql = gh.calls.graphql
+  notices.length = 0
+
+  // unchanged replay writes no commit
+  const unchanged = await run()
+  assert.equal(unchanged.decision, 'unchanged')
+  assert.equal(unchanged.changed, false)
+  assert.equal(gh.calls.graphql, firstGraphql)
+  assert.deepEqual(notices, [])
+
+  // stale owner/repo label for the same repository id is auto-relabelled on replay
+  const beforeReplay = gh.head().files
+  gh.push({ ...beforeReplay, 'ownership.yml': `fixture: {"${SOURCE_ID}": "octopot/old-name"}\n${ROOT_LINE}` }, 'stale label')
+  const relabelled = await run()
+  assert.equal(relabelled.decision, 'publish')
+  assert.equal(relabelled.changed, true)
+  assert.equal(gh.calls.graphql, firstGraphql + 1)
+  assert.equal(gh.head().files['ownership.yml'], `${MINE}${ROOT_LINE}`)
+  assert.deepEqual(notices, [`fixture: the line of ownership.yml named octopot/old-name, now ${SOURCE} (repository ${SOURCE_ID}); rewritten`])
+
+  // subsequent unchanged replay writes no commit
+  notices.length = 0
+  const afterReplay = await run()
+  assert.equal(afterReplay.decision, 'unchanged')
+  assert.equal(afterReplay.changed, false)
+  assert.equal(gh.calls.graphql, firstGraphql + 1)
+  assert.deepEqual(notices, [])
+
+  // replay when ownership.yml holds a foreign id refuses before writing
+  gh.push({ ...gh.head().files, 'ownership.yml': `fixture: {"7": "other/fixture"}\n${ROOT_LINE}` }, 'foreign holder')
+  const headBeforeRefusal = gh.head().oid
+  await assert.rejects(run(), /^Error: fixture is held by other\/fixture \(repository 7\) in ownership\.yml; choose another name, or a maintainer moves the line$/)
+  assert.equal(gh.head().oid, headBeforeRefusal)
+  assert.equal(gh.calls.graphql, firstGraphql + 1)
+})
+
 test('publish: a name another line holds, a missing or broken file refuse before anything is written', async () => {
   for (const [ownership, message] of [
     [`fixture: {"7": "other/fixture"}\n${ROOT_LINE}`, /^Error: fixture is held by other\/fixture \(repository 7\) in ownership\.yml; choose another name, or a maintainer moves the line$/],
