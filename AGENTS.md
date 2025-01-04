@@ -306,7 +306,7 @@ hand.
    the previous version; only old notes may keep it:
 
    ```sh
-   grep -rn 'vX\.Y\.W' README.md docs/README.md docs/site.config.mjs docs/content/docs docs/landing docs/scripts
+   grep -rnE 'vX\.Y\.W|-X\.Y\.W/' README.md docs/README.md docs/site.config.mjs docs/content/docs docs/landing docs/scripts skills
    ```
 
    Pages that describe a changed input, output, decision or message change
