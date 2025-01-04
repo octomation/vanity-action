@@ -249,7 +249,25 @@ function modulePath(dir) {
   if (!path2) throw new RefusedError("go.mod declares no module path");
   return path2;
 }
+var HELPER_GO = [1, 17];
+function goVersion(line) {
+  const m = /^go version go(\d+)\.(\d+)/.exec(line.trim());
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+var helperGoChecked = /* @__PURE__ */ new Set();
+function requireHelperGo(env = process.env) {
+  const key = env.PATH ?? env.Path ?? "";
+  if (helperGoChecked.has(key)) return;
+  const line = exec("go", ["version"], { env: goEnv("off", env) });
+  const v = goVersion(line);
+  if (v && (v[0] < HELPER_GO[0] || v[0] === HELPER_GO[0] && v[1] < HELPER_GO[1])) {
+    const have = /go\d+\.\d+(\.\d+)?\S*/.exec(line.trim().replace(/^go version /, ""))[0];
+    throw new UsageError(`${have} is older than Go ${HELPER_GO.join(".")}, which the packages helper needs: set up a newer Go before the action, such as actions/setup-go with go-version: stable`);
+  }
+  helperGoChecked.add(key);
+}
 function listPackages(dir, { onlyMain = false } = {}) {
+  requireHelperGo();
   const cwd = mkdtempSync2(join2(process.env.RUNNER_TEMP || tmpdir2(), "vanity-action-go-"));
   try {
     const out = exec("go", ["run", HELPER, ...onlyMain ? ["-main"] : [], dir], { cwd, env: goEnv("off") });

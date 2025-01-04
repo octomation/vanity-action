@@ -414,6 +414,25 @@ test('connect reads the tags filter of a push: patterns that only exclude run on
   assert.ok(connect({ catalog: SHOWCASE, path: event("  push :\n    tags : [ '!*' ]\n") }).lines.includes(CD_WRITTEN))
 })
 
+test('the regions set up the latest stable Go for the helper, not the Go of the module; a region of an earlier release is rewritten', () => {
+  for (const f of ['check.vanity.yml', 'link.vanity.yml', 'publish.vanity.yml']) {
+    const t = TEMPLATES[f]
+    assert.equal(t.match(/actions\/setup-go@/g)?.length, 1, f)
+    assert.match(t, /\n {10}go-version: stable\n {10}cache: false\n/, f)
+    assert.doesNotMatch(t, /go-version-file/, f)
+  }
+  // a project connected by v0.4.0 or earlier: its regions set up the Go of go.mod
+  const dir = repo()
+  connect({ catalog: SHOWCASE, path: dir })
+  const stable = { hub: wf(dir, 'cd.hub.yml'), ci: wf(dir, 'ci.hub.yml') }
+  writeFileSync(join(dir, '.github/workflows/cd.hub.yml'), stable.hub.replaceAll('go-version: stable', 'go-version-file: go.mod'))
+  writeFileSync(join(dir, '.github/workflows/ci.hub.yml'), stable.ci.replaceAll('go-version: stable', 'go-version-file: go.mod'))
+  const r = connect({ catalog: SHOWCASE, path: dir })
+  assert.equal(r.lines.filter((l) => /hub:(link|publish|check):vanity v1 differs .*; it is replaced/.test(l)).length, 3, r.lines.join('\n'))
+  assert.equal(wf(dir, 'cd.hub.yml'), stable.hub)
+  assert.equal(wf(dir, 'ci.hub.yml'), stable.ci)
+})
+
 test('the regions: an edited one is replaced with its diff, a newer one stays, an unclosed pair or a region met twice refuses', () => {
   const dir = repo()
   connect({ catalog: SHOWCASE, path: dir })

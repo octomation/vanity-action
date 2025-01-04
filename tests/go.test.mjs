@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { entryCommand } from '../scripts/cli.mjs'
 import { format, localModule } from '../scripts/entry.mjs'
+import { HELPER_GO, goVersion } from '../scripts/go.mjs'
 import { FIXTURE, FIXTURE_PACKAGES, MODULE, git, makeRepo } from './fake.mjs'
 
 const BIN = fileURLToPath(new URL('../bin/vanity-action.mjs', import.meta.url))
@@ -20,6 +21,14 @@ test('lists the packages of the commit whatever the build target', () => {
   assert.equal(m.module, MODULE)
   assert.equal(m.commit, repo.sha)
   assert.deepEqual(m.packages, FIXTURE_PACKAGES)
+})
+
+test('the version of go reads as major and minor; a development build names none', () => {
+  assert.deepEqual(HELPER_GO, [1, 17])
+  assert.deepEqual(goVersion('go version go1.11.13 linux/amd64\n'), [1, 11])
+  assert.deepEqual(goVersion('go version go1.17 darwin/arm64'), [1, 17])
+  assert.deepEqual(goVersion('go version go1.22rc1 linux/amd64'), [1, 22])
+  assert.equal(goVersion('go version devel go1.28-abcdef Tue Dec 1 00:00:00 2026 +0000 linux/amd64'), null)
 })
 
 test('scope root lists the root package only', () => {
@@ -106,6 +115,25 @@ test('the CLI prints the entry and exits 2 on usage errors', () => {
   assert.equal(run('entry', '--path', repo.dir).status, 2) // no repository
   const bad = run('entry', '--path', repo.dir, '--repository', 'octopot/fixture', '--branch', 'main', '--visibility', 'public', '--topics', '', '--commit', 'f'.repeat(40))
   assert.equal(bad.status, 1)
+})
+
+test('an old go refuses where the helper runs and changes nothing where it does not', () => {
+  // a go that reports go1.16.15 and passes every other command to the go of the tests
+  const real = execFileSync('go', ['env', 'GOROOT'], { encoding: 'utf8' }).trim() + '/bin/go'
+  const bin = mkdtempSync(join(tmpdir(), 'vanity-action-go-'))
+  try {
+    writeFileSync(join(bin, 'go'), `#!/bin/sh\nif [ "$1" = version ]; then echo "go version go1.16.15 linux/amd64"; exit 0; fi\nexec "${real}" "$@"\n`, { mode: 0o755 })
+    const run = (...args) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', env: { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}`, GITHUB_TOKEN: '', GITHUB_REPOSITORY: '' } })
+    const args = ['entry', '--path', repo.dir, '--repository', 'octopot/fixture', '--branch', 'main', '--visibility', 'public', '--topics', 'go', '--commit', repo.sha, '--packages']
+    const root = run(...args, 'root')
+    assert.equal(root.status, 0, root.stderr)
+    assert.deepEqual(JSON.parse(root.stdout).packages, [''])
+    const all = run(...args, 'all')
+    assert.equal(all.status, 2, all.stderr)
+    assert.match(all.stderr, /go1\.16\.15 is older than Go 1\.17, which the packages helper needs/)
+  } finally {
+    rmSync(bin, { recursive: true, force: true })
+  }
 })
 
 test('symbolic links are skipped, a package clause error still lists the directory', () => {

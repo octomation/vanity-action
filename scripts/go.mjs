@@ -157,9 +157,38 @@ export function modulePath(dir) {
   return path
 }
 
+// HELPER_GO is the oldest Go that builds the helper: build.Context.ToolTags
+// is of Go 1.17. The Go of the module decides nothing: the helper reads its
+// files and does not build it.
+export const HELPER_GO = [1, 17]
+
+// goVersion reads the release of `go version`: [major, minor], or null when
+// the line names none (a development build).
+export function goVersion(line) {
+  const m = /^go version go(\d+)\.(\d+)/.exec(line.trim())
+  return m ? [Number(m[1]), Number(m[2])] : null
+}
+
+// requireHelperGo refuses a go on PATH older than the helper needs, with the
+// version it needs instead of the compiler's error. It runs only where the
+// helper runs; the result is kept per PATH.
+const helperGoChecked = new Set()
+export function requireHelperGo(env = process.env) {
+  const key = env.PATH ?? env.Path ?? ''
+  if (helperGoChecked.has(key)) return
+  const line = exec('go', ['version'], { env: goEnv('off', env) })
+  const v = goVersion(line)
+  if (v && (v[0] < HELPER_GO[0] || (v[0] === HELPER_GO[0] && v[1] < HELPER_GO[1]))) {
+    const have = /go\d+\.\d+(\.\d+)?\S*/.exec(line.trim().replace(/^go version /, ''))[0]
+    throw new UsageError(`${have} is older than Go ${HELPER_GO.join('.')}, which the packages helper needs: set up a newer Go before the action, such as actions/setup-go with go-version: stable`)
+  }
+  helperGoChecked.add(key)
+}
+
 // listPackages runs the helper with the runner's go from a neutral directory,
 // so no go.mod on the way changes how go runs it.
 export function listPackages(dir, { onlyMain = false } = {}) {
+  requireHelperGo()
   const cwd = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), 'vanity-action-go-'))
   try {
     const out = exec('go', ['run', HELPER, ...(onlyMain ? ['-main'] : []), dir], { cwd, env: goEnv('off') })

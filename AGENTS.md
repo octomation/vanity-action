@@ -159,7 +159,8 @@ actionlint
 The tests need `go` and `git` on `PATH`; they run git with no user
 configuration and the action against a fake GitHub, in process and over
 HTTP. `ci` runs actionlint, the tests and the action itself (`command:
-check` on the fixture, then the command line's `entry`) on every push and
+check` on the fixture, then the command line's `entry`), and builds the
+packages helper on Go 1.17.13 and on stable (the job `helper`) on every push and
 pull request, and monthly. `cd`
 publishes the release of a version tag; see Releasing. Its job `hub` then calls
 `cd.hub.yml`, which publishes this repository's own skill to the skills hub
@@ -181,7 +182,11 @@ secret skips the message. Dependabot proposes updates of the actions and of
 the site's npm packages in `docs/` weekly, on Monday.
 
 Workflow rules: `permissions: contents: read` at the top, wider only on the
-job that needs it; Node.js and Go pinned to exact patch versions;
+job that needs it; Node.js and Go pinned to exact patch versions, with one
+exception: the regions of the skill set up `go-version: stable` in a module,
+since nothing moves a pin there and the module's own Go must not decide, and
+the job `helper` of `ci` builds the packages helper on that `stable` and on
+Go 1.17.13, the oldest it builds with;
 `persist-credentials: false` on every checkout; no `${{ }}` inside `run:`,
 values reach the shell through `env:`.
 

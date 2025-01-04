@@ -14,7 +14,8 @@ GITHUB_TOKEN="$(gh auth token)" npx --yes github:octomation/vanity-action#v0.4.0
   entry --path . --repository OWNER/NAME --packages all
 ```
 
-It needs Node.js 22 or later, Go 1.21 or later and `git`, and no install:
+It needs Node.js 22 or later, Go 1.21 or later (the packages helper alone
+needs 1.17) and `git`, and no install:
 `npx` runs the release from GitHub. `--repository` defaults to
 `GITHUB_REPOSITORY`, then to the GitHub `origin` of `--path`; a plain
 directory without either needs it.

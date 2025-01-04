@@ -487,5 +487,14 @@ The workflow names its showcase in every region, `catalog-repository:
 
 **`go is not on PATH; set it up before the action`**
 
-Add `actions/setup-go` before the action. Go 1.21 or later works, whatever
-the module’s `go` directive says.
+Add `actions/setup-go` before the action with `go-version: stable`, as the
+workflows of the skill do. Go 1.21 or later works, whatever the module’s `go`
+directive says.
+
+**`<go version> is older than Go 1.17, which the packages helper needs: set up a newer Go before the action, such as actions/setup-go with go-version: stable`**
+
+The runner’s `go` cannot build the helper that lists the packages. Up to
+v0.4.0 the workflows of the skill set up Go with `go-version-file: go.mod`,
+the Go of the published tag, so a tag whose `go.mod` names an old `go`
+directive got an old Go. Run the skill again: its regions set up the latest
+stable Go, `go-version: stable`, and the `go` directive decides nothing.

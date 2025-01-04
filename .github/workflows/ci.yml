@@ -113,9 +113,44 @@ jobs:
             '.packages == $want[0] and .commit == $sha and .name == "vanity-action"' "${RUNNER_TEMP}/entry.json" >/dev/null \
             || { echo '::error::the entry differs from the fixture'; cat "${RUNNER_TEMP}/entry.json"; exit 1; }
 
+  # the packages helper on the oldest Go it builds with and on the latest
+  # stable Go, the one the workflows of the skill set up in a module
+  helper:
+    name: The packages helper on Go ${{ matrix.go }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        go: [ 1.17.13, stable ]
+
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: '${{ inputs.ref }}', persist-credentials: false }
+      - name: Set up Go environment
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '${{ matrix.go }}', cache: false }
+
+      - name: List the packages of the fixture
+        env: { GO111MODULE: 'off', GOTOOLCHAIN: local, GOFLAGS: '' }
+        run: |
+          go version
+          go run scripts/packages.go tests/fixtures/module | jq -R . | jq -s . >"${RUNNER_TEMP}/packages.json"
+          jq -e --slurpfile want tests/fixtures/module.packages.json '. == $want[0]' "${RUNNER_TEMP}/packages.json" >/dev/null \
+            || { echo '::error::the packages differ from the fixture'; cat "${RUNNER_TEMP}/packages.json"; exit 1; }
+      # the tests of the Go side on stable: the fixture's go.mod needs a Go
+      # that reads its toolchain line, so not on 1.17
+      - name: Set up Node.js
+        if: matrix.go == 'stable'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24.22.3 }
+      - name: Run the tests of the Go side
+        if: matrix.go == 'stable'
+        run: node --test tests/go.test.mjs
+
   notify:
     name: Notifying
-    needs: [ lint, test, action ]
+    needs: [ lint, test, action, helper ]
     runs-on: ubuntu-24.04
     if: github.event_name != 'pull_request' && !inputs.ref
       && (failure() || success())

@@ -40,6 +40,19 @@ Overrides in `docs/package.json`:
   rewrites it, and the workflow `Hubs` run by hand from `main` for the
   newest tag announces nothing new.
 
+### The Go of the packages helper
+
+- [ ] **After v0.4.1 is released** ([VNT-5](issues/VNT-5.md)): connect
+  octomation/go-module again with the skill of v0.4.1 (its `cd.hub.yml`
+  still sets up Go with `go-version-file: go.mod` and pins an earlier
+  release), then run its `Hubs` by hand for v1.0.0, whose `go.mod` names
+  `go 1.11`. Proven when the step `Link vanity` succeeds by itself (it is
+  `continue-on-error`, so a green run proves nothing) and prints a
+  `#VanityRef` with the main packages, and `publish` ends with the decision
+  `history` or `unchanged`; then close #12. If `link` or `publish` fails,
+  read its message: a refusal that names Go 1.17 means the region still sets
+  up the module's Go; anything else goes into #12 with the log.
+
 ## Checks by occasion
 
 Not open work: what to check each time the occasion comes.

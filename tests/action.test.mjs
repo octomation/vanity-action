@@ -2,10 +2,10 @@
 // and go, against the fake GitHub served over HTTP.
 
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
@@ -137,6 +137,47 @@ test('end to end: dry run, publish, retry, frozen conflict', async () => {
   } finally {
     delete gh.releases['v1.0.0']
     delete gh.releases['v1.1.0']
+  }
+})
+
+// oldGo is a directory with a go that reports the version given and passes
+// every other command to the go of the tests: a runner set up with an old Go.
+function oldGo(version) {
+  const real = execFileSync('go', ['env', 'GOROOT'], { encoding: 'utf8' }).trim() + '/bin/go'
+  const dir = mkdtempSync(join(tmpdir(), 'vanity-action-go-'))
+  writeFileSync(join(dir, 'go'), `#!/bin/sh\nif [ "$1" = version ]; then echo "go version ${version} linux/amd64"; exit 0; fi\nexec "${real}" "$@"\n`, { mode: 0o755 })
+  return { PATH: `${dir}${delimiter}${process.env.PATH}` }
+}
+
+test('end to end: a tag whose go.mod names go 1.11 lists its packages; a go older than the helper refuses by name', async () => {
+  const old = makeRepo({ edit: (dir) => writeFileSync(join(dir, 'go.mod'), `module ${MODULE}\n\ngo 1.11\n`) })
+  gh.tagRelease('v1.2.0', old.sha)
+  try {
+    const linked = await action({ command: 'link', tag: 'v1.2.0' }, { workspace: old.dir })
+    assert.equal(linked.status, 0, linked.stdout)
+    assert.deepEqual(JSON.parse(linked.outputs.link).main_packages, [`${MODULE}/cmd/tool`])
+    const dry = await action({ token: 'catalog-token', tag: 'v1.2.0', 'dry-run': 'true', packages: 'all' }, { workspace: old.dir })
+    assert.equal(dry.status, 0, dry.stdout)
+    assert.match(dry.summary, new RegExp(`\\| all \\| ${FIXTURE_PACKAGES.length} \\|`), dry.summary)
+
+    // the helper needs Go 1.17: an older go refuses before it runs, with the version it needs
+    for (const command of [{ command: 'link', tag: 'v1.2.0' }, { token: 'catalog-token', tag: 'v1.2.0', 'dry-run': 'true', packages: 'all' }, { command: 'check', tag: 'v1.2.0' }]) {
+      const refused = await action(command, { workspace: old.dir, env: oldGo('go1.16.15') })
+      assert.equal(refused.status, 2, refused.stdout)
+      assert.match(refused.stdout, /::error::go1\.16\.15 is older than Go 1\.17, which the packages helper needs: set up a newer Go before the action, such as actions\/setup-go with go-version: stable/)
+      assert.doesNotMatch(refused.stdout, /GOROOT|io\/fs/)
+    }
+    // where the helper does not run, an old go changes nothing: the prerelease skip
+    const pre = await action({ token: 'catalog-token', tag: 'v2.0.0-rc.1' }, { env: oldGo('go1.11.13') })
+    assert.equal(pre.status, 0, pre.stdout)
+    assert.equal(pre.outputs.decision, 'skip')
+    // Go 1.17 and a development build pass the check
+    for (const version of ['go1.17.13', 'devel go1.28-abcdef']) {
+      const ok = await action({ command: 'link', tag: 'v1.2.0' }, { workspace: old.dir, env: oldGo(version) })
+      assert.equal(ok.status, 0, `${version}\n${ok.stdout}`)
+    }
+  } finally {
+    delete gh.sourceTags['v1.2.0']
   }
 })
 

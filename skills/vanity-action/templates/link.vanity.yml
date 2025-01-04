@@ -1,11 +1,12 @@
       # hub:link:vanity v1
       # link gives the facts of the module for the vanity showcase it names;
-      # it lists the module's packages with the go of the runner
+      # it lists the module's packages with the go of the runner, the latest
+      # stable Go: the go directive of the module decides nothing
       - name: Set up Go for vanity
         continue-on-error: true
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: stable
           cache: false
       - name: Link vanity
         continue-on-error: true

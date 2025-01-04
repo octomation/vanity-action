@@ -57,12 +57,13 @@ into one array, and each channel has its own publishing job. Vanity's part:
 ```yaml
       # hub:link:vanity v1
       # link gives the facts of the module for the vanity showcase it names;
-      # it lists the module's packages with the go of the runner
+      # it lists the module's packages with the go of the runner, the latest
+      # stable Go: the go directive of the module decides nothing
       - name: Set up Go for vanity
         continue-on-error: true
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: stable
           cache: false
       - name: Link vanity
         continue-on-error: true
@@ -99,13 +100,17 @@ repository itself: its description, website, topics and license on GitHub,
 GitHub release. The common block of `AGENTS.md` lists what to keep in order.
 
 The action runs on the runner's own Node.js and needs `go` and `git` on
-`PATH`: Go 1.21 or later works, the module's `go` directive doesn't matter
-and nothing is downloaded but `cue` v0.18.0, checked by its sha256, when the
-runner has no `cue` of that version. Pin the action to the commit of a
-release tag, with the version in a comment, `@<sha> # vX.Y.Z`: the skill
-writes the pin, and Dependabot proposes the next one. Credentials that exist
-but can't write to the showcase, or can't read its variables, fail the job
-loudly.
+`PATH`. The skill's workflows set up the latest stable Go, `go-version:
+stable`, whatever the module's `go` directive says: the action lists the
+packages with a helper that reads the files and builds nothing. The helper
+needs Go 1.17 or later and refuses an older one by name; reading a `go.mod`
+with a `toolchain` line or a `go` directive of three parts, `go 1.22.0`,
+needs Go 1.21. Nothing is downloaded but `cue` v0.18.0, checked by its
+sha256, when the runner has no `cue` of that version. Pin the action to the
+commit of a release tag, with the version in a comment, `@<sha> # vX.Y.Z`:
+the skill writes the pin, and Dependabot proposes the next one. Credentials
+that exist but can't write to the showcase, or can't read its variables,
+fail the job loudly.
 
 To publish a tag again, re-run the job, or run the workflow `Hubs` by hand
 with the tag (empty: the latest stable release): the same tag is published
@@ -366,7 +371,7 @@ bytes: two-space JSON, keys in this order, ASCII, a final newline
     "go",
     "telegram"
   ],
-  "version": "v0.4.1",
+  "version": "v0.4.0",
   "commit": "cbc7add36a6b87e57f0ee412626d91dd2d51d262"
 }
 ```
