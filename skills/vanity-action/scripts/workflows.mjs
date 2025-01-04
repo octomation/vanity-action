@@ -210,13 +210,277 @@ export function addJob(lines, text) {
 
 // onBlock is the text of the top-level `on:` of a workflow.
 function onBlock(lines) {
-  const start = lines.findIndex((l) => /^(on|"on"|'on'):/.test(l))
+  const start = lines.findIndex((l) => /^(on|"on"|'on')\s*:/.test(l))
   if (start < 0) return ''
+  // An outer flow mapping `on: { … }` (or `on:\n  { … }`) may place its
+  // closing `}` in column 1; scan until its braces balance, stopping if an
+  // unclosed mapping runs into another top-level workflow key.
+  let tail = uncomment(lines[start]).replace(/^(on|"on"|'on')\s*:/, '').trim()
+  let from = start + 1
+  if (!tail) {
+    while (from < lines.length && uncomment(lines[from]).trim() === '') from++
+    if (from < lines.length && uncomment(lines[from]).trim().startsWith('{')) tail = uncomment(lines[from++]).trim()
+  }
+  if (tail.startsWith('{')) {
+    let i = from
+    while (!closes(tail) && i < lines.length) {
+      if (/^(?:jobs|permissions|env|defaults|concurrency|name|run-name)\s*:/.test(lines[i])) break
+      tail += ' ' + uncomment(lines[i]).trim()
+      i++
+    }
+    return lines.slice(start, i).join('\n')
+  }
   let next = lines.findIndex((l, i) => i > start && /^[^\s#]/.test(l))
   if (next < 0) next = lines.length
   return lines.slice(start, next).join('\n')
 }
-const onTags = (lines) => /^\s+push:[\s\S]*?^\s+tags:/m.test(onBlock(lines))
+// uncomment drops a YAML comment from a line: a # at its start or after a
+// space, outside quotes.
+function uncomment(line) {
+  let quote = null
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]
+    if (quote) {
+      if (quote === '"' && c === '\\') i++
+      else if (c === quote) quote = null
+    } else if (c === "'" || c === '"') quote = c
+    else if (c === '#' && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i)
+  }
+  return line
+}
+const indentOf = (line) => /^\s*/.exec(line)[0].length
+const unquote = (s) => (/^(['"]).*\1$/.test(s) ? s.slice(1, -1) : s)
+
+// flowPush extracts the top-level `push` value from an inline `on: { … }`
+// flow mapping, ignoring nested keys at deeper braces (such as an input of
+// workflow_dispatch named push). Returns null without a top-level push key,
+// `{ flow }` for a flow mapping value, or `{ unreadable: true }` when the
+// outer flow mapping cannot be parsed conservatively.
+function flowPush(text) {
+  if (!text.startsWith('{') || !closes(text)) return { unreadable: true }
+  let depth = 0
+  let quote = null
+  let expectKey = false
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote) {
+      if (quote === '"' && c === '\\') i++
+      else if (c === quote) quote = null
+      continue
+    }
+    if (c === "'" || c === '"') {
+      if (depth === 1 && expectKey) {
+        const m = /^(['"])push\1\s*:/.exec(text.slice(i))
+        if (m) return readFlowValue(text, i + m[0].length)
+        expectKey = false
+      }
+      quote = c
+      continue
+    }
+    if (c === '{') {
+      depth++
+      if (depth === 1) expectKey = true
+      continue
+    }
+    if (c === '[') {
+      depth++
+      continue
+    }
+    if (c === '}' || c === ']') {
+      depth--
+      if (depth === 0) break
+      continue
+    }
+    if (depth === 1) {
+      if (c === ',') {
+        expectKey = true
+        continue
+      }
+      if (/\s/.test(c)) continue
+      if (expectKey) {
+        const m = /^push\s*:/.exec(text.slice(i))
+        if (m) return readFlowValue(text, i + m[0].length)
+        expectKey = false
+      }
+    }
+  }
+  return null
+}
+
+// readFlowValue reads the value after `push:` inside an outer flow mapping
+// up to the `,` or `}` that ends it at the outer mapping's level.
+function readFlowValue(text, start) {
+  let depth = 0
+  let quote = null
+  let end = start
+  for (; end < text.length; end++) {
+    const c = text[end]
+    if (quote) {
+      if (quote === '"' && c === '\\') end++
+      else if (c === quote) quote = null
+      continue
+    }
+    if (c === "'" || c === '"') quote = c
+    else if (c === '{' || c === '[') depth++
+    else if (c === '}' || c === ']') {
+      if (depth === 0) break
+      depth--
+    } else if (c === ',' && depth === 0) break
+  }
+  const val = text.slice(start, end).trim()
+  if (!val || val === 'null' || val === '~') return null
+  return { flow: val }
+}
+
+// pushBlock is the lines under the push event of on:, null without one,
+// { flow } with the text of an event in the flow form, or { unreadable: true }
+// when an inline on: flow mapping cannot be parsed.
+// push is a key of on: itself, at the indent of its first key, never a key
+// deeper down, such as an input of workflow_dispatch named push.
+function pushBlock(lines) {
+  const on = onBlock(lines).split('\n').map((l) => l.trimEnd())
+  if (!on[0]) return null
+  // on: { … }, the outer flow mapping, on one line or several
+  let onTail = uncomment(on[0]).replace(/^(on|"on"|'on')\s*:/, '').trim()
+  let onFrom = 1
+  if (!onTail) {
+    while (onFrom < on.length && uncomment(on[onFrom]).trim() === '') onFrom++
+    if (onFrom < on.length && uncomment(on[onFrom]).trim().startsWith('{')) onTail = uncomment(on[onFrom++]).trim()
+  }
+  if (onTail.startsWith('{')) {
+    for (let i = onFrom; !closes(onTail) && i < on.length; i++) onTail += ' ' + uncomment(on[i]).trim()
+    return flowPush(onTail)
+  }
+  const keys = on.slice(1).filter((l) => uncomment(l).trim() !== '')
+  if (!keys.length) return null
+  const child = indentOf(keys[0])
+  const at = on.findIndex((l, i) => i > 0 && indentOf(l) === child && /^\s+(push|"push"|'push')\s*:/.test(uncomment(l)))
+  if (at < 0) return null
+  // push: { … }, the flow form, on one line or several: its text up to the
+  // } that closes it, outside quotes
+  let tail = uncomment(on[at]).replace(/^\s+(push|"push"|'push')\s*:/, '').trim()
+  let from = at + 1
+  if (!tail) {
+    // its { may stand on the next line
+    while (from < on.length && uncomment(on[from]).trim() === '') from++
+    if (from < on.length && indentOf(on[from]) > child && uncomment(on[from]).trim().startsWith('{')) tail = uncomment(on[from++]).trim()
+  }
+  if (tail) {
+    for (let i = from; tail.startsWith('{') && !closes(tail) && i < on.length; i++) tail += ' ' + uncomment(on[i]).trim()
+    return { flow: tail }
+  }
+  let end = at + 1
+  while (end < on.length && (uncomment(on[end]).trim() === '' || indentOf(on[end]) > child)) end++
+  return on.slice(at + 1, end).map((l) => uncomment(l).trimEnd())
+}
+
+// closes tells whether the text of a flow mapping, from its {, holds the }
+// that closes it, outside quotes.
+function closes(text) {
+  let depth = 0
+  let quote = null
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote) {
+      if (quote === '"' && c === '\\') i++
+      else if (c === quote) quote = null
+    } else if (c === "'" || c === '"') quote = c
+    else if (c === '{' || c === '[') depth++
+    else if (c === '}' || c === ']') {
+      if (--depth === 0) return true
+    }
+  }
+  return false
+}
+
+// flowTags reads the event in the flow form like onTags reads its lines:
+// tags-ignore runs on tags, tags runs when a pattern admits or the list
+// cannot be read, no key runs on none.
+function flowTags(text) {
+  if (/(^|[{,\s])["']?tags-ignore["']?\s*:/.test(text)) return true
+  const m = /(^|[{,\s])["']?tags["']?\s*:\s*/.exec(text)
+  if (!m) return false
+  const rest = text.slice(m.index + m[0].length)
+  let patterns
+  if (rest.startsWith('[')) patterns = flowItems(rest.slice(1))
+  else {
+    const scalar = /^(['"]).*?\1|^[^,}]*/.exec(rest)[0].trim()
+    patterns = scalar ? [unquote(scalar)] : null
+  }
+  return !patterns?.length || patterns.some((p) => !p.startsWith('!'))
+}
+
+// flowItems splits the text of a flow sequence after its [ into items, by
+// the commas and the ] outside quotes; null when the ] is missing.
+function flowItems(text) {
+  const items = []
+  let item = ''
+  let quote = null
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote) {
+      if (quote === '"' && c === '\\' && i + 1 < text.length) {
+        item += c + text[++i]
+        continue
+      }
+      if (c === quote) quote = null
+      item += c
+    } else if (c === "'" || c === '"') {
+      quote = c
+      item += c
+    } else if (c === ',' || c === ']') {
+      if (item.trim()) items.push(unquote(item.trim()))
+      item = ''
+      if (c === ']') return items
+    } else item += c
+  }
+  return null
+}
+
+// tagPatterns reads the list of a tags: filter, in the flow form, on one
+// line or several, its [ on the line of the key or on the next, or in the
+// block form; null when it cannot be read or holds no pattern.
+function tagPatterns(body, at) {
+  const indent = indentOf(body[at])
+  let rest = body[at].replace(/^\s*(?:tags|"tags"|'tags')\s*:/, '').trim()
+  let next = at + 1
+  if (!rest) {
+    while (next < body.length && body[next].trim() === '') next++
+    if (next < body.length && indentOf(body[next]) > indent && body[next].trim().startsWith('[')) rest = body[next++].trim()
+  }
+  if (rest.startsWith('[')) {
+    let text = rest.slice(1)
+    let items = flowItems(text)
+    for (let i = next; items === null && i < body.length; i++) items = flowItems((text += ' ' + body[i].trim()))
+    return items?.length ? items : null
+  }
+  if (rest) return [unquote(rest)]
+  const items = []
+  for (let i = at + 1; i < body.length; i++) {
+    if (body[i].trim() === '') continue
+    const m = /^\s*-\s*(.*)$/.exec(body[i])
+    if (!m || indentOf(body[i]) < indent) break
+    items.push(unquote(m[1].trim()))
+  }
+  return items.length ? items : null
+}
+
+// onTags tells whether a push of a tag runs the workflow: its push event
+// has tags-ignore:, or a tags: filter with a pattern that admits a tag. A
+// filter of patterns that only exclude (tags: [ '!*' ]) admits none; a
+// filter that cannot be read counts as one that admits. The patterns are
+// not matched against tags.
+const onTags = (lines) => {
+  const body = pushBlock(lines)
+  if (!body) return false
+  if (body.unreadable) return true
+  if (body.flow !== undefined) return flowTags(body.flow)
+  if (body.some((l) => /^\s+(?:tags-ignore|"tags-ignore"|'tags-ignore')\s*:/.test(l))) return true
+  const at = body.findIndex((l) => /^\s+(?:tags|"tags"|'tags')\s*:/.test(l))
+  if (at < 0) return false
+  const patterns = tagPatterns(body, at)
+  return !patterns || patterns.some((p) => !p.startsWith('!'))
+}
 const onPulls = (lines) => /^\s+pull_request:/m.test(onBlock(lines)) || /^on:.*\bpull_request\b(?!_)/m.test(onBlock(lines))
 
 // A step that releases: GoReleaser or a GitHub release made by a step.

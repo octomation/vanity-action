@@ -291,6 +291,129 @@ test('connect on a project with its release and CI: the job hub after the releas
   assert.ok(!wf(unclear, 'cd.yml').includes('  hub:'))
 })
 
+// a CI whose push event carries the tags filter of the text in place of tags: [ 'v*' ]
+const ciWith = (filter) => CI.replace("    tags: [ 'v*' ]\n", filter)
+const CD_WRITTEN = '.github/workflows/cd.yml: written; the tag v* runs .github/workflows/cd.hub.yml'
+
+test('connect reads the tags filter of a push: patterns that only exclude run on no tag', () => {
+  const none = [
+    "    tags: [ '!*' ]\n",
+    '    tags: [ "!*", \'!v*\' ] # no tag\n',
+    "    tags:\n      - '!*'\n",
+    "    tags: # no tag\n      # not one\n      - '!*' # none\n      - \"!v*\"\n",
+    "    tags: [\n      '!*',\n      '!v*',\n    ]\n",
+    "    tags: '!*'\n",
+    "    tags: [ '!v[0-9]*', '!a,b' ]\n",
+    "    tags:\n      [ '!*', \"!v]*\" ]\n",
+    "    tags:\n    - '!*'\n",
+    '    "tags": [ "!*" ]\n',
+    "    'tags':\n      - '!*'\n",
+    '    tags: [ "!a\\"b]c" ] # escaped quote\n',
+  ]
+  for (const filter of none) {
+    // the PoC of #11: one such CI, then two
+    const one = repo({ '.github/workflows/ci.yml': ciWith(filter) })
+    assert.ok(connect({ catalog: SHOWCASE, path: one }).lines.includes(CD_WRITTEN), filter)
+    assert.equal(wf(one, 'cd.yml'), WRITTEN['cd.yml'])
+    const two = repo({ '.github/workflows/ci.yml': ciWith(filter), '.github/workflows/tools.yml': ciWith(filter).replace('name: CI', 'name: Tools') })
+    const r = connect({ catalog: SHOWCASE, path: two })
+    assert.ok(r.lines.includes(CD_WRITTEN) && !r.lines.some((l) => /more than one workflow/.test(l)), `${filter}\n${r.lines.join('\n')}`)
+  }
+
+  const some = [
+    "    tags: [ 'v*' ]\n",
+    "    tags: [ 'v*', '!v*-rc*' ]\n",
+    "    tags: [ '!v*-rc*', \"v*\" ] # releases\n",
+    "    tags:\n      - '!v*-rc*'\n      - v*\n",
+    "    tags: [\n      '!v*-rc*',\n      'v*'\n    ]\n",
+    "    tags: [ '!v[0-9]*-rc', 'v[0-9]*' ]\n",
+    "    tags: [ '!a,b', 'v*' ]\n",
+    "    tags:\n      [ '!*',\n        'v*' ]\n",
+    "    tags:\n    - '!v*-rc*'\n    - 'v*'\n",
+    "    tags-ignore: [ 'v*-rc*' ]\n",
+    '    "tags-ignore": [ \'v*-rc*\' ]\n',
+    "    tags: []\n",
+  ]
+  for (const filter of some) {
+    // it counts as running on tags: no cd.yml, the job hub goes into CI or is named
+    const one = repo({ '.github/workflows/ci.yml': ciWith(filter) })
+    const r = connect({ catalog: SHOWCASE, path: one })
+    assert.ok(!existsSync(join(one, '.github/workflows/cd.yml')) && r.lines.some((l) => /ci\.yml: no job releases/.test(l)), `${filter}\n${r.lines.join('\n')}`)
+  }
+
+  // push is a key of on: itself: an input named push of workflow_dispatch is not the event
+  const dispatch = (filter) => CI.replace('  pull_request:\n', `  workflow_dispatch:\n    inputs:\n      push:\n        type: boolean\n  pull_request:\n`).replace("    tags: [ 'v*' ]\n", filter)
+  const released = repo({ '.github/workflows/ci.yml': dispatch("    tags: [ 'v*' ]\n") })
+  assert.ok(!connect({ catalog: SHOWCASE, path: released }).lines.includes(CD_WRITTEN))
+  const unreleased = repo({ '.github/workflows/ci.yml': dispatch("    tags: [ '!*' ]\n") })
+  assert.ok(connect({ catalog: SHOWCASE, path: unreleased }).lines.includes(CD_WRITTEN))
+
+  // a quoted key, the flow form of the event and CRLF line ends
+  const quoted = repo({ '.github/workflows/ci.yml': ciWith("    tags: [ '!*' ]\n").replace('  push:\n', '  "push":\n') })
+  assert.ok(connect({ catalog: SHOWCASE, path: quoted }).lines.includes(CD_WRITTEN))
+  const flow = repo({ '.github/workflows/ci.yml': CI.replace("  push:\n    branches: [ main ]\n    tags: [ 'v*' ]\n", "  push: { branches: [ main ], tags: [ 'v*' ] }\n") })
+  assert.ok(!connect({ catalog: SHOWCASE, path: flow }).lines.includes(CD_WRITTEN))
+  const event = (text) => repo({ '.github/workflows/ci.yml': CI.replace("  push:\n    branches: [ main ]\n    tags: [ 'v*' ]\n", text) })
+  for (const text of ["  push: {\n    tags: [ 'v*' ]\n  }\n", "  push: { tags: [ '!*', 'v*' ] }\n", "  push: { tags-ignore: [ 'v*-rc*' ] }\n", "  push: { tags: v* }\n", "  push:\n    { tags: [ 'v*' ] }\n", "  push:\n\n    {\n      tags: [ 'v*' ] }\n"]) {
+    assert.ok(!connect({ catalog: SHOWCASE, path: event(text) }).lines.includes(CD_WRITTEN), text)
+  }
+  for (const text of ["  push: { tags: [ '!*' ] }\n", "  push: {\n    branches: [ main ],\n    tags: [ '!*', \"!v}*\" ]\n  }\n", "  push: { branches: [ main ] }\n", "  push: {}\n", "  push:\n    { tags: [ '!*' ] }\n"]) {
+    assert.ok(connect({ catalog: SHOWCASE, path: event(text) }).lines.includes(CD_WRITTEN), text)
+  }
+  const crlf = repo({ '.github/workflows/ci.yml': ciWith("    tags:\n      - '!*'\n").replaceAll('\n', '\r\n') })
+  assert.ok(connect({ catalog: SHOWCASE, path: crlf }).lines.includes(CD_WRITTEN))
+
+  // tags: under another event than push does not count
+  const other = repo({ '.github/workflows/ci.yml': CI.replace("    tags: [ 'v*' ]\n", '').replace('  pull_request:\n', "  pull_request:\n    branches: [ main ]\n  release:\n    tags: [ 'v*' ]\n") })
+  assert.ok(connect({ catalog: SHOWCASE, path: other }).lines.includes(CD_WRITTEN))
+  const after = repo({ '.github/workflows/ci.yml': CI.replace("    tags: [ 'v*' ]\n", "  workflow_call:\n    tags: [ 'v*' ]\n") })
+  assert.ok(connect({ catalog: SHOWCASE, path: after }).lines.includes(CD_WRITTEN))
+
+  // inline on: { ... } flow mappings and whitespace before the colon in block keys
+  const inlineOn = (onText) => {
+    const src = CI.replace("on:\n  pull_request:\n  push:\n    branches: [ main ]\n    tags: [ 'v*' ]\n", `${onText}\n`)
+    assert.notEqual(src, CI, onText)
+    return repo({ '.github/workflows/ci.yml': src })
+  }
+  for (const onText of [
+    'on: { push: { tags: ["v*"] } }',
+    'on: { push: { tags-ignore: ["v*-rc*"] } }',
+    'on: { pull_request: {}, push: { tags: ["v*"] } }',
+    'on: {\n  push: { tags: ["v*"] }\n}',
+    'on:\n  { push: { tags: ["v*"] } }',
+    'on: { "push": { tags: ["v*"] } }',
+    'on: { push: { tags: ["v*"]',
+  ]) {
+    const dir = inlineOn(onText)
+    const r = connect({ catalog: SHOWCASE, path: dir })
+    assert.ok(!existsSync(join(dir, '.github/workflows/cd.yml')) && !r.lines.includes(CD_WRITTEN), `${onText}\n${r.lines.join('\n')}`)
+  }
+  // an existing release.yml with inline on: { push: { tags: ["v*"] } } gets hub added instead of a second cd.yml
+  const inlineRel = repo({ '.github/workflows/release.yml': RELEASE.replace("on:\n  workflow_dispatch:\n  push:\n    tags: [ 'v*' ]\n", 'on: { push: { tags: ["v*"] } }\n') })
+  connect({ catalog: SHOWCASE, path: inlineRel })
+  assert.ok(!existsSync(join(inlineRel, '.github/workflows/cd.yml')) && wf(inlineRel, 'release.yml').includes('\n  hub:\n'))
+  for (const onText of [
+    'on: { push: { tags: ["!*"] } }',
+    'on: {\n  push: { tags: ["!*"] }\n}',
+    'on: {\n  push: { branches: ["main"] }\n}',
+    'on:\n  {\n    push: { tags: ["!*"] }\n  }',
+    'on: { push: { branches: ["main"] } }',
+    'on: { pull_request: {} }',
+    'on: { workflow_dispatch: { inputs: { push: { description: "x" } } }, push: { tags: ["!*"] } }',
+  ]) {
+    const dir = inlineOn(onText)
+    assert.ok(connect({ catalog: SHOWCASE, path: dir }).lines.includes(CD_WRITTEN), onText)
+  }
+  for (const text of [
+    "  push :\n    tags : [ 'v*' ]\n",
+    "  push:\n    tags : [ 'v*' ]\n",
+    "  push:\n    tags-ignore : [ 'v*-rc*' ]\n",
+  ]) {
+    assert.ok(!connect({ catalog: SHOWCASE, path: event(text) }).lines.includes(CD_WRITTEN), text)
+  }
+  assert.ok(connect({ catalog: SHOWCASE, path: event("  push :\n    tags : [ '!*' ]\n") }).lines.includes(CD_WRITTEN))
+})
+
 test('the regions: an edited one is replaced with its diff, a newer one stays, an unclosed pair or a region met twice refuses', () => {
   const dir = repo()
   connect({ catalog: SHOWCASE, path: dir })
