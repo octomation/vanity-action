@@ -131,7 +131,7 @@ jobs:
       # hub:check:skills v1
       - name: Check skills
         if: ${{ !cancelled() }}
-        uses: octomation/skills-action@bbe682300faf47a2935ca8533b16f7a150233f26 # v0.4.1
+        uses: octomation/skills-action@29634f64e3f9f2a28d711b007535447c71a56b2d # v0.4.2
         with:
           command: check
           catalog-repository: octolab/skills
